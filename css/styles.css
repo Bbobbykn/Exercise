@@ -568,6 +568,14 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
 .splash.done { opacity: 0; transform: scale(1.08); pointer-events: none; }
 
 /* ---------- Welcome and sign-in branding ---------- */
+/* Logo badge on the purple start card (former layout) */
+.hero h1.hero-logo {
+  display: inline-flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 62%;
+  background: rgba(255, 255, 255, 0.92); border-radius: 22px; padding: 14px 18px 12px; margin-bottom: 14px;
+  box-shadow: 0 10px 24px -14px rgba(40, 20, 120, 0.55);
+}
+.hero-logo .logo-anim { width: min(30vw, 120px); }
+.hero-logo .brand-word { width: min(32vw, 132px); animation: word-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--intro, 0s) + 1s) both; }
 .brand-hero {
   position: relative; overflow: hidden; border-radius: var(--r-lg); margin-top: 8px; padding: 30px 22px 26px; text-align: center;
   background: linear-gradient(160deg, #eef3ff 0%, #ffffff 50%, #e7faf5 100%); box-shadow: 0 10px 30px -18px rgba(30, 64, 175, 0.45);

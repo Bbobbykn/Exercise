@@ -348,11 +348,10 @@ const brandRow = () =>
 function roleScreen() {
   store.current = null;
   show(`
-    <section class="brand-hero">
-      <span class="bh-glow a" aria-hidden="true"></span><span class="bh-glow b" aria-hidden="true"></span>
-      <h1 class="brand-lockup" aria-label="MoveWell">${logoMark('draw bob')}<img class="brand-word" src="logo/wordmark.png" alt=""></h1>
+    <section class="hero purple welcome">
+      <div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
+      <h1 class="hero-logo" aria-label="MoveWell">${logoMark('draw bob')}<img class="brand-word" src="logo/wordmark.png" alt=""></h1>
       <p>Guided exercise with your phone camera. It counts your reps and coaches you out loud.</p>
-      <p class="th">ออกกำลังกายอย่างถูกวิธี ด้วยกล้องโทรศัพท์</p>
     </section>
     <h2 class="section-title">Who is using the app?</h2>
     <div class="grid2">
