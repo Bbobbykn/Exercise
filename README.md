@@ -78,6 +78,7 @@ js/settings.js   sound / subtitle choices (None, English, Thai)
 js/fx.js         vibration, rep chime, confetti
 sw.js            offline support so the app can be installed
 manifest.webmanifest, icons/   app name, icon and launch colours
+logo/            Bobby's MoveWell logo: mark split into arches + head (for the opening animation) and wordmark
 js/phrases.js    coaching phrases in Thai and English
 js/calendar.js   calendar of workouts, planned days and check-ups
 js/schedule.js   which exercises are planned on which day
@@ -114,3 +115,5 @@ On a computer: `npx serve .` (or `python3 -m http.server`) and open `http://loca
 ## Install as an app
 
 MoveWell is an installable web app. On Android (Chrome) tap Profile > Install the app. On iPhone, Safari > Share > Add to Home Screen (Profile > Install the app shows these steps). It opens full screen with its own icon and launch screen, keeps the screen awake during exercise, buzzes on each rep (Android), and works offline after the first visit (the movement tracker is saved after the first workout).
+
+The opening screen draws the MoveWell logo in (arches sweep in, the head drops and bounces, then the wordmark rises), then the start screen shows the logo with the head gently bobbing. Sign-in pages show the logo at the top. App icons are made from logo/mark.png.
