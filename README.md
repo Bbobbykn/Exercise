@@ -6,14 +6,14 @@ A mobile-first web app that helps older adults exercise safely. The phone camera
 
 **Sign in.** The first screen asks "I'm exercising" or "I'm a health practitioner".
 - Practitioners sign in with name + PIN (or create an account).
-- Users type the 4-digit code their practitioner gives them.
-- Demo logins: practitioner `Demo Practitioner` / PIN `1234`; user code `1111`.
+- Patients sign up with their own username, password and email, and sign in with username + password. Each patient has a 4-digit patient ID that practitioners use to add them (Add patient > Add by patient ID).
+- Demo logins: practitioner `Demo Practitioner` / PIN `1234`; patient `mary` / password `mary1234` (patient ID `1111`).
 
 **Practitioner dashboard**
 - Patients progress page: every patient on one page with their photo, plan done in the last 7 days (progress bar), which days they exercised, reps, full-range % and best squat. Sort by "Needs attention" or A–Z. Tapping a photo or name opens that patient's profile.
 - Patient photos: add one when creating a patient, or tap the photo on their profile to change it (stored on the device, shrunk to 256 px).
 - List of users with last exercised, sessions completed this week and % of full-range reps.
-- Add a user (name, age 1-100, notes); the app gives them a login code.
+- Add a user (name, age 1-100, notes); the app gives them a patient ID they can sign up with later to choose their own username and password.
 - Pastel card design with a dark pill tab bar (Users, Add user, Profile).
 - Patient profile (name, age, phone, notes, photo) is added and edited by the practitioner only; patients see it read-only.
 - Practitioners edit their own profile on the Profile tab: photo, name, role, clinic, phone, email and PIN. Patients see their practitioner's name and photo.
@@ -96,9 +96,18 @@ On a computer: `npx serve .` (or `python3 -m http.server`) and open `http://loca
 
 **Updating:** file links carry a version (`?v=…` in `index.html` and every `import` in `js/`). Change it on each release so phones load the new files instead of cached ones.
 
+## Patient accounts
+
+- **Sign up** (`js/app.js` userSignup): name, optional age, username (3-20 of a-z 0-9 . _), email, password (6+). Optional patient ID: if the practitioner already made a record for them, the account joins it and keeps the plan.
+- **Sign in** with username + password. **Forgot password** sends a reset link to the patient's email.
+- Rules and hashing: `js/accounts.js`. Sign up / sign in / reset: `js/auth.js`.
+- **Two modes.** With `js/firebase-config.js` left as `null`, accounts stay on this phone (salted SHA-256 hashes) and forgot password asks the practitioner, who can use *Set a new password* on the patient's page. To go online, create a Firebase project, turn on Authentication > Email/Password, create a Firestore database, publish `firestore.rules`, add `bbobbykn.github.io` under Authentication > Settings > Authorized domains, then paste the web config into `js/firebase-config.js`. Firebase then holds the accounts and sends the reset emails.
+- Plans, workouts and check-ups are still stored per phone; syncing them across phones is the next step.
+
 ## Known limits
 
-- Single-device storage (see above); no real authentication yet.
+- Plans and workouts are stored per phone (see above). Patient accounts can go online with Firebase (see Patient accounts).
+- Online mode lets anyone who knows a username look up its email (needed to sign in by username without a paid server function).
 - Angles are 2D from one camera, so accuracy is best side-on with the whole body in view and good lighting.
 - Thresholds (start/standing angles, trunk lean) are sensible defaults and should be checked by a practitioner with real users.
 

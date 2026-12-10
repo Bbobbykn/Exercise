@@ -3,7 +3,7 @@
 // the saved copy offline); the movement tracker and fonts, which never
 // change for a given address, are served from the saved copy.
 
-const VERSION = '20261210c';
+const VERSION = '20261210d';
 const APP_CACHE = `movewell-app-${VERSION}`;
 const CDN_CACHE = 'movewell-cdn-v1';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/splash-logo.png'];

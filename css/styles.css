@@ -541,3 +541,17 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- patient accounts ---------- */
+.pw { display: flex; align-items: center; gap: 8px; }
+.pw input { flex: 1; min-width: 0; }
+.pw .link { padding: 12px 4px; flex: none; }
+label .hint { font-weight: 400; font-size: 0.85rem; }
+.center-link { display: block; margin: 4px auto 12px; text-align: center; }
+.signup-card, .link-card { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 16px; }
+.signup-card .btn, .link-card .btn { align-self: stretch; }
+.pid-input { font-size: 2rem; text-align: center; letter-spacing: 0.4em; font-weight: 600; }
+.id-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; margin: 12px 0 16px; }
+.big-id { font-size: 3rem; letter-spacing: 0.25em; line-height: 1.1; padding-left: 0.25em; }
+.ok.center { text-align: center; }
+.spinner.small { width: 18px; height: 18px; border-width: 3px; display: inline-block; vertical-align: -3px; }

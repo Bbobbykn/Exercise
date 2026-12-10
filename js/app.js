@@ -1,13 +1,15 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261210c';
-import { mountCalendar } from './calendar.js?v=20261210c';
-import { parseVideo, videoEmbed } from './video.js?v=20261210c';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261210c';
-import { store, cleanAge } from './store.js?v=20261210c';
-import { Voice } from './voice.js?v=20261210c';
-import { phrase } from './phrases.js?v=20261210c';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261210c';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261210c';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261210c';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261210d';
+import { mountCalendar } from './calendar.js?v=20261210d';
+import { parseVideo, videoEmbed } from './video.js?v=20261210d';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261210d';
+import { store, cleanAge } from './store.js?v=20261210d';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261210d';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261210d';
+import { Voice } from './voice.js?v=20261210d';
+import { phrase } from './phrases.js?v=20261210d';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261210d';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261210d';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261210d';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -171,6 +173,7 @@ const ICONS = {
   nocap: '<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M4 4l16 16"/>',
   share: '<path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  lock: '<rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   flip: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M9 13.5a3 3 0 0 1 5.2-2M15 13.5a3 3 0 0 1-5.2 2"/>',
 };
@@ -361,7 +364,7 @@ function roleScreen() {
     <div class="list install-list">${installRow()}</div>
   `, () => {
     bindInstall();
-    $('[data-role=user]').onclick = userLogin;
+    $('[data-role=user]').onclick = () => userLogin();
     $('[data-role=pro]').onclick = () => proLogin(false);
   });
 }
@@ -372,29 +375,160 @@ function backHeader(title, onBack, right = '') {
     <h1>${title}</h1>${right || '<span class="round-spacer"></span>'}</header>`;
 }
 
-function userLogin() {
+// Patients sign in with the username and password they chose.
+function userLogin(notice = '') {
+  if (typeof notice !== 'string') notice = '';
   show(`
-    ${backHeader('Welcome')}
+    ${backHeader('Sign in')}
     <section class="hero orange small">
-      <h2>Enter your code</h2>
-      <p>Type the 4-digit code your practitioner gave you.</p>
+      <h2>Sign in · เข้าสู่ระบบ</h2>
+      <p>Use the username and password you chose. · ใช้ชื่อผู้ใช้และรหัสผ่านของคุณ</p>
     </section>
+    ${notice ? `<p class="ok center" role="status">${esc(notice)}</p>` : ''}
     <form id="f" class="stack">
-      <input id="code" class="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="4"
-             autocomplete="one-time-code" aria-label="Your 4-digit code" placeholder="••••" required>
+      <label>Username · ชื่อผู้ใช้<input id="un" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+      <label>Password · รหัสผ่าน<span class="pw"><input id="pw" type="password" autocomplete="current-password" required>
+        <button type="button" class="link" data-peek="pw">Show</button></span></label>
       <p id="err" class="error" role="alert"></p>
-      <button class="btn dark big" type="submit">Start</button>
+      <button class="btn dark big" type="submit" id="go">Sign in · เข้าสู่ระบบ</button>
     </form>
-    <p class="hint center">Demo code: <strong>1111</strong></p>
+    <button class="link center-link" id="forgot">Forgot password? · ลืมรหัสผ่าน?</button>
+    <div class="card cyan signup-card">
+      <strong>New here? · ผู้ใช้ใหม่?</strong>
+      <small>Create your own username and password. · สร้างบัญชีของคุณเอง</small>
+      <button class="btn dark" id="signup">Create account · สมัครสมาชิก</button>
+    </div>
+    <p class="hint center">Demo: username <strong>mary</strong>, password <strong>mary1234</strong></p>
   `, () => {
     $('#back').onclick = roleScreen;
-    $('#code').focus();
-    $('#f').onsubmit = (e) => {
+    bindPeek();
+    $('#forgot').onclick = () => forgotPassword($('#un').value);
+    $('#signup').onclick = () => userSignup();
+    $('#f').onsubmit = async (e) => {
       e.preventDefault();
-      const u = store.userByCode($('#code').value);
-      if (!u) return ($('#err').textContent = 'That code was not found. Please check it with your practitioner.');
-      store.current = { role: 'user', id: u.id };
-      userApp(u.id);
+      const r = await busy($('#go'), () => signIn($('#un').value, $('#pw').value));
+      if (r.error) return ($('#err').textContent = r.error);
+      store.current = { role: 'user', id: r.user.id };
+      userApp(r.user.id);
+    };
+  });
+}
+
+// "Show" buttons next to password boxes, so people can check what they typed.
+function bindPeek() {
+  $$('[data-peek]').forEach((b) => (b.onclick = () => {
+    const input = $('#' + b.dataset.peek);
+    const hidden = input.type === 'password';
+    input.type = hidden ? 'text' : 'password';
+    b.textContent = hidden ? 'Hide' : 'Show';
+  }));
+}
+
+// Disables a button while async work runs, and returns the work's result.
+async function busy(btn, work) {
+  const label = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner small" aria-hidden="true"></span> Please wait…';
+  try {
+    return await work();
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = label;
+  }
+}
+
+function userSignup() {
+  show(`
+    ${backHeader('Create account')}
+    <section class="hero green small">
+      <h2>Create your account · สมัครสมาชิก</h2>
+      <p>Choose a username and password you will remember. · เลือกชื่อผู้ใช้และรหัสผ่านที่จำได้ง่าย</p>
+    </section>
+    <form id="f" class="stack">
+      <label>Your name · ชื่อของคุณ<input id="name" autocomplete="name" required></label>
+      <label>Age · อายุ <small>(optional)</small><input id="age" type="number" min="1" max="100" inputmode="numeric"></label>
+      <label>Username · ชื่อผู้ใช้<input id="un" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
+        required minlength="3" maxlength="20" placeholder="e.g. somchai.k">
+        <small class="hint">3-20 letters or numbers. · ตัวอักษรภาษาอังกฤษหรือตัวเลข 3-20 ตัว</small></label>
+      <label>Email (Gmail) · อีเมล<input id="em" type="email" autocomplete="email" autocapitalize="none" required placeholder="name@gmail.com">
+        <small class="hint">Used only if you forget your password. · ใช้เมื่อลืมรหัสผ่านเท่านั้น</small></label>
+      <label>Password · รหัสผ่าน<span class="pw"><input id="pw" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD}" required>
+        <button type="button" class="link" data-peek="pw">Show</button></span>
+        <small class="hint">At least ${MIN_PASSWORD} characters. · อย่างน้อย ${MIN_PASSWORD} ตัว</small></label>
+      <label>Password again · ยืนยันรหัสผ่าน<span class="pw"><input id="pw2" type="password" autocomplete="new-password" required>
+        <button type="button" class="link" data-peek="pw2">Show</button></span></label>
+      <label>Patient ID from your practitioner · รหัสผู้ป่วย <small>(only if you were given one)</small>
+        <input id="pid" class="pid-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••"></label>
+      <p id="err" class="error" role="alert"></p>
+      <button class="btn dark big" type="submit" id="go">Create account · สมัคร</button>
+    </form>
+    <button class="link center-link" id="toLogin">I already have an account · มีบัญชีแล้ว</button>
+  `, () => {
+    $('#back').onclick = () => userLogin();
+    $('#toLogin').onclick = () => userLogin();
+    bindPeek();
+    $('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const form = {
+        name: $('#name').value, age: $('#age').value, username: $('#un').value, email: $('#em').value,
+        password: $('#pw').value, confirm: $('#pw2').value, patientId: $('#pid').value.trim(),
+      };
+      const problem = checkSignup(form);
+      if (problem) return ($('#err').textContent = problem);
+      const r = await busy($('#go'), () => signUp(form));
+      if (r.error) return ($('#err').textContent = r.error);
+      store.current = { role: 'user', id: r.user.id };
+      signupDone(r.user);
+    };
+  });
+}
+
+// After sign-up: show the patient ID their practitioner uses to add them.
+function signupDone(u) {
+  const pro = store.practitioner(u.practitionerId);
+  show(`
+    <section class="hero purple welcome">
+      <div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
+      <h1>Welcome, ${esc(firstName(u.name))}!</h1>
+      <p>Your account is ready. · บัญชีของคุณพร้อมใช้งานแล้ว</p>
+    </section>
+    <div class="card orange id-card">
+      <small>Your patient ID · รหัสผู้ป่วยของคุณ</small>
+      <b class="big-id">${esc(u.code)}</b>
+      <small>${pro ? `You are linked to ${esc(pro.name)}. · เชื่อมกับผู้ดูแลแล้ว`
+        : 'Give this number to your practitioner so they can add you. · แจ้งรหัสนี้กับผู้ดูแลของคุณ'}</small>
+    </div>
+    <div class="list">
+      ${listRow('user', 'Username · ชื่อผู้ใช้', esc(u.username))}
+    </div>
+    <button class="btn dark big" id="go">Continue · ต่อไป</button>
+  `, () => { $('#go').onclick = () => userApp(u.id); });
+}
+
+function forgotPassword(prefill = '') {
+  show(`
+    ${backHeader('Forgot password')}
+    <section class="hero blue small">
+      <h2>Forgot password? · ลืมรหัสผ่าน?</h2>
+      <p>${authOnline ? "Type your username or email. We'll email you a link to choose a new password. · เราจะส่งลิงก์ไปที่อีเมลของคุณ"
+        : 'Ask your practitioner to set a new password for you. · กรุณาให้ผู้ดูแลตั้งรหัสผ่านใหม่ให้'}</p>
+    </section>
+    ${authOnline ? `<form id="f" class="stack">
+      <label>Username or email · ชื่อผู้ใช้หรืออีเมล<input id="who" autocomplete="username" autocapitalize="none" required value="${esc(prefill)}"></label>
+      <p id="err" class="error" role="alert"></p>
+      <button class="btn dark big" type="submit" id="go">Send reset email · ส่งอีเมล</button>
+    </form>` : `<p class="hint">Email reset is coming soon. Your practitioner can open your profile and choose
+      "Set a new password". · เร็วๆ นี้จะรีเซ็ตทางอีเมลได้</p>`}
+    <button class="link center-link" id="toLogin">Back to sign in · กลับไปหน้าเข้าสู่ระบบ</button>
+  `, () => {
+    $('#back').onclick = () => userLogin();
+    $('#toLogin').onclick = () => userLogin();
+    if (!authOnline) return;
+    $('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await busy($('#go'), () => sendReset($('#who').value));
+      if (r.error) return ($('#err').textContent = r.error);
+      userLogin(`Email sent to ${maskEmail(r.email)}. Open it and tap the link, then sign in with your new password. Check Spam if you can't see it. · ส่งอีเมลแล้ว`);
     };
   });
 }
@@ -454,7 +588,7 @@ function proApp(pid, tab = 'home') {
     return `<button class="card ${tint(i)} user-card" data-user="${u.id}">
       <span class="uc-head">${avatarOf(u, 'lg')}<span class="pill ${status[1]}">${status[0]}</span></span>
       <strong>${esc(u.name)}</strong>
-      <small>${u.age ? esc(u.age) + ' yrs · ' : ''}Code ${esc(u.code)}</small>
+      <small>${u.age ? esc(u.age) + ' yrs · ' : ''}ID ${esc(u.code)}${u.username ? '' : ' · No account yet'}</small>
       <small>${esc(program)}</small>
       <span class="card-foot"><span><small>Last exercised</small><b>${ago(s.last)}</b></span>
         <span><small>Full reps</small><b>${s.quality ?? '–'}${s.quality != null ? '%' : ''}</b></span></span>
@@ -502,9 +636,16 @@ function apptList(appts, { showPatient = false, canDelete = false, title = '' } 
 function proAddUser(p, go) {
   show(`
     <header class="topbar"><span class="round-spacer"></span><h1>Add patient</h1><span class="round-spacer"></span></header>
+    <form id="linkForm" class="card cyan stack link-card">
+      <strong>Add by patient ID</strong>
+      <small>Patients who signed up themselves have a 4-digit patient ID. Ask them for it.</small>
+      <input id="linkId" class="pid-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" aria-label="Patient ID" required>
+      <p id="linkErr" class="error" role="alert"></p>
+      <button class="btn dark" type="submit" id="linkGo">${icon('plus', 20)} Add patient</button>
+    </form>
     <section class="hero green small">
       <h2>New patient</h2>
-      <p>They'll get a 4-digit code to sign in. You can assign their plan next.</p>
+      <p>For someone without an account. They get a patient ID, and can sign up later with it to choose their own username and password.</p>
     </section>
     <form id="addForm" class="stack">
       <label class="photo-pick"><span id="photoPreview">${avatar('+', 'xl')}</span>
@@ -531,6 +672,19 @@ function proAddUser(p, go) {
       } catch (err) {
         $('#photoErr').textContent = err.message;
       }
+    };
+    $('#linkForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const code = $('#linkId').value.trim();
+      if (!isPatientId(code)) return ($('#linkErr').textContent = 'The patient ID is 4 digits.');
+      let r = store.linkPatient(p.id, code);
+      if (r.error && !store.userByCode(code) && authOnline) {
+        const found = await busy($('#linkGo'), () => findOnlinePatient(code));
+        if (found) r = store.addOnlinePatient(p.id, found.authUid, found.profile);
+      }
+      if (r.error) return ($('#linkErr').textContent = r.error);
+      haptic();
+      userDetail(p.id, r.user.id);
     };
     $('#addForm').onsubmit = (e) => {
       e.preventDefault();
@@ -706,6 +860,8 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
 
   const profileView = `
     <div class="list details">
+      ${listRow('user', 'Account', u.username ? `Username ${esc(u.username)}` : `No account yet. They can sign up with patient ID ${esc(u.code)}.`)}
+      ${u.passHash ? listRow('lock', 'Set a new password', 'If they forgot theirs', 'id="setPw"') : ''}
       ${listRow('user', 'Age', u.age ? esc(u.age) + ' years old' : 'Not set')}
       ${listRow('note', 'Phone', esc(u.phone || 'Not set'))}
       ${listRow('activity', 'Notes', esc(u.notes || 'None'))}
@@ -725,7 +881,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
       <label class="photo-edit" aria-label="Change photo">${avatarOf(u, 'xl')}<span class="cam">${icon('camera', 14)}</span>
         <input id="photo" type="file" accept="image/*" hidden></label>
       <div><b>${esc(u.name)}</b><small>${u.age ? esc(u.age) + ' years old' : 'Age not set'}</small></div>
-      <div class="code-chip"><small>Code</small><b>${esc(u.code)}</b></div>
+      <div class="code-chip"><small>Patient ID</small><b>${esc(u.code)}</b></div>
     </div>
     <div class="tiles">
       ${tile('Last active', ago(s.last), 'green')}
@@ -792,6 +948,24 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
       };
     } else {
       $('#editProfile').onclick = () => reopen(true);
+      if (u.passHash) $('#setPw').onclick = () => openSheet(`
+        <h2>New password for ${esc(firstName(u.name))}</h2>
+        <form id="pwForm" class="stack">
+          <label>New password<input id="npw" autocomplete="off" minlength="${MIN_PASSWORD}" required></label>
+          <p class="hint">Tell ${esc(firstName(u.name))} this password. They sign in with username <b>${esc(u.username)}</b>.</p>
+          <p id="pwErr" class="error" role="alert"></p>
+          <button class="btn dark big" type="submit">Save password</button>
+        </form>`, (sheet) => {
+        sheet.querySelector('#pwForm').onsubmit = async (e) => {
+          e.preventDefault();
+          const pw = sheet.querySelector('#npw').value;
+          if (pw.length < MIN_PASSWORD) return (sheet.querySelector('#pwErr').textContent = `At least ${MIN_PASSWORD} characters.`);
+          await store.setPassword(u.id, pw);
+          closeSheet();
+          $('#saved').textContent = `New password saved for ${u.name}.`;
+          $('#saved').scrollIntoView({ block: 'center' });
+        };
+      });
     }
     mountCalendar($('#cal'), s.sessions, { appointments: appts, program: u.program });
 
@@ -979,7 +1153,7 @@ function userApp(uidv, tab = 'home') {
   if (tab === 'profile') {
     return show(`
       <header class="topbar"><span class="round-spacer"></span><h1>Profile</h1><span class="round-spacer"></span></header>
-      <div class="profile-head">${avatarOf(u, 'xl')}<div><b>${esc(u.name)}</b><small>${u.age ? esc(u.age) + ' years old · ' : ''}Code ${esc(u.code)}</small></div></div>
+      <div class="profile-head">${avatarOf(u, 'xl')}<div><b>${esc(u.name)}</b><small>${u.age ? esc(u.age) + ' years old · ' : ''}Patient ID ${esc(u.code)}</small></div></div>
       <p class="hint">Your practitioner keeps your details up to date. Ask them if anything needs changing.</p>
       <div class="tiles">
         ${tile('Workouts', s.sessions.filter((x) => x.completed).length, 'green')}
@@ -990,7 +1164,8 @@ function userApp(uidv, tab = 'home') {
         ${listRow('activity', 'Physical activity', ago(s.last), 'id="toCal"')}
         ${listRow('note', 'Statistics', `This week: ${s.weekReps} reps`, 'id="toProg"')}
         ${listRow('calendar', 'Next check-up', nextAppt ? fmtAppt(nextAppt) : 'None booked', nextAppt ? 'id="toCal2"' : '')}
-        ${listRow('trophy', 'Practitioner', esc(pro?.name ?? 'Not set'))}
+        ${listRow('user', 'Username · ชื่อผู้ใช้', esc(u.username || '–'))}
+        ${listRow('trophy', 'Practitioner', esc(pro?.name ?? `Not linked yet. Give them your patient ID ${u.code}.`))}
         ${listRow(voice.enabled ? 'volume' : 'mute', 'Sound · เสียงพูด', soundSummary(), 'data-coach')}
         ${listRow(voice.subtitles === 'off' ? 'nocap' : 'caption', 'Subtitles · คำบรรยาย', subSummary(), 'data-coach')}
         ${installRow()}
@@ -1008,7 +1183,7 @@ function userApp(uidv, tab = 'home') {
         rows[1].querySelector('small').textContent = subSummary();
       })));
       bindInstall();
-      $('#out').onclick = roleScreen;
+      $('#out').onclick = () => { signOut(); roleScreen(); };
     });
   }
 
@@ -1044,8 +1219,8 @@ function userApp(uidv, tab = 'home') {
   }).join('');
   const nextDay = [...Array(30)].map((_, k) => addDays(new Date(), k + 1)).find((d) => itemsOn(u.program, d).length);
 
-  const heroTitle = !u.program.length ? 'Welcome' : !todays.length ? 'Rest day' : remaining.length ? "Today's plan" : 'All done today';
-  const heroText = !u.program.length ? 'Your practitioner has not assigned any exercises yet.'
+  const heroTitle = !pro ? 'Welcome' : !u.program.length ? 'Welcome' : !todays.length ? 'Rest day' : remaining.length ? "Today's plan" : 'All done today';
+  const heroText = !pro ? 'Your practitioner will add you, then your exercises will show here.' : !u.program.length ? 'Your practitioner has not assigned any exercises yet.'
     : !todays.length ? (nextDay ? `Next exercises on ${dayName(nextDay, true)}.` : 'Nothing planned yet.')
     : `${todays.length - remaining.length} of ${todays.length} exercise${todays.length === 1 ? '' : 's'} done`;
 
@@ -1061,6 +1236,9 @@ function userApp(uidv, tab = 'home') {
       <p>${heroText}</p>
       ${remaining.length ? `<button class="btn dark" id="startNext">Start ${EXERCISES[remaining[0].exerciseId].name}</button>` : ''}
     </section>
+    ${pro ? '' : `<div class="card orange id-card">
+      <small>Your patient ID · รหัสผู้ป่วยของคุณ</small><b class="big-id">${esc(u.code)}</b>
+      <small>Give this number to your practitioner so they can add you. · แจ้งรหัสนี้กับผู้ดูแลของคุณ</small></div>`}
     ${nextAppt ? `<button class="card blue appt-card" id="apptCard">
       <span class="pill">Next check-up</span>
       <strong>${fmtAppt(nextAppt)}</strong>
