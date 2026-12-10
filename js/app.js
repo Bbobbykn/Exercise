@@ -1,15 +1,15 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261210d';
-import { mountCalendar } from './calendar.js?v=20261210d';
-import { parseVideo, videoEmbed } from './video.js?v=20261210d';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261210d';
-import { store, cleanAge } from './store.js?v=20261210d';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261210d';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261210d';
-import { Voice } from './voice.js?v=20261210d';
-import { phrase } from './phrases.js?v=20261210d';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261210d';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261210d';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261210d';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261210e';
+import { mountCalendar } from './calendar.js?v=20261210e';
+import { parseVideo, videoEmbed } from './video.js?v=20261210e';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261210e';
+import { store, cleanAge } from './store.js?v=20261210e';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261210e';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261210e';
+import { Voice } from './voice.js?v=20261210e';
+import { phrase } from './phrases.js?v=20261210e';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261210e';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261210e';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261210e';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -338,13 +338,21 @@ function weekStrip(sessions, program = []) {
 
 // ---------- sign in ----------
 
+// Bobby's MoveWell logo: the arches with the head as a separate layer, so
+// it can be drawn in and the head can bob like someone exercising.
+const logoMark = (cls = '') =>
+  `<span class="logo-anim ${cls}" aria-hidden="true"><img class="lb" src="logo/mark-body.png" alt=""><img class="lh" src="logo/mark-head.png" alt=""></span>`;
+const brandRow = () =>
+  `<div class="brand-row" role="img" aria-label="MoveWell">${logoMark('sm')}<img class="brand-word" src="logo/wordmark.png" alt=""></div>`;
+
 function roleScreen() {
   store.current = null;
   show(`
-    <section class="hero purple welcome">
-      <div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
-      <h1>MoveWell</h1>
+    <section class="brand-hero">
+      <span class="bh-glow a" aria-hidden="true"></span><span class="bh-glow b" aria-hidden="true"></span>
+      <h1 class="brand-lockup" aria-label="MoveWell">${logoMark('draw bob')}<img class="brand-word" src="logo/wordmark.png" alt=""></h1>
       <p>Guided exercise with your phone camera. It counts your reps and coaches you out loud.</p>
+      <p class="th">ออกกำลังกายอย่างถูกวิธี ด้วยกล้องโทรศัพท์</p>
     </section>
     <h2 class="section-title">Who is using the app?</h2>
     <div class="grid2">
@@ -380,6 +388,7 @@ function userLogin(notice = '') {
   if (typeof notice !== 'string') notice = '';
   show(`
     ${backHeader('Patient sign in')}
+    ${brandRow()}
     <section class="hero orange small">
       <h2>Sign in · เข้าสู่ระบบ</h2>
       <p>Use the username and password you chose. · ใช้ชื่อผู้ใช้และรหัสผ่านของคุณ</p>
@@ -440,6 +449,7 @@ async function busy(btn, work) {
 function userSignup() {
   show(`
     ${backHeader('Create account')}
+    ${brandRow()}
     <section class="hero green small">
       <h2>Create your account · สมัครสมาชิก</h2>
       <p>Choose a username and password you will remember. · เลือกชื่อผู้ใช้และรหัสผ่านที่จำได้ง่าย</p>
@@ -508,6 +518,7 @@ function signupDone(u) {
 function forgotPassword(prefill = '') {
   show(`
     ${backHeader('Forgot password')}
+    ${brandRow()}
     <section class="hero blue small">
       <h2>Forgot password? · ลืมรหัสผ่าน?</h2>
       <p>${authOnline ? "Type your username or email. We'll email you a link to choose a new password. · เราจะส่งลิงก์ไปที่อีเมลของคุณ"
@@ -536,6 +547,7 @@ function forgotPassword(prefill = '') {
 function proLogin(creating) {
   show(`
     ${backHeader(creating ? 'New account' : 'Sign in')}
+    ${brandRow()}
     <section class="hero blue small">
       <h2>${creating ? 'Create a practitioner account' : 'Practitioner sign in'}</h2>
       <p>${creating ? 'Choose a name and a PIN of 4 to 8 digits.' : 'Use your name and PIN.'}</p>
@@ -1649,6 +1661,14 @@ function countUp(els) {
 
 // ---------- start ----------
 
+// The start screen's logo animates once the launch screen has gone.
+const splashSeen = (() => {
+  try { const seen = sessionStorage.getItem('movewell.splash') === '1'; sessionStorage.setItem('movewell.splash', '1'); return seen; } catch { return false; }
+})();
+const splashMs = splashSeen ? 700 : 2300;
+document.body.style.setProperty('--intro', `${Math.max(0, splashMs - performance.now()) / 1000}s`);
+setTimeout(() => document.body.style.setProperty('--intro', '0s'), splashMs + 100);
+
 const who = store.current;
 if (who?.role === 'pro' && store.practitioner(who.id)) proApp(who.id);
 else if (who?.role === 'user' && store.user(who.id)) userApp(who.id);
@@ -1656,7 +1676,12 @@ else roleScreen();
 
 // Fade out the launch screen once the first screen is drawn.
 const splash = document.getElementById('splash');
-if (splash) setTimeout(() => { splash.classList.add('done'); setTimeout(() => splash.remove(), 500); }, 450);
+// The logo animation takes about 2.3 s from page start; reloads skip most of it.
+if (splash) {
+  if (splashSeen) splash.classList.add('quick');
+  const wait = Math.max(0, splashMs - performance.now());
+  setTimeout(() => { splash.classList.add('done'); setTimeout(() => splash.remove(), 550); }, wait);
+}
 
 // Works offline after the first visit, and lets phones install the app.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

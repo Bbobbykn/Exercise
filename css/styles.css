@@ -529,14 +529,59 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
 .confetti i:nth-child(3n) { border-radius: 99px; width: 12px; height: 12px; }
 @keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(var(--r)); } }
 
+/* ---------- Logo (Bobby's MoveWell mark) ---------- */
+.logo-anim { position: relative; display: inline-block; width: 220px; aspect-ratio: 486 / 318; }
+.logo-anim img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.logo-anim .lh { transform-origin: 67.4% 13.7%; }
+.logo-anim.sm { width: 64px; }
+/* Arches draw in left to right, then the head drops in and bounces */
+.splash .lb { animation: draw-in 0.9s cubic-bezier(0.6, 0, 0.2, 1) 0.1s both; }
+.splash .lh { animation: head-drop 0.8s cubic-bezier(0.3, 0, 0.3, 1) 0.75s both; }
+.logo-anim.draw .lb { animation: draw-in 0.9s cubic-bezier(0.6, 0, 0.2, 1) calc(var(--intro, 0s) + 0.1s) both; }
+.logo-anim.draw .lh { animation: head-drop 0.8s cubic-bezier(0.3, 0, 0.3, 1) calc(var(--intro, 0s) + 0.75s) both; }
+.logo-anim.bob .lh { animation: head-drop 0.8s cubic-bezier(0.3, 0, 0.3, 1) calc(var(--intro, 0s) + 0.75s) both, bob 2.6s ease-in-out calc(var(--intro, 0s) + 1.8s) infinite; }
+@keyframes draw-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes head-drop {
+  0% { opacity: 0; transform: translateY(-140%) scale(0.6); }
+  45% { opacity: 1; transform: translateY(0) scale(1.1, 0.82); }
+  65% { transform: translateY(-22%) scale(0.95, 1.06); }
+  82% { transform: translateY(0) scale(1.04, 0.95); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes bob { 0%, 100% { transform: none; } 50% { transform: translateY(-9%); } }
+
 /* ---------- Launch screen ---------- */
 .splash {
-  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; align-content: center; gap: 18px;
-  background: linear-gradient(160deg, #c3b6fa, #8f7be6); color: #fff; transition: opacity 0.45s, transform 0.45s;
+  position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
+  background: #fff; transition: opacity 0.5s ease, transform 0.5s ease; overflow: hidden;
 }
-.splash img { width: 120px; height: 120px; border-radius: 30px; box-shadow: 0 20px 50px -10px rgba(40, 20, 120, 0.5); animation: pop-in 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
-.splash b { font: 600 2rem var(--font); letter-spacing: -0.01em; animation: rise 0.6s 0.15s both; }
-.splash.done { opacity: 0; transform: scale(1.06); pointer-events: none; }
+.splash .logo-anim { width: min(58vw, 260px); }
+.splash .lw { width: min(56vw, 250px); animation: word-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 1.05s both; }
+@keyframes word-up { from { opacity: 0; transform: translateY(18px); letter-spacing: 0.1em; } }
+.splash-glow {
+  position: absolute; width: 140vmax; height: 140vmax; border-radius: 50%;
+  background: radial-gradient(circle, rgba(38, 99, 235, 0.14), rgba(20, 184, 166, 0.10) 35%, transparent 60%);
+  animation: glow-in 1.6s ease-out both;
+}
+@keyframes glow-in { from { transform: scale(0.2); opacity: 0; } }
+.splash.quick .lb, .splash.quick .lh, .splash.quick .lw, .splash.quick .splash-glow { animation-duration: 0.01ms; animation-delay: 0s; }
+.splash.done { opacity: 0; transform: scale(1.08); pointer-events: none; }
+
+/* ---------- Welcome and sign-in branding ---------- */
+.brand-hero {
+  position: relative; overflow: hidden; border-radius: var(--r-lg); margin-top: 8px; padding: 30px 22px 26px; text-align: center;
+  background: linear-gradient(160deg, #eef3ff 0%, #ffffff 50%, #e7faf5 100%); box-shadow: 0 10px 30px -18px rgba(30, 64, 175, 0.45);
+}
+.brand-hero p { position: relative; color: #334155; max-width: 30ch; margin: 6px auto 0; }
+.brand-hero p.th { color: var(--muted); font-size: 0.95rem; }
+.brand-lockup { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 0 0 12px; }
+.brand-lockup .logo-anim { width: min(52vw, 210px); }
+.brand-lockup .brand-word { width: min(50vw, 200px); animation: word-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--intro, 0s) + 1s) both; }
+.bh-glow { position: absolute; border-radius: 50%; filter: blur(6px); }
+.bh-glow.a { width: 180px; height: 180px; left: -60px; top: -50px; background: radial-gradient(circle, rgba(37, 99, 235, 0.22), transparent 70%); }
+.bh-glow.b { width: 220px; height: 220px; right: -80px; bottom: -90px; background: radial-gradient(circle, rgba(20, 184, 166, 0.25), transparent 70%); }
+.brand-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin: -6px 0 14px; }
+.brand-row .brand-word { height: 26px; width: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
