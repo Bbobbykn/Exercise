@@ -1,11 +1,11 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261210a';
-import { mountCalendar } from './calendar.js?v=20261210a';
-import { parseVideo, videoEmbed } from './video.js?v=20261210a';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261210a';
-import { store, cleanAge } from './store.js?v=20261210a';
-import { Voice } from './voice.js?v=20261210a';
-import { LANGS } from './phrases.js?v=20261210a';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261210a';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261210b';
+import { mountCalendar } from './calendar.js?v=20261210b';
+import { parseVideo, videoEmbed } from './video.js?v=20261210b';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261210b';
+import { store, cleanAge } from './store.js?v=20261210b';
+import { Voice } from './voice.js?v=20261210b';
+import { LANGS } from './phrases.js?v=20261210b';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261210b';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -53,6 +53,12 @@ const icon = (name, size = 24) =>
 const FIGURES = {
   squat: `<circle cx="62" cy="22" r="11"/><path d="M60 34 50 72M57 44l34 8M50 72l32 12M82 84l-7 34h14"/>`,
   sitToStand: `<path d="M14 82h38M18 82V40M20 82v36M48 82v36" opacity=".55"/><circle cx="76" cy="20" r="11"/><path d="M76 32l-2 40M75 44l18 16M74 72l4 24-2 24h12"/>`,
+  kneeExtension: `<path d="M10 84h44M14 84V40M16 84v34M50 84v34" opacity=".55"/><circle cx="30" cy="22" r="11"/><path d="M30 34v44h34l34-10M30 48l16 18"/>`,
+  kneeCurl: `<path d="M16 54h20M26 54v68" opacity=".55"/><circle cx="62" cy="18" r="11"/><path d="M62 30l-2 42M61 42 34 56M60 72l-4 26v24h-10M60 72l4 26 26-10"/>`,
+  hipAbduction: `<path d="M86 60h18M95 60v62" opacity=".55"/><circle cx="48" cy="18" r="11"/><path d="M48 30v40M48 40 30 64M48 40l38 20M44 70l-4 52M52 70l26 46"/>`,
+  heelRaise: `<path d="M80 52h22M91 52v70" opacity=".55"/><circle cx="52" cy="16" r="11"/><path d="M52 28v44M52 40l28 12M52 72l2 26 2 16 12 8"/>`,
+  marching: `<circle cx="52" cy="16" r="11"/><path d="M52 28v44M52 40 40 62M52 40l18 18M52 72l2 26v24h12M52 72h28v28"/>`,
+  armRaise: `<circle cx="46" cy="30" r="11"/><path d="M46 42v42M46 48l20-34M46 48l6 28M46 84v38M46 84l-2 38"/>`,
 };
 const figure = (id, cls = '') =>
   `<svg class="figure ${cls}" viewBox="0 0 110 130" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FIGURES[id] ?? ''}</svg>`;
@@ -139,13 +145,11 @@ const customEditor = (ex, item) => {
       <label>${f.label} (${f.unit})
         <input type="number" inputmode="decimal" data-c="${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${r[f.key] / (f.scale ?? 1)}"></label>`).join('')}
     </div>
-    <small class="hint">${ex.direction < 0
-      ? 'Order is kept: standing angle above "rep starts", above the target, above "too deep".'
-      : 'Order is kept: seated angle below "rep starts", below the target.'}</small>
+    <small class="hint">Order is kept: start position, then "rep starts", then the target${ex.safeLimit != null ? ', then "too deep"' : ''}.</small>
   </fieldset>`;
 };
 
-const targetText = (ex, target) => (ex.direction < 0 ? `Knees to ${target}°` : `Stand to ${target}°`);
+const targetText = (ex, target) => `${ex.targetWord} ${target}°`;
 const minutes = (sec) => `${Math.max(1, Math.round(sec / 60))} min`;
 
 function userStats(userId) {
@@ -671,10 +675,11 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
             <label>Exercise<select data-f="exerciseId">
               ${Object.values(EXERCISES).map((e) => `<option value="${e.id}" ${e.id === item.exerciseId ? 'selected' : ''}>${e.name}</option>`).join('')}
             </select></label></div>
+          <small class="ex-about">${esc(ex.about)}</small>
           <div class="grid3">
             <label>Sets<input type="number" min="1" max="10" data-f="sets" value="${item.sets}"></label>
             <label>Reps<input type="number" min="1" max="50" data-f="reps" value="${item.reps}"></label>
-            <label>${ex.direction < 0 ? 'Knee ≤' : 'Hip ≥'}<input type="number" min="${ex.targetRange[0]}" max="${ex.targetRange[1]}" data-f="target" value="${item.target}"></label>
+            <label>${ex.targetLabel} ${ex.direction < 0 ? '≤' : '≥'}<input type="number" min="${ex.targetRange[0]}" max="${ex.targetRange[1]}" data-f="target" value="${item.target}"></label>
           </div>
           <label>Counting
             <select data-f="level">${Object.entries(STRICTNESS).map(([k, v]) =>
@@ -958,6 +963,8 @@ function prepScreen(uidv, itemId) {
             <div class="pills"><span class="pill orange">${targetText(ex, item.target)}</span><span class="pill purple">${REST_SECONDS}s rest</span></div></div>
         </div>
         ${parseVideo(item.video) ? `<h3>Watch how</h3>${videoEmbed(item.video, `${ex.name} instructions`)}` : ''}
+        <h3>Why this helps</h3>
+        <p class="ex-about">${esc(ex.about)}</p>
         <h3>Before you start</h3>
         <ol class="steps">${ex.setup.map((st) => `<li>${esc(st)}</li>`).join('')}<li>Turn your volume up so you can hear the coach.</li></ol>
         <div class="legend"><span><i class="g"></i>Green: good position</span><span><i class="r"></i>Red: adjust</span></div>
@@ -1114,7 +1121,7 @@ function exerciseScreen(uidv, item) {
     }
     if (tooDeep) feedback('tooDeep', { tone: 'warn' });
     if (counter.state === 'waiting') feedback(cueKey('waiting'), { tone: 'warn' });
-    else if (ex.checkTrunk && counter.state !== 'start' && leaning) feedback('lean', { tone: 'warn' });
+    else if (ex.checkTrunk && counter.state !== 'start' && leaning) feedback(voice.text(cueKey('lean')) ? cueKey('lean') : 'lean', { tone: 'warn' });
     // Step coaching: stuck part way down/up, or not yet back to the start.
     else if (counter.state === 'moving' && counter.goalSince == null && now - stateSince > STUCK_MS) feedback(cueKey('more'), { tone: 'warn' });
     else if (counter.state === 'goal' && now - stateSince > STUCK_MS + 1500) feedback(cueKey('back'), { tone: 'warn' });

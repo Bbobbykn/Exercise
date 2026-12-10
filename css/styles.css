@@ -227,6 +227,7 @@ textarea { margin-bottom: 10px; }
 .detail-sheet h3 { margin: 20px 0 4px; font-size: 1.15rem; }
 .steps { padding-left: 1.3em; margin: 0; }
 .steps li { margin: 0.45em 0; }
+.ex-about { display: block; margin: 0.2em 0 0.6em; color: var(--muted, #6b6b7b); line-height: 1.4; }
 .legend { display: flex; gap: 18px; margin-top: 12px; font-size: 0.95rem; flex-wrap: wrap; }
 .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 99px; margin-right: 6px; vertical-align: -2px; }
 .legend i.g, .form-ind.g { background: #22c55e; }

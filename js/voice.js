@@ -2,7 +2,7 @@
 // Speaks Thai or English. If the phone has no Thai voice installed, it
 // falls back to English speech so the coach is never silent.
 
-import { LANGS, DEFAULT_LANG, normLang, phrase } from './phrases.js?v=20261210a';
+import { LANGS, DEFAULT_LANG, normLang, phrase } from './phrases.js?v=20261210b';
 
 const LANG_KEY = 'movewell.voiceLang';
 

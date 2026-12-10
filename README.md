@@ -37,6 +37,14 @@ A mobile-first web app that helps older adults exercise safely. The phone camera
 |---|---|---|---|
 | Squats | Knee (hip-knee-ankle) | You bend to the target and stand back up past 160° | Depth, 80-130° (default 110°) |
 | Sit to stand | Hip (shoulder-hip-knee) | You rise from seated (≤120°) to the target | Standing angle, 140-175° (default 160°) |
+| Seated knee extension | Knee (hip-knee-ankle), either leg | You straighten from seated (≤110°) to the target, hold, and lower | Straightness, 130-178° (default 160°) |
+| Standing knee bend | Knee (hip-knee-ankle), either leg | You bend the heel back to the target, hold, and stand straight again | Bend, 70-130° (default 100°) |
+| Side leg raise | Leg out from the pelvis (knee-hip-other hip, minus 90°), either leg, facing the phone | You lift the leg out to the target, hold, and bring it back (≤12°) | Leg-out angle, 15-45° (default 25°) |
+| Heel raises | Foot (knee-ankle-toe, minus 90°) | You rise onto your toes to the target, hold, and lower | Heel-lift angle, 28-55° (default 35°) |
+| Marching on the spot | Hip (shoulder-hip-knee), either leg; each knee lift is one rep | You lift the knee to the target, hold, and put the foot down | Knee lift, 95-150° (default 130°) |
+| Arm raises | Shoulder (hip-shoulder-elbow), upper body only, seated or standing | You raise the arms forward from your sides (≤35°) to the target, hold, and lower | Arm height, 80-175° (default 150°) |
+
+The six newer exercises follow the strength and balance exercises used in fall-prevention programmes for older adults, such as the Otago Exercise Programme (front and back of the knee, side of the hip, calves), plus marching for balance and arm raises for shoulder range. Each has a "Why this helps" line, setup steps, Thai and English coaching, and a body-lean check where leaning is the usual cheat. Heel raises rely on the foot points, which the camera tracks less reliably, so test them with a real person and use Custom counting to tune the angles if needed.
 
 A rep only counts when the person starts from the proper position (fully standing for squats, seated for sit-to-stand), reaches the target and **holds it**, keeps good form the whole way (no leaning too far forward, no going dangerously deep), takes long enough (no bouncing), and stays fully in view (shoulder, hip, knee and ankle clearly visible). Anything else is logged as "not counted" and the coach says why.
 
