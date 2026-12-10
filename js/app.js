@@ -1,11 +1,13 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261210b';
-import { mountCalendar } from './calendar.js?v=20261210b';
-import { parseVideo, videoEmbed } from './video.js?v=20261210b';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261210b';
-import { store, cleanAge } from './store.js?v=20261210b';
-import { Voice } from './voice.js?v=20261210b';
-import { LANGS } from './phrases.js?v=20261210b';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261210b';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261210c';
+import { mountCalendar } from './calendar.js?v=20261210c';
+import { parseVideo, videoEmbed } from './video.js?v=20261210c';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261210c';
+import { store, cleanAge } from './store.js?v=20261210c';
+import { Voice } from './voice.js?v=20261210c';
+import { phrase } from './phrases.js?v=20261210c';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261210c';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261210c';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261210c';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -17,15 +19,134 @@ const esc = (s) =>
 const $ = (sel) => app.querySelector(sel);
 const $$ = (sel) => [...app.querySelectorAll(sel)];
 
+// Screen changes slide in like a native app: forward slides from the right,
+// "Back" from the left, tab switches fade. Fixed bars are left still.
+let navDir = 'fwd';
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('button, a');
+  if (!b) return;
+  navDir = b.id === 'back' || b.dataset.back != null ? 'back' : b.closest('.tabbar') ? 'tab' : 'fwd';
+}, true);
+// A light buzz on every tap, on phones that support it.
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.closest?.('button, .btn, a, [role=button]')) haptic(8);
+}, { passive: true });
+
 function show(html, after) {
   if (cleanup) {
     cleanup();
     cleanup = null;
   }
+  closeSheet();
   app.innerHTML = html;
+  app.classList.remove('nav-fwd', 'nav-back', 'nav-tab');
+  void app.offsetWidth; // restart the animation
+  app.classList.add(`nav-${navDir}`);
+  navDir = 'fwd';
   window.scrollTo(0, 0);
   after?.();
+  animateTabbar();
 }
+
+// ---------- bottom sheets ----------
+
+let sheetEl = null;
+function closeSheet() {
+  const el = sheetEl;
+  if (!el) return;
+  sheetEl = null;
+  el.classList.add('closing');
+  el.onclose?.();
+  setTimeout(() => el.remove(), 260);
+}
+// Slides a card up from the bottom over the current screen.
+function openSheet(html, after, { onClose } = {}) {
+  closeSheet();
+  const el = document.createElement('div');
+  el.className = 'sheet-wrap';
+  el.innerHTML = `<div class="sheet-backdrop" data-close></div>
+    <section class="sheet" role="dialog" aria-modal="true"><span class="grab" aria-hidden="true"></span>${html}</section>`;
+  el.onclose = onClose;
+  document.body.appendChild(el);
+  sheetEl = el;
+  el.querySelectorAll('[data-close]').forEach((b) => (b.onclick = closeSheet));
+  after?.(el);
+  return el;
+}
+
+// Sound and subtitles: None, English or Thai, each on its own.
+const optionLabel = (v) => OPTION_LABELS[v].title;
+const noThaiVoice = () => voice.sound === 'th' && !voice.hasVoice('th');
+const soundSummary = () => (voice.sound === 'off' ? 'None · ไม่มีเสียง'
+  : `${optionLabel(voice.sound)}${noThaiVoice() ? ' (no Thai voice on this phone, speaking English)' : ''}`);
+const subSummary = () => (voice.subtitles === 'off' ? 'None · ไม่มีคำบรรยาย' : optionLabel(voice.subtitles));
+
+function coachSheet(onChange) {
+  const group = (which) => `<div class="choice3" role="radiogroup" data-which="${which}">${OPTIONS.map((v) =>
+    `<button role="radio" data-v="${v}" aria-checked="${voice[which] === v}" class="${voice[which] === v ? 'on' : ''}">
+      ${v === 'off' ? icon(which === 'sound' ? 'mute' : 'nocap', 26) : `<span class="flag">${v === 'th' ? 'ไทย' : 'EN'}</span>`}
+      <b>${OPTION_LABELS[v].title}</b><small>${OPTION_LABELS[v].sub}</small></button>`).join('')}</div>`;
+  const note = () => (noThaiVoice()
+    ? "This phone has no Thai voice, so the coach speaks English. Add Thai in the phone's text-to-speech settings."
+    : voice.sound === 'off' ? 'The coach stays quiet.' : 'The coach talks you through each rep.');
+  const body = () => `
+    <h2>Sound &amp; subtitles</h2>
+    <h3>${icon('volume', 22)} Sound · เสียงพูด</h3>
+    ${group('sound')}
+    <p class="hint">${note()}</p>
+    <h3>${icon('caption', 22)} Subtitles · คำบรรยาย</h3>
+    ${group('subtitles')}
+    <div class="cap-preview ${voice.subtitles === 'off' ? 'off' : ''}">${esc(voice.caption('subSample') ?? 'No words on screen')}</div>
+    <button class="btn dark big wide" data-close>Done</button>`;
+  openSheet('<div id="coachBody"></div>', (el) => {
+    const bind = () => {
+      el.querySelector('#coachBody').innerHTML = body();
+      el.querySelectorAll('[data-close]').forEach((b) => (b.onclick = closeSheet));
+      el.querySelectorAll('.choice3 button').forEach((b) => (b.onclick = () => {
+        const which = b.closest('.choice3').dataset.which;
+        voice.set(which, b.dataset.v);
+        if (which === 'sound' && b.dataset.v !== 'off') {
+          voice.unlock();
+          voice.sayKey('sample', {}, { urgent: true });
+        }
+        bind();
+        onChange?.();
+      }));
+    };
+    bind();
+  });
+}
+
+// ---------- install as an app ----------
+
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  document.querySelectorAll('[data-install]').forEach((el) => (el.hidden = false));
+});
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const canOfferInstall = () => !isStandalone() && (installPrompt || isIOS());
+async function installApp() {
+  if (installPrompt) {
+    installPrompt.prompt();
+    await installPrompt.userChoice.catch(() => {});
+    installPrompt = null;
+    $$('[data-install]').forEach((el) => (el.hidden = true));
+    return;
+  }
+  openSheet(`
+    <h2>Add MoveWell to your Home Screen</h2>
+    <ol class="steps">
+      <li>Tap the <b>Share</b> button ${icon('share', 22)} in Safari.</li>
+      <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
+      <li>Tap <b>Add</b>. MoveWell then opens full screen, like any other app.</li>
+    </ol>
+    <button class="btn dark big wide" data-close>Got it</button>`);
+}
+const installRow = () => listRow('download', 'Install the app', 'Open MoveWell from your Home Screen', `data-install ${canOfferInstall() ? '' : 'hidden'}`);
+const bindInstall = () => $$('[data-install]').forEach((b) => (b.onclick = installApp));
 
 // ---------- visual helpers ----------
 
@@ -45,6 +166,13 @@ const ICONS = {
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.2 2.2 3.8 5"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  mute: '<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>',
+  caption: '<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M7 15h4M13 15h4M7 11h10"/>',
+  nocap: '<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M4 4l16 16"/>',
+  share: '<path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  flip: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M9 13.5a3 3 0 0 1 5.2-2M15 13.5a3 3 0 0 1-5.2 2"/>',
 };
 const icon = (name, size = 24) =>
   `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -100,10 +228,20 @@ const firstName = (n) => {
   return (words.length > 1 && /^(dr|mr|mrs|ms|miss|prof|khun)\.?$/i.test(words[0]) ? words[1] : words[0]) ?? '';
 };
 
-// Dark pill tab bar at the bottom of the screen.
+// Dark pill tab bar at the bottom of the screen. The white pill slides
+// from the last tab to the new one.
+let lastTab = null;
 function tabbar(items, active) {
-  return `<nav class="tabbar" aria-label="Main">${items.map((i) =>
+  const to = Math.max(0, items.findIndex((i) => i.id === active));
+  const from = lastTab && lastTab.n === items.length ? lastTab.i : to;
+  lastTab = { i: to, n: items.length };
+  return `<nav class="tabbar" aria-label="Main" style="--n:${items.length};--i:${from}" data-to="${to}"><span class="tab-pill" aria-hidden="true"></span>${items.map((i) =>
     `<button data-tab="${i.id}" class="${i.id === active ? 'on' : ''}" aria-label="${i.label}" ${i.id === active ? 'aria-current="page"' : ''}>${icon(i.icon)}</button>`).join('')}</nav>`;
+}
+function animateTabbar() {
+  const bar = app.querySelector('.tabbar');
+  if (!bar) return (lastTab = null);
+  requestAnimationFrame(() => requestAnimationFrame(() => bar.style.setProperty('--i', bar.dataset.to)));
 }
 const bindTabs = (go) => $$('.tabbar [data-tab]').forEach((b) => (b.onclick = () => go(b.dataset.tab)));
 
@@ -220,7 +358,9 @@ function roleScreen() {
         <span class="card-figure big-ic">${icon('users', 64)}</span>
       </button>
     </div>
+    <div class="list install-list">${installRow()}</div>
   `, () => {
+    bindInstall();
     $('[data-role=user]').onclick = userLogin;
     $('[data-role=pro]').onclick = () => proLogin(false);
   });
@@ -851,8 +991,9 @@ function userApp(uidv, tab = 'home') {
         ${listRow('note', 'Statistics', `This week: ${s.weekReps} reps`, 'id="toProg"')}
         ${listRow('calendar', 'Next check-up', nextAppt ? fmtAppt(nextAppt) : 'None booked', nextAppt ? 'id="toCal2"' : '')}
         ${listRow('trophy', 'Practitioner', esc(pro?.name ?? 'Not set'))}
-        ${listRow('volume', 'Voice coach', voice.enabled ? 'On, tap to turn off' : 'Off, tap to turn on', 'id="voiceRow"')}
-        ${listRow('note', 'Coach language · ภาษา', `${LANGS[voice.lang].label}, tap to change${voice.hasVoice() ? '' : ' (no Thai voice on this phone, speaking English)'}`, 'id="langRow"')}
+        ${listRow(voice.enabled ? 'volume' : 'mute', 'Sound · เสียงพูด', soundSummary(), 'data-coach')}
+        ${listRow(voice.subtitles === 'off' ? 'nocap' : 'caption', 'Subtitles · คำบรรยาย', subSummary(), 'data-coach')}
+        ${installRow()}
         ${listRow('logout', 'Sign out', 'Return to the start screen', 'id="out"')}
       </div>
       ${tabbar(USER_TABS, 'profile')}
@@ -861,13 +1002,12 @@ function userApp(uidv, tab = 'home') {
       $('#toCal').onclick = () => go('calendar');
       $('#toProg').onclick = () => go('progress');
       if (nextAppt) $('#toCal2').onclick = () => go('calendar');
-      $('#voiceRow').onclick = () => { voice.enabled = !voice.enabled; go('profile'); };
-      $('#langRow').onclick = () => {
-        voice.setLang(voice.lang === 'th' ? 'en' : 'th');
-        voice.unlock();
-        voice.sayKey('sample', {}, { urgent: true });
-        go('profile');
-      };
+      $$('[data-coach]').forEach((b) => (b.onclick = () => coachSheet(() => {
+        const rows = $$('[data-coach]');
+        rows[0].querySelector('small').textContent = soundSummary();
+        rows[1].querySelector('small').textContent = subSummary();
+      })));
+      bindInstall();
       $('#out').onclick = roleScreen;
     });
   }
@@ -966,15 +1106,23 @@ function prepScreen(uidv, itemId) {
         <h3>Why this helps</h3>
         <p class="ex-about">${esc(ex.about)}</p>
         <h3>Before you start</h3>
-        <ol class="steps">${ex.setup.map((st) => `<li>${esc(st)}</li>`).join('')}<li>Turn your volume up so you can hear the coach.</li></ol>
+        <ol class="steps">${ex.setup.map((st) => `<li>${esc(st)}</li>`).join('')}${voice.enabled ? '<li>Turn your volume up so you can hear the coach.</li>' : ''}</ol>
         <div class="legend"><span><i class="g"></i>Green: good position</span><span><i class="r"></i>Red: adjust</span></div>
+        <button class="coach-chips" id="coachChips" aria-label="Sound and subtitles"></button>
         <button class="btn dark big" id="go">I'm ready</button>
       </section>
     </div>
   `, () => {
     $('#back').onclick = () => userApp(uidv);
+    const chips = () => ($('#coachChips').innerHTML =
+      `<span>${icon(voice.enabled ? 'volume' : 'mute', 22)} ${esc(voice.enabled ? optionLabel(voice.sound) : 'No sound')}</span>
+       <span>${icon(voice.subtitles === 'off' ? 'nocap' : 'caption', 22)} ${esc(voice.subtitles === 'off' ? 'No subtitles' : optionLabel(voice.subtitles))}</span>
+       <span class="chg">Change</span>`);
+    chips();
+    $('#coachChips').onclick = () => coachSheet(chips);
     $('#go').onclick = () => {
       voice.unlock();
+      unlockAudio();
       exerciseScreen(uidv, item);
     };
   });
@@ -991,7 +1139,7 @@ function exerciseScreen(uidv, item) {
         <video id="video" playsinline muted autoplay></video>
         <canvas id="canvas"></canvas>
         <div class="s-top">
-          <button class="round-btn" id="stop" aria-label="Stop exercise">✕</button>
+          <button class="round-btn" id="stop" aria-label="Stop exercise">${icon('close', 26)}</button>
           <div class="ring" aria-label="Reps done">
             <svg viewBox="0 0 100 100" aria-hidden="true">
               <circle cx="50" cy="50" r="44" class="ring-bg"></circle>
@@ -1000,23 +1148,27 @@ function exerciseScreen(uidv, item) {
             <b id="reps">0</b>
           </div>
           <div class="s-clock"><b id="clock">00:00</b><small>${ex.name}</small></div>
-          <button class="round-btn" id="mute" aria-label="Mute voice">🔊</button>
+          <button class="round-btn" id="mute" aria-label="Sound and subtitles"></button>
         </div>
         <div class="s-bottom">
-          <div class="feedback" id="feedback" role="status" aria-live="polite">Getting ready…</div>
+          <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
           <div class="s-stats">
             <div><b id="setLabel">1/${item.sets}</b><small>Set</small></div>
             <div><b id="repsOf">0/${item.reps}</b><small>Reps</small></div>
             <div><b id="form" class="form-ind" aria-hidden="true"></b><small id="formLabel">Form</small></div>
             <div><b>${ex.direction < 0 ? '≤' : '≥'}${target}°</b><small>Target</small></div>
           </div>
-          <button class="btn ghost on-dark" id="flip">Switch camera</button>
+          <button class="btn ghost on-dark" id="flip">${icon('flip', 22)} Switch camera</button>
         </div>
-        <div class="overlay" id="status"><p>Starting camera…</p></div>
+        <div class="overlay" id="status"><span class="spinner" aria-hidden="true"></span><p>Starting camera…</p></div>
         <div class="overlay rest" id="rest" hidden>
-          <p>Set complete. Rest.</p><b id="restLeft">${REST_SECONDS}</b>
-          <button class="btn primary" id="skipRest">Start next set</button>
+          <p>Set complete. Rest.</p>
+          <div class="rest-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" class="ring-bg"></circle>
+            <circle cx="50" cy="50" r="44" class="ring-fg" id="restRing" stroke-dasharray="${ringLen}" stroke-dashoffset="0"></circle></svg>
+            <b id="restLeft">${REST_SECONDS}</b></div>
+          <button class="btn primary big" id="skipRest">Start next set</button>
         </div>
+        <div class="rep-burst" id="burst" aria-hidden="true"></div>
       </div>
     </div>
   `);
@@ -1039,24 +1191,47 @@ function exerciseScreen(uidv, item) {
     if (el) el.textContent = mmss(Math.floor((Date.now() - t0) / 1000));
   }, 1000);
 
-  const showReps = () => {
+  const showReps = (pop = false) => {
     $('#reps').textContent = counter.reps;
+    if (pop) {
+      const ring = $('.s-top .ring'), burst = $('#burst');
+      ring.classList.remove('pop'); burst.classList.remove('go');
+      void ring.offsetWidth;
+      burst.textContent = counter.reps;
+      ring.classList.add('pop'); burst.classList.add('go');
+    }
     $('#repsOf').textContent = `${counter.reps}/${item.reps}`;
     $('#ring').style.strokeDashoffset = ringLen * (1 - Math.min(1, counter.reps / item.reps));
   };
 
-  // Phrases are looked up by key (js/phrases.js): shown in the chosen
-  // language and spoken in it, or in English if the phone has no Thai voice.
+  // Phrases are looked up by key (js/phrases.js). Sound and subtitles each
+  // have their own language (or None); Thai sound falls back to English
+  // speech if the phone has no Thai voice.
   const cueKey = (k) => `${ex.id}.${k}`;
   const say = (key, vars, opts) => voice.sayKey(key, vars, opts);
+  let lastCap = null;
   const feedback = (key, { vars, speak = true, urgent = false, tone = '' } = {}) => {
     const el = $('#feedback');
-    const text = voice.text(key, vars);
-    if (!el || !text) return;
-    el.textContent = text;
-    el.className = 'feedback ' + tone;
+    if (!el || !voice.has(key)) return;
+    lastCap = { key, vars, tone };
+    const text = voice.caption(key, vars);
+    el.hidden = !text;
+    if (text && el.textContent !== text) {
+      el.textContent = text;
+      el.classList.remove('in');
+      void el.offsetWidth;
+      el.classList.add('in');
+    }
+    el.classList.toggle('good', tone === 'good');
+    el.classList.toggle('warn', tone === 'warn');
     if (speak) say(key, vars, { urgent });
   };
+  const refreshCoach = () => {
+    $('#mute').innerHTML = icon(voice.enabled ? 'volume' : 'mute', 26);
+    if (lastCap) feedback(lastCap.key, { ...lastCap, speak: false });
+    else $('#feedback').hidden = true;
+  };
+  refreshCoach();
 
   const handle = (e) => {
     if (e.type === 'ready') feedback(cueKey('ready'), { tone: 'good', urgent: true });
@@ -1070,14 +1245,16 @@ function exerciseScreen(uidv, item) {
     } else if (e.type === 'rep') {
       totalReps++;
       extremes.push(e.extreme);
-      showReps();
+      showReps(true);
+      haptic(40);
+      if (voice.enabled) chime('rep');
       const left = item.reps - counter.reps;
       const vars = { n: counter.reps };
       feedback(left === 1 ? 'repShownOneMore' : 'repShown', { vars, speak: false, tone: 'good' });
       say(left === 1 ? 'repOneMore' : 'repCount', vars, { urgent: true });
       if (left <= 0) completeSet();
       // Sit to stand counts at the top: remind them to sit back down.
-      else if (voice.text(cueKey('afterRep'))) afterRepAt = Date.now() + 1200;
+      else if (voice.has(cueKey('afterRep'))) afterRepAt = Date.now() + 1200;
     }
   };
 
@@ -1121,7 +1298,7 @@ function exerciseScreen(uidv, item) {
     }
     if (tooDeep) feedback('tooDeep', { tone: 'warn' });
     if (counter.state === 'waiting') feedback(cueKey('waiting'), { tone: 'warn' });
-    else if (ex.checkTrunk && counter.state !== 'start' && leaning) feedback(voice.text(cueKey('lean')) ? cueKey('lean') : 'lean', { tone: 'warn' });
+    else if (ex.checkTrunk && counter.state !== 'start' && leaning) feedback(voice.has(cueKey('lean')) ? cueKey('lean') : 'lean', { tone: 'warn' });
     // Step coaching: stuck part way down/up, or not yet back to the start.
     else if (counter.state === 'moving' && counter.goalSince == null && now - stateSince > STUCK_MS) feedback(cueKey('more'), { tone: 'warn' });
     else if (counter.state === 'goal' && now - stateSince > STUCK_MS + 1500) feedback(cueKey('back'), { tone: 'warn' });
@@ -1130,13 +1307,17 @@ function exerciseScreen(uidv, item) {
   const completeSet = () => {
     if (set >= item.sets) return finish(true);
     resting = true;
+    haptic([60, 80, 60]);
+    if (voice.enabled) chime('set');
     say('setDone', { n: set }, { urgent: true });
     let left = REST_SECONDS;
     $('#rest').hidden = false;
     $('#restLeft').textContent = left;
+    $('#restRing').style.strokeDashoffset = 0;
     restTimer = setInterval(() => {
       left--;
       $('#restLeft').textContent = left;
+      $('#restRing').style.strokeDashoffset = ringLen * (1 - left / REST_SECONDS);
       if (left === 5) say('getReady', {}, { urgent: true });
       if (left <= 0) nextSet();
     }, 1000);
@@ -1150,7 +1331,7 @@ function exerciseScreen(uidv, item) {
     showReps();
     $('#setLabel').textContent = `${set}/${item.sets}`;
     resting = false;
-    say('setStart', { n: set, cue: voice.text(cueKey('waiting')) }, { urgent: true });
+    say('setStart', (lang) => ({ n: set, cue: phrase(lang, cueKey('waiting')) }), { urgent: true });
   };
 
   const finish = (completed) => {
@@ -1179,17 +1360,21 @@ function exerciseScreen(uidv, item) {
     clearInterval(restTimer);
     clearInterval(clockTimer);
     cleanup = null;
-    if (completed) say('finished', {}, { urgent: true });
+    if (completed) {
+      haptic([80, 60, 80, 60, 160]);
+      if (voice.enabled) chime('done');
+      say('finished', {}, { urgent: true });
+    }
     summaryScreen(uidv, ex, result);
   };
 
   const begin = async () => {
     status.hidden = false;
-    status.innerHTML = '<p>Starting camera…</p>';
+    status.innerHTML = '<span class="spinner" aria-hidden="true"></span><p>Starting camera…</p>';
     try {
       stream = await startCamera(video, facing);
       video.classList.toggle('mirrored', facing === 'user');
-      status.innerHTML = '<p>Loading movement tracker…</p>';
+      status.innerHTML = '<span class="spinner" aria-hidden="true"></span><p>Loading movement tracker…</p>';
       const landmarker = await loadPoseModel();
       status.hidden = true;
       feedback(cueKey('waiting'), { tone: 'warn' });
@@ -1202,7 +1387,21 @@ function exerciseScreen(uidv, item) {
     }
   };
 
+  // Keep the screen from dimming while they exercise.
+  let wake = null;
+  const keepAwake = async () => {
+    try { if (!wake && document.visibilityState === 'visible') wake = await navigator.wakeLock?.request('screen'); wake?.addEventListener?.('release', () => (wake = null)); } catch { /* not supported */ }
+  };
+  document.addEventListener('visibilitychange', keepAwake);
+  keepAwake();
+  const letSleep = () => {
+    document.removeEventListener('visibilitychange', keepAwake);
+    wake?.release?.().catch(() => {});
+    wake = null;
+  };
+
   const stopAll = () => {
+    letSleep();
     stopDetect?.();
     stopDetect = null;
     stopCamera(stream);
@@ -1221,11 +1420,7 @@ function exerciseScreen(uidv, item) {
     finish(false);
   };
   $('#skipRest').onclick = nextSet;
-  $('#mute').onclick = () => {
-    voice.enabled = !voice.enabled;
-    if (!voice.enabled) voice.stop();
-    $('#mute').textContent = voice.enabled ? '🔊' : '🔇';
-  };
+  $('#mute').onclick = () => coachSheet(refreshCoach);
   $('#flip').onclick = () => {
     stopAll();
     facing = facing === 'user' ? 'environment' : 'user';
@@ -1240,7 +1435,7 @@ function summaryScreen(uidv, ex, r) {
   show(`
     <section class="hero ${r.completed ? 'green' : 'orange'} summary-hero">
       <div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="big-emoji" aria-hidden="true">${r.completed ? '🎉' : '👍'}</div>
+      <div class="big-emoji pop-in" aria-hidden="true">${r.completed ? '🎉' : '👍'}</div>
       <h1>${r.completed ? 'Well done!' : 'Good effort!'}</h1>
       <p>${ex.name}: ${r.reps} reps${r.completed ? ', all sets finished.' : '.'}</p>
     </section>
@@ -1253,6 +1448,24 @@ function summaryScreen(uidv, ex, r) {
     <button class="btn dark big wide" id="home">Back to my plan</button>
   `, () => {
     $('#home').onclick = () => userApp(uidv);
+    if (r.completed) confetti(document.body);
+    countUp($$('.tiles b'));
+  });
+}
+
+// Numbers on result tiles count up from zero.
+function countUp(els) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  els.forEach((el) => {
+    const m = el.textContent.match(/^(\d+)(.*)$/);
+    if (!m) return;
+    const end = +m[1], rest = m[2], t0 = performance.now(), dur = 900;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur);
+      el.textContent = Math.round(end * (1 - (1 - k) ** 3)) + rest;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   });
 }
 
@@ -1262,3 +1475,12 @@ const who = store.current;
 if (who?.role === 'pro' && store.practitioner(who.id)) proApp(who.id);
 else if (who?.role === 'user' && store.user(who.id)) userApp(who.id);
 else roleScreen();
+
+// Fade out the launch screen once the first screen is drawn.
+const splash = document.getElementById('splash');
+if (splash) setTimeout(() => { splash.classList.add('done'); setTimeout(() => splash.remove(), 500); }, 450);
+
+// Works offline after the first visit, and lets phones install the app.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

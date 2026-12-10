@@ -4,7 +4,7 @@
 
 const KEY = 'exerciseApp.v1';
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261210b';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261210c';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 

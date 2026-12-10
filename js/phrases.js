@@ -125,6 +125,7 @@ const EN = {
   setStart: ({ n, cue }) => `Set ${n}. ${cue}`,
   finished: 'Great work! You finished your exercise.',
   sample: 'Your coach will speak English.',
+  subSample: 'Coaching words will show here, like this.',
 };
 
 const TH = {
@@ -243,6 +244,7 @@ const TH = {
   setStart: ({ n, cue }) => `เซตที่ ${n} ${cue}`,
   finished: 'เก่งมาก ออกกำลังกายครบแล้ว',
   sample: 'ผู้ช่วยจะพูดภาษาไทย',
+  subSample: 'คำแนะนำจะแสดงตรงนี้ แบบนี้',
 };
 
 export const PHRASES = { en: EN, th: TH };

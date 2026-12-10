@@ -1,0 +1,20 @@
+{
+  "name": "MoveWell",
+  "short_name": "MoveWell",
+  "description": "Guided exercise with your phone camera. Counts reps and coaches you out loud.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#9d8bea",
+  "theme_color": "#f6f5f9",
+  "lang": "th",
+  "categories": ["health", "fitness", "medical"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
