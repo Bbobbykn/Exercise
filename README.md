@@ -6,14 +6,14 @@ A mobile-first web app that helps older adults exercise safely. The phone camera
 
 **Sign in.** The first screen asks "I'm exercising" or "I'm a health practitioner".
 - Practitioners sign in with name + PIN (or create an account).
-- Users type the 4-digit code their practitioner gives them.
-- Demo logins: practitioner `Demo Practitioner` / PIN `1234`; user code `1111`.
+- Patients sign up with their own username, password and email, and sign in with username + password. Each patient has a 4-digit patient ID that practitioners use to add them (Add patient > Add by patient ID).
+- Demo logins: practitioner `Demo Practitioner` / PIN `1234`; patient `mary` / password `mary1234` (patient ID `1111`).
 
 **Practitioner dashboard**
 - Patients progress page: every patient on one page with their photo, plan done in the last 7 days (progress bar), which days they exercised, reps, full-range % and best squat. Sort by "Needs attention" or A–Z. Tapping a photo or name opens that patient's profile.
 - Patient photos: add one when creating a patient, or tap the photo on their profile to change it (stored on the device, shrunk to 256 px).
 - List of users with last exercised, sessions completed this week and % of full-range reps.
-- Add a user (name, age 1-100, notes); the app gives them a login code.
+- Add a user (name, age 1-100, notes); the app gives them a patient ID they can sign up with later to choose their own username and password.
 - Pastel card design with a dark pill tab bar (Users, Add user, Profile).
 - Patient profile (name, age, phone, notes, photo) is added and edited by the practitioner only; patients see it read-only.
 - Practitioners edit their own profile on the Profile tab: photo, name, role, clinic, phone, email and PIN. Patients see their practitioner's name and photo.
@@ -25,7 +25,7 @@ A mobile-first web app that helps older adults exercise safely. The phone camera
 **User side**
 - Today's exercises with a "Done today" tick, a safety reminder, and setup steps before each exercise.
 - Home: greeting, a "Today's plan" card with a start button, this week's day strip (dots on workout days) and pastel plan cards.
-- Tab bar: Home, Calendar (finished and stopped-early days, tap for details), Progress (weekly stats and recent workouts) and Profile (voice coach on/off, coach language Thai/English, sign out).
+- Tab bar: Home, Calendar (finished and stopped-early days, tap for details), Progress (weekly stats and recent workouts) and Profile (Sound: None / English / Thai, Subtitles: None / English / Thai, install the app, sign out).
 - Exercise pages play the practitioner's instruction video under "Watch how" before the user starts.
 - Full-screen camera with the skeleton drawn on top. The checked body parts turn green when in a proper position (standing tall, seated, or at the target angle) and red when outside it (part-way, too deep, or leaning too far forward on squats). No angle numbers are shown on the body.
 - A rep ring and timer at the top. Set, reps, a green/red form dot and the target along the bottom.
@@ -58,7 +58,7 @@ For sit-to-stand the minimum time applies to the way up, so it is halved. With *
 
 **Spoken feedback** (browser speech, mute button on screen): "Stand up tall to begin", "Good, now slowly bend your knees", "Try to bend a little lower", "Try to stand up all the way", "Keep your chest up" (squats, if leaning over 50°), "Step back so I can see your whole body", rep counts, "One more!", "Nice and slow" for rushed reps, set complete / rest / get ready, and a well done at the end.
 
-**Thai voice coach** (default; switch to English in Profile, saved on the phone): every cue above is spoken in Thai (js/phrases.js), for example "ยืนตัวตรงเพื่อเริ่ม", "ย่อลงอีกนิด", "นั่งลงอีกนิด", and rep counts. Step coaching: if a rep stalls part way for 3 seconds the coach says "go a little lower" / "stand up a little more", and if they stay at the top or bottom it says "stand up tall" / "sit down a little more"; after each sit-to-stand rep it says "now sit down slowly". If the phone has no Thai voice installed, the coach speaks English and Profile says so (add Thai under the phone's text-to-speech settings).
+**Sound and subtitles** are chosen separately (Profile, the exercise page, or the speaker button during a session): Sound None / English / Thai and Subtitles None / English / Thai, saved on the phone (js/settings.js). **Thai voice coach** (default): every cue above is spoken in Thai (js/phrases.js), for example "ยืนตัวตรงเพื่อเริ่ม", "ย่อลงอีกนิด", "นั่งลงอีกนิด", and rep counts. Step coaching: if a rep stalls part way for 3 seconds the coach says "go a little lower" / "stand up a little more", and if they stay at the top or bottom it says "stand up tall" / "sit down a little more"; after each sit-to-stand rep it says "now sit down slowly". If the phone has no Thai voice installed, the coach speaks English and Profile says so (add Thai under the phone's text-to-speech settings).
 
 ## How it works
 
@@ -73,7 +73,11 @@ css/styles.css
 js/app.js        screens and the exercise session
 js/exercises.js  exercise settings, angle maths, rep counter (pure, tested)
 js/pose.js       camera + MediaPipe + skeleton drawing
-js/voice.js      spoken feedback (picks a Thai or English voice)
+js/voice.js      spoken feedback and subtitles (picks a Thai or English voice)
+js/settings.js   sound / subtitle choices (None, English, Thai)
+js/fx.js         vibration, rep chime, confetti
+sw.js            offline support so the app can be installed
+manifest.webmanifest, icons/   app name, icon and launch colours
 js/phrases.js    coaching phrases in Thai and English
 js/calendar.js   calendar of workouts, planned days and check-ups
 js/schedule.js   which exercises are planned on which day
@@ -92,8 +96,21 @@ On a computer: `npx serve .` (or `python3 -m http.server`) and open `http://loca
 
 **Updating:** file links carry a version (`?v=…` in `index.html` and every `import` in `js/`). Change it on each release so phones load the new files instead of cached ones.
 
+## Patient accounts
+
+- **Sign up** (`js/app.js` userSignup): name, optional age, username (3-20 of a-z 0-9 . _), email, password (6+). Optional patient ID: if the practitioner already made a record for them, the account joins it and keeps the plan.
+- **Sign in** with username + password. **Forgot password** sends a reset link to the patient's email.
+- Rules and hashing: `js/accounts.js`. Sign up / sign in / reset: `js/auth.js`.
+- **Two modes.** With `js/firebase-config.js` left as `null`, accounts stay on this phone (salted SHA-256 hashes) and forgot password asks the practitioner, who can use *Set a new password* on the patient's page. To go online, create a Firebase project, turn on Authentication > Email/Password, create a Firestore database, publish `firestore.rules`, add `bbobbykn.github.io` under Authentication > Settings > Authorized domains, then paste the web config into `js/firebase-config.js`. Firebase then holds the accounts and sends the reset emails.
+- Plans, workouts and check-ups are still stored per phone; syncing them across phones is the next step.
+
 ## Known limits
 
-- Single-device storage (see above); no real authentication yet.
+- Plans and workouts are stored per phone (see above). Patient accounts can go online with Firebase (see Patient accounts).
+- Online mode lets anyone who knows a username look up its email (needed to sign in by username without a paid server function).
 - Angles are 2D from one camera, so accuracy is best side-on with the whole body in view and good lighting.
 - Thresholds (start/standing angles, trunk lean) are sensible defaults and should be checked by a practitioner with real users.
+
+## Install as an app
+
+MoveWell is an installable web app. On Android (Chrome) tap Profile > Install the app. On iPhone, Safari > Share > Add to Home Screen (Profile > Install the app shows these steps). It opens full screen with its own icon and launch screen, keeps the screen awake during exercise, buzzes on each rep (Android), and works offline after the first visit (the movement tracker is saved after the first workout).

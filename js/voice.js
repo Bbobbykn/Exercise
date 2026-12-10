@@ -1,20 +1,21 @@
-// Spoken feedback using the browser's built-in speech synthesis.
-// Speaks Thai or English. If the phone has no Thai voice installed, it
+// Spoken coaching (browser speech synthesis) and on-screen subtitles.
+// Sound and subtitles are chosen separately: None, English or Thai each
+// (see settings.js). If the phone has no Thai voice installed, Thai sound
 // falls back to English speech so the coach is never silent.
 
-import { LANGS, DEFAULT_LANG, normLang, phrase } from './phrases.js?v=20261210b';
+import { LANGS, phrase } from './phrases.js?v=20261210d';
+import { loadSettings, saveSetting } from './settings.js?v=20261210d';
 
-const LANG_KEY = 'movewell.voiceLang';
+const storage = typeof localStorage !== 'undefined' ? localStorage : null;
 
 export class Voice {
   constructor() {
-    this.enabled = true;
+    const s = loadSettings(storage);
+    this.sound = s.sound;
+    this.subtitles = s.subtitles;
     this.lastSaid = new Map();
     this.lastAny = 0;
     this.synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
-    let saved = null;
-    try { saved = localStorage.getItem(LANG_KEY); } catch { /* private mode */ }
-    this.lang = normLang(saved ?? DEFAULT_LANG);
     this.voices = [];
     if (this.synth) {
       this.voices = this.synth.getVoices();
@@ -22,9 +23,12 @@ export class Voice {
     }
   }
 
-  setLang(lang) {
-    this.lang = normLang(lang);
-    try { localStorage.setItem(LANG_KEY, this.lang); } catch { /* private mode */ }
+  get enabled() { return this.sound !== 'off'; }
+
+  // which: 'sound' | 'subtitles'; value: 'off' | 'en' | 'th'
+  set(which, value) {
+    this[which] = saveSetting(storage, which, value);
+    if (which === 'sound' && value === 'off') this.stop();
   }
 
   // Best installed voice for a language, or null.
@@ -35,20 +39,29 @@ export class Voice {
     return this.voices.find((v) => norm(v) === code) ?? this.voices.find((v) => norm(v).startsWith(base)) ?? null;
   }
 
-  // Whether the chosen language can be spoken here. Before the voice list
-  // has loaded we can't tell, so assume yes.
-  hasVoice(lang = this.lang) {
+  // Whether a language can be spoken here. Before the voice list has
+  // loaded we can't tell, so assume yes.
+  hasVoice(lang) {
     return !this.voices.length || !!this.voiceFor(lang);
   }
 
-  // Language actually spoken: the chosen one, or English if it has no voice.
+  // Language actually spoken: the chosen one, English if it has no voice,
+  // or null when sound is off.
   speakLang() {
-    return this.hasVoice(this.lang) ? this.lang : 'en';
+    if (!this.enabled) return null;
+    return this.hasVoice(this.sound) ? this.sound : 'en';
   }
 
-  // Text of a phrase in the chosen language, for showing on screen.
-  text(key, vars) {
-    return phrase(this.lang, key, vars);
+  // Whether a phrase exists at all (some steps have nothing to say).
+  has(key) {
+    return phrase('en', key) != null;
+  }
+
+  // Subtitle text for a phrase, or null when subtitles are off.
+  // vars may be a function of the language, for phrases built from others.
+  caption(key, vars) {
+    if (this.subtitles === 'off') return null;
+    return phrase(this.subtitles, key, typeof vars === 'function' ? vars(this.subtitles) : vars);
   }
 
   // Call from a button tap: phones only allow speech after a user gesture.
@@ -60,16 +73,17 @@ export class Voice {
     if (!this.voices.length) this.voices = this.synth.getVoices();
   }
 
-  // Speak a phrase by key (see phrases.js) in the chosen language.
+  // Speak a phrase by key (see phrases.js) in the chosen sound language.
   sayKey(key, vars, opts) {
     const lang = this.speakLang();
-    return this.say(phrase(lang, key, vars), opts, lang);
+    if (!lang) return false;
+    return this.say(phrase(lang, key, typeof vars === 'function' ? vars(lang) : vars), opts, lang);
   }
 
   // urgent: interrupt whatever is being said (used for rep counts).
   // repeatGap: don't repeat the same phrase within this many ms.
   say(text, { urgent = false, repeatGap = 6000, gap = 2500 } = {}, lang = this.speakLang()) {
-    if (!this.enabled || !this.synth || !text) return false;
+    if (!lang || !this.synth || !text) return false;
     const now = Date.now();
     if (!urgent) {
       if (now - (this.lastSaid.get(text) ?? 0) < repeatGap) return false;
