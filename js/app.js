@@ -349,9 +349,9 @@ function roleScreen() {
     <h2 class="section-title">Who is using the app?</h2>
     <div class="grid2">
       <button class="card orange tall choice" data-role="user">
-        <span class="pill">Exercise</span>
-        <strong>I'm exercising</strong>
-        <small>Follow the plan from your practitioner</small>
+        <span class="pill">Patient · ผู้ป่วย</span>
+        <strong>I'm a patient</strong>
+        <small>Sign in with your username, or create an account</small>
         ${figure('squat', 'card-figure')}
       </button>
       <button class="card blue tall choice" data-role="pro">
@@ -379,7 +379,7 @@ function backHeader(title, onBack, right = '') {
 function userLogin(notice = '') {
   if (typeof notice !== 'string') notice = '';
   show(`
-    ${backHeader('Sign in')}
+    ${backHeader('Patient sign in')}
     <section class="hero orange small">
       <h2>Sign in · เข้าสู่ระบบ</h2>
       <p>Use the username and password you chose. · ใช้ชื่อผู้ใช้และรหัสผ่านของคุณ</p>
