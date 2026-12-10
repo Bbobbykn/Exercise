@@ -1,10 +1,11 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, fastCue, Smoother, RepCounter } from './exercises.js?v=20261010b';
-import { mountCalendar } from './calendar.js?v=20261010b';
-import { parseVideo, videoEmbed } from './video.js?v=20261010b';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261010b';
-import { store, cleanAge } from './store.js?v=20261010b';
-import { Voice } from './voice.js?v=20261010b';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261010b';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261210a';
+import { mountCalendar } from './calendar.js?v=20261210a';
+import { parseVideo, videoEmbed } from './video.js?v=20261210a';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261210a';
+import { store, cleanAge } from './store.js?v=20261210a';
+import { Voice } from './voice.js?v=20261210a';
+import { LANGS } from './phrases.js?v=20261210a';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261210a';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -846,6 +847,7 @@ function userApp(uidv, tab = 'home') {
         ${listRow('calendar', 'Next check-up', nextAppt ? fmtAppt(nextAppt) : 'None booked', nextAppt ? 'id="toCal2"' : '')}
         ${listRow('trophy', 'Practitioner', esc(pro?.name ?? 'Not set'))}
         ${listRow('volume', 'Voice coach', voice.enabled ? 'On, tap to turn off' : 'Off, tap to turn on', 'id="voiceRow"')}
+        ${listRow('note', 'Coach language · ภาษา', `${LANGS[voice.lang].label}, tap to change${voice.hasVoice() ? '' : ' (no Thai voice on this phone, speaking English)'}`, 'id="langRow"')}
         ${listRow('logout', 'Sign out', 'Return to the start screen', 'id="out"')}
       </div>
       ${tabbar(USER_TABS, 'profile')}
@@ -855,6 +857,12 @@ function userApp(uidv, tab = 'home') {
       $('#toProg').onclick = () => go('progress');
       if (nextAppt) $('#toCal2').onclick = () => go('calendar');
       $('#voiceRow').onclick = () => { voice.enabled = !voice.enabled; go('profile'); };
+      $('#langRow').onclick = () => {
+        voice.setLang(voice.lang === 'th' ? 'en' : 'th');
+        voice.unlock();
+        voice.sayKey('sample', {}, { urgent: true });
+        go('profile');
+      };
       $('#out').onclick = roleScreen;
     });
   }
@@ -1014,6 +1022,8 @@ function exerciseScreen(uidv, item) {
   let set = 1, totalReps = 0, totalPartials = 0, resting = false, finished = false;
   let lostSince = null, restTimer = null;
   let formIssue = null; // 'lean' | 'deep' during the current rep
+  let stateSince = Date.now(), afterRepAt = 0;
+  const STUCK_MS = 3000; // coach "a little lower / sit down more" after this
   const extremes = [];
   const t0 = Date.now();
   const mmss = (sec) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
@@ -1028,34 +1038,39 @@ function exerciseScreen(uidv, item) {
     $('#ring').style.strokeDashoffset = ringLen * (1 - Math.min(1, counter.reps / item.reps));
   };
 
-  const say = (text, opts) => voice.say(text, opts);
-  const feedback = (text, { speak = true, urgent = false, tone = '' } = {}) => {
+  // Phrases are looked up by key (js/phrases.js): shown in the chosen
+  // language and spoken in it, or in English if the phone has no Thai voice.
+  const cueKey = (k) => `${ex.id}.${k}`;
+  const say = (key, vars, opts) => voice.sayKey(key, vars, opts);
+  const feedback = (key, { vars, speak = true, urgent = false, tone = '' } = {}) => {
     const el = $('#feedback');
-    if (!el) return;
+    const text = voice.text(key, vars);
+    if (!el || !text) return;
     el.textContent = text;
     el.className = 'feedback ' + tone;
-    if (speak) say(text, { urgent });
+    if (speak) say(key, vars, { urgent });
   };
 
   const handle = (e) => {
-    if (e.type === 'ready') feedback(ex.cues.ready, { tone: 'good', urgent: true });
-    else if (e.type === 'goal' && ex.cues.goal) feedback(ex.cues.goal, { tone: 'good' });
-    else if (e.type === 'holding') feedback(ex.cues.holding, { tone: 'good' });
+    if (e.type === 'ready') feedback(cueKey('ready'), { tone: 'good', urgent: true });
+    else if (e.type === 'goal') feedback(cueKey('goal'), { tone: 'good' });
+    else if (e.type === 'holding') feedback(cueKey('holding'), { tone: 'good' });
     else if (e.type === 'partial') {
       totalPartials++;
-      const formCue = formIssue === 'deep' ? 'Too deep. Stop at the target. That one did not count.' : ex.cues.form;
-      const cue = { shallow: ex.cues.partial, nohold: ex.cues.nohold, form: formCue, fast: fastCue }[e.reason];
-      feedback(cue ?? ex.cues.partial, { tone: 'warn', urgent: true });
+      const formCue = formIssue === 'deep' ? 'deepRep' : cueKey('form');
+      const cue = { shallow: cueKey('partial'), nohold: cueKey('nohold'), form: formCue, fast: 'fast' }[e.reason];
+      feedback(cue ?? cueKey('partial'), { tone: 'warn', urgent: true });
     } else if (e.type === 'rep') {
       totalReps++;
       extremes.push(e.extreme);
       showReps();
       const left = item.reps - counter.reps;
-      let spoken = String(counter.reps);
-      if (left === 1) spoken += '. One more!';
-      feedback(left === 1 ? `Rep ${counter.reps}. One more!` : `Rep ${counter.reps}. Well done!`, { speak: false, tone: 'good' });
-      say(spoken, { urgent: true });
+      const vars = { n: counter.reps };
+      feedback(left === 1 ? 'repShownOneMore' : 'repShown', { vars, speak: false, tone: 'good' });
+      say(left === 1 ? 'repOneMore' : 'repCount', vars, { urgent: true });
       if (left <= 0) completeSet();
+      // Sit to stand counts at the top: remind them to sit back down.
+      else if (voice.text(cueKey('afterRep'))) afterRepAt = Date.now() + 1200;
     }
   };
 
@@ -1077,7 +1092,7 @@ function exerciseScreen(uidv, item) {
         smoother.reset();
       }
       if (Date.now() - lostSince > 2000 && !resting && !finished) {
-        feedback('Step back so I can see your whole body.', { tone: 'warn' });
+        feedback('notVisible', { tone: 'warn' });
       }
       return;
     }
@@ -1089,23 +1104,33 @@ function exerciseScreen(uidv, item) {
     if (counter.state === 'start') formIssue = null;
     if (tooDeep) formIssue = 'deep';
     else if (leaning) formIssue ??= 'lean';
+    const prevState = counter.state;
     counter.update(a, Date.now(), !(leaning || tooDeep)).forEach(handle);
-    if (tooDeep) feedback('That is deep enough. Do not go lower.', { tone: 'warn' });
-    if (counter.state === 'waiting') feedback(ex.cues.waiting, { tone: 'warn' });
-    else if (ex.checkTrunk && counter.state !== 'start' && leaning) feedback('Keep your chest up.', { tone: 'warn' });
+    const now = Date.now();
+    if (counter.state !== prevState) stateSince = now;
+    if (afterRepAt && now >= afterRepAt) {
+      afterRepAt = 0;
+      if (counter.state === 'goal') feedback(cueKey('afterRep'), { tone: 'good' });
+    }
+    if (tooDeep) feedback('tooDeep', { tone: 'warn' });
+    if (counter.state === 'waiting') feedback(cueKey('waiting'), { tone: 'warn' });
+    else if (ex.checkTrunk && counter.state !== 'start' && leaning) feedback('lean', { tone: 'warn' });
+    // Step coaching: stuck part way down/up, or not yet back to the start.
+    else if (counter.state === 'moving' && counter.goalSince == null && now - stateSince > STUCK_MS) feedback(cueKey('more'), { tone: 'warn' });
+    else if (counter.state === 'goal' && now - stateSince > STUCK_MS + 1500) feedback(cueKey('back'), { tone: 'warn' });
   };
 
   const completeSet = () => {
     if (set >= item.sets) return finish(true);
     resting = true;
-    say(`Set ${set} complete. Take a rest.`, { urgent: true });
+    say('setDone', { n: set }, { urgent: true });
     let left = REST_SECONDS;
     $('#rest').hidden = false;
     $('#restLeft').textContent = left;
     restTimer = setInterval(() => {
       left--;
       $('#restLeft').textContent = left;
-      if (left === 5) say('Get ready.', { urgent: true });
+      if (left === 5) say('getReady', {}, { urgent: true });
       if (left <= 0) nextSet();
     }, 1000);
   };
@@ -1118,7 +1143,7 @@ function exerciseScreen(uidv, item) {
     showReps();
     $('#setLabel').textContent = `${set}/${item.sets}`;
     resting = false;
-    say(`Set ${set}. ${ex.cues.waiting}`, { urgent: true });
+    say('setStart', { n: set, cue: voice.text(cueKey('waiting')) }, { urgent: true });
   };
 
   const finish = (completed) => {
@@ -1147,7 +1172,7 @@ function exerciseScreen(uidv, item) {
     clearInterval(restTimer);
     clearInterval(clockTimer);
     cleanup = null;
-    if (completed) say('Great work! You finished your exercise.', { urgent: true });
+    if (completed) say('finished', {}, { urgent: true });
     summaryScreen(uidv, ex, result);
   };
 
@@ -1160,7 +1185,7 @@ function exerciseScreen(uidv, item) {
       status.innerHTML = '<p>Loading movement tracker…</p>';
       const landmarker = await loadPoseModel();
       status.hidden = true;
-      feedback(ex.cues.waiting, { tone: 'warn' });
+      feedback(cueKey('waiting'), { tone: 'warn' });
       stopDetect = runDetection(landmarker, video, onFrame);
     } catch (err) {
       const denied = err?.name === 'NotAllowedError';

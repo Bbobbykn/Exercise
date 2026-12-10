@@ -25,7 +25,7 @@ A mobile-first web app that helps older adults exercise safely. The phone camera
 **User side**
 - Today's exercises with a "Done today" tick, a safety reminder, and setup steps before each exercise.
 - Home: greeting, a "Today's plan" card with a start button, this week's day strip (dots on workout days) and pastel plan cards.
-- Tab bar: Home, Calendar (finished and stopped-early days, tap for details), Progress (weekly stats and recent workouts) and Profile (voice coach on/off, sign out).
+- Tab bar: Home, Calendar (finished and stopped-early days, tap for details), Progress (weekly stats and recent workouts) and Profile (voice coach on/off, coach language Thai/English, sign out).
 - Exercise pages play the practitioner's instruction video under "Watch how" before the user starts.
 - Full-screen camera with the skeleton drawn on top. The checked body parts turn green when in a proper position (standing tall, seated, or at the target angle) and red when outside it (part-way, too deep, or leaning too far forward on squats). No angle numbers are shown on the body.
 - A rep ring and timer at the top. Set, reps, a green/red form dot and the target along the bottom.
@@ -50,6 +50,8 @@ For sit-to-stand the minimum time applies to the way up, so it is halved. With *
 
 **Spoken feedback** (browser speech, mute button on screen): "Stand up tall to begin", "Good, now slowly bend your knees", "Try to bend a little lower", "Try to stand up all the way", "Keep your chest up" (squats, if leaning over 50°), "Step back so I can see your whole body", rep counts, "One more!", "Nice and slow" for rushed reps, set complete / rest / get ready, and a well done at the end.
 
+**Thai voice coach** (default; switch to English in Profile, saved on the phone): every cue above is spoken in Thai (js/phrases.js), for example "ยืนตัวตรงเพื่อเริ่ม", "ย่อลงอีกนิด", "นั่งลงอีกนิด", and rep counts. Step coaching: if a rep stalls part way for 3 seconds the coach says "go a little lower" / "stand up a little more", and if they stay at the top or bottom it says "stand up tall" / "sit down a little more"; after each sit-to-stand rep it says "now sit down slowly". If the phone has no Thai voice installed, the coach speaks English and Profile says so (add Thai under the phone's text-to-speech settings).
+
 ## How it works
 
 - Plain HTML, CSS and JavaScript modules. No build step.
@@ -63,7 +65,8 @@ css/styles.css
 js/app.js        screens and the exercise session
 js/exercises.js  exercise settings, angle maths, rep counter (pure, tested)
 js/pose.js       camera + MediaPipe + skeleton drawing
-js/voice.js      spoken feedback
+js/voice.js      spoken feedback (picks a Thai or English voice)
+js/phrases.js    coaching phrases in Thai and English
 js/calendar.js   calendar of workouts, planned days and check-ups
 js/schedule.js   which exercises are planned on which day
 js/video.js      instruction video links (YouTube, Vimeo, .mp4)
