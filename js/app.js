@@ -1,15 +1,15 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261210e';
-import { mountCalendar } from './calendar.js?v=20261210e';
-import { parseVideo, videoEmbed } from './video.js?v=20261210e';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261210e';
-import { store, cleanAge } from './store.js?v=20261210e';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261210e';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261210e';
-import { Voice } from './voice.js?v=20261210e';
-import { phrase } from './phrases.js?v=20261210e';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261210e';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261210e';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261210e';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261210f';
+import { mountCalendar } from './calendar.js?v=20261210f';
+import { parseVideo, videoEmbed } from './video.js?v=20261210f';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261210f';
+import { store, cleanAge } from './store.js?v=20261210f';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261210f';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261210f';
+import { Voice } from './voice.js?v=20261210f';
+import { phrase } from './phrases.js?v=20261210f';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261210f';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261210f';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261210f';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -191,8 +191,11 @@ const FIGURES = {
   marching: `<circle cx="52" cy="16" r="11"/><path d="M52 28v44M52 40 40 62M52 40l18 18M52 72l2 26v24h12M52 72h28v28"/>`,
   armRaise: `<circle cx="46" cy="30" r="11"/><path d="M46 42v42M46 48l20-34M46 48l6 28M46 84v38M46 84l-2 38"/>`,
 };
-const figure = (id, cls = '') =>
-  `<svg class="figure ${cls}" viewBox="0 0 110 130" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FIGURES[id] ?? ''}</svg>`;
+// Exercises that have one of Bobby's illustrations use it instead of the line drawing.
+const ART = { marching: 'march' };
+const figure = (id, cls = '') => ART[id]
+  ? `<img class="figure art ${cls}" src="art/${ART[id]}.webp" alt="" aria-hidden="true">`
+  : `<svg class="figure ${cls}" viewBox="0 0 110 130" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FIGURES[id] ?? ''}</svg>`;
 
 const PASTELS = ['orange', 'blue', 'green', 'pink', 'cyan', 'purple'];
 const tint = (i) => PASTELS[i % PASTELS.length];
@@ -359,7 +362,7 @@ function roleScreen() {
         <span class="pill">Patient · ผู้ป่วย</span>
         <strong>I'm a patient</strong>
         <small>Sign in with your username, or create an account</small>
-        ${figure('squat', 'card-figure')}
+        <img class="card-figure art" src="art/march.webp" alt="" aria-hidden="true">
       </button>
       <button class="card blue tall choice" data-role="pro">
         <span class="pill">Practitioner</span>
@@ -1664,7 +1667,7 @@ function countUp(els) {
 const splashSeen = (() => {
   try { const seen = sessionStorage.getItem('movewell.splash') === '1'; sessionStorage.setItem('movewell.splash', '1'); return seen; } catch { return false; }
 })();
-const splashMs = splashSeen ? 700 : 2300;
+const splashMs = splashSeen ? 700 : 3000;
 document.body.style.setProperty('--intro', `${Math.max(0, splashMs - performance.now()) / 1000}s`);
 setTimeout(() => document.body.style.setProperty('--intro', '0s'), splashMs + 100);
 
@@ -1679,7 +1682,9 @@ const splash = document.getElementById('splash');
 if (splash) {
   if (splashSeen) splash.classList.add('quick');
   const wait = Math.max(0, splashMs - performance.now());
-  setTimeout(() => { splash.classList.add('done'); setTimeout(() => splash.remove(), 550); }, wait);
+  const end = () => { if (splash.classList.contains('done')) return; splash.classList.add('done'); setTimeout(() => splash.remove(), 600); };
+  setTimeout(end, wait);
+  splash.addEventListener('pointerdown', end); // tap to skip
 }
 
 // Works offline after the first visit, and lets phones install the app.

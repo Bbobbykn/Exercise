@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f6f5f9">
   <link rel="preload" as="image" href="logo/mark-body.png">
   <link rel="preload" as="image" href="logo/mark-head.png">
+  <link rel="preload" as="image" href="art/march.webp">
   <meta name="description" content="Guided exercise with your phone camera. Counts reps and coaches you out loud.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,16 +20,26 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="css/styles.css?v=20261210e">
+  <link rel="stylesheet" href="css/styles.css?v=20261210f">
 </head>
 <body>
   <div class="splash" id="splash" aria-hidden="true">
     <div class="splash-glow"></div>
-    <div class="logo-anim"><img class="lb" src="logo/mark-body.png" alt=""><img class="lh" src="logo/mark-head.png" alt=""></div>
-    <img class="lw" src="logo/wordmark.png" alt="">
+    <div class="splash-brand">
+      <div class="logo-anim"><img class="lb" src="logo/mark-body.png" alt=""><img class="lh" src="logo/mark-head.png" alt=""></div>
+      <img class="lw" src="logo/wordmark.png" alt="">
+      <p class="tag">ออกกำลังกายอย่างถูกวิธี · Move well, every day</p>
+    </div>
+    <div class="splash-people" aria-hidden="true">
+      <span class="floor"></span>
+      <img class="pp band" src="art/band.webp" alt="" style="--w:218;--i:0">
+      <img class="pp march" src="art/march.webp" alt="" style="--w:156;--i:1">
+      <img class="pp balance" src="art/balance.webp" alt="" style="--w:224;--i:2">
+      <img class="pp lunge" src="art/lunge.webp" alt="" style="--w:219;--i:3">
+    </div>
   </div>
   <main id="app" class="container"></main>
   <noscript>Please turn on JavaScript to use MoveWell.</noscript>
-  <script type="module" src="js/app.js?v=20261210e"></script>
+  <script type="module" src="js/app.js?v=20261210f"></script>
 </body>
 </html>
