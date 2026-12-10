@@ -117,3 +117,5 @@ On a computer: `npx serve .` (or `python3 -m http.server`) and open `http://loca
 MoveWell is an installable web app. On Android (Chrome) tap Profile > Install the app. On iPhone, Safari > Share > Add to Home Screen (Profile > Install the app shows these steps). It opens full screen with its own icon and launch screen, keeps the screen awake during exercise, buzzes on each rep (Android), and works offline after the first visit (the movement tracker is saved after the first workout).
 
 The opening screen draws the MoveWell logo in (arches sweep in, the head drops and bounces, then the wordmark rises), then the start screen shows the logo with the head gently bobbing. Sign-in pages show the logo at the top. App icons are made from logo/mark.png.
+
+The opening screen also shows four MoveWell people (art/, cut from Bobby's illustration) popping up on a floor and moving in place. Tap to skip. The marching exercise and the patient card on the start screen use the marching illustration; other exercises keep their line drawings, which show each exact movement.

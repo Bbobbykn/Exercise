@@ -144,6 +144,8 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .card-figure { position: absolute; right: -6px; bottom: 56px; width: 92px; height: 108px; color: rgba(255, 255, 255, 0.9); }
 .big-ic { display: grid; place-items: center; color: rgba(255, 255, 255, 0.9); }
 .choice .card-figure { bottom: 12px; }
+img.figure, img.card-figure { object-fit: contain; object-position: 50% 100%; }
+.choice img.card-figure { width: 96px; height: 150px; right: 4px; bottom: 6px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.15)); }
 .trainer { margin-top: auto; display: flex; align-items: center; gap: 8px; position: relative; }
 .trainer span { display: flex; flex-direction: column; line-height: 1.15; }
 .trainer small { font-size: 0.8rem; }
@@ -535,8 +537,8 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
 .logo-anim .lh { transform-origin: 67.4% 13.7%; }
 .logo-anim.sm { width: 64px; }
 /* Arches draw in left to right, then the head drops in and bounces */
-.splash .lb { animation: draw-in 0.9s cubic-bezier(0.6, 0, 0.2, 1) 0.1s both; }
-.splash .lh { animation: head-drop 0.8s cubic-bezier(0.3, 0, 0.3, 1) 0.75s both; }
+.splash .lb { animation: draw-in 0.9s cubic-bezier(0.6, 0, 0.2, 1) 0.8s both; }
+.splash .lh { animation: head-drop 0.8s cubic-bezier(0.3, 0, 0.3, 1) 1.45s both; }
 .logo-anim.draw .lb { animation: draw-in 0.9s cubic-bezier(0.6, 0, 0.2, 1) calc(var(--intro, 0s) + 0.1s) both; }
 .logo-anim.draw .lh { animation: head-drop 0.8s cubic-bezier(0.3, 0, 0.3, 1) calc(var(--intro, 0s) + 0.75s) both; }
 .logo-anim.bob .lh { animation: head-drop 0.8s cubic-bezier(0.3, 0, 0.3, 1) calc(var(--intro, 0s) + 0.75s) both, bob 2.6s ease-in-out calc(var(--intro, 0s) + 1.8s) infinite; }
@@ -555,8 +557,35 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
   position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
   background: #fff; transition: opacity 0.5s ease, transform 0.5s ease; overflow: hidden;
 }
-.splash .logo-anim { width: min(58vw, 260px); }
-.splash .lw { width: min(56vw, 250px); animation: word-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 1.05s both; }
+.splash .logo-anim { width: min(50vw, 220px); }
+.splash-brand { position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; margin-top: -10vh; }
+.splash .tag { margin: 0; color: #475569; font-size: 1rem; animation: word-up 0.6s ease-out 2s both; }
+/* Four MoveWell people pop up on a floor, one after another, then keep moving */
+.splash-people {
+  position: absolute; left: 0; right: 0; bottom: max(7vh, calc(env(safe-area-inset-bottom) + 24px));
+  display: flex; justify-content: center; align-items: flex-end; gap: 1.5vw; --k: min(0.44px, 0.098vw);
+}
+.splash-people .floor {
+  position: absolute; left: 6%; right: 6%; bottom: -6px; height: 14px; border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(20, 184, 166, 0.28), rgba(37, 99, 235, 0.08) 60%, transparent 72%);
+  animation: floor-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both;
+}
+@keyframes floor-in { from { transform: scaleX(0); opacity: 0; } }
+.pp {
+  width: calc(var(--w) * var(--k)); height: auto; transform-origin: 50% 100%;
+  animation: pop-up 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) calc(0.25s + var(--i) * 0.14s) both, var(--idle) 1.6s ease-in-out calc(0.9s + var(--i) * 0.14s) infinite;
+}
+.pp.band { --idle: band-pull; }
+.pp.march { --idle: march-bob; animation-duration: 0.6s, 0.7s; }
+.pp.balance { --idle: sway; }
+.pp.lunge { --idle: lunge-shift; }
+@keyframes pop-up { 0% { opacity: 0; transform: translateY(40%) scale(0.6); } 100% { opacity: 1; transform: none; } }
+@keyframes band-pull { 0%, 100% { transform: none; } 50% { transform: scaleX(1.05); } }
+@keyframes march-bob { 0%, 100% { transform: none; } 50% { transform: translateY(-6%); } }
+@keyframes sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+@keyframes lunge-shift { 0%, 100% { transform: none; } 50% { transform: translateX(5%) translateY(2%); } }
+.splash.done .splash-people { transition: transform 0.5s ease-in; transform: translateY(30%); }
+.splash .lw { width: min(48vw, 210px); animation: word-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 1.75s both; }
 @keyframes word-up { from { opacity: 0; transform: translateY(18px); letter-spacing: 0.1em; } }
 .splash-glow {
   position: absolute; width: 140vmax; height: 140vmax; border-radius: 50%;
@@ -564,7 +593,8 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
   animation: glow-in 1.6s ease-out both;
 }
 @keyframes glow-in { from { transform: scale(0.2); opacity: 0; } }
-.splash.quick .lb, .splash.quick .lh, .splash.quick .lw, .splash.quick .splash-glow { animation-duration: 0.01ms; animation-delay: 0s; }
+.splash.quick .lb, .splash.quick .lh, .splash.quick .lw, .splash.quick .tag, .splash.quick .splash-glow, .splash.quick .floor { animation-duration: 0.01ms; animation-delay: 0s; }
+.splash.quick .pp { animation-duration: 0.01ms, 1.6s; animation-delay: 0s, 0s; }
 .splash.done { opacity: 0; transform: scale(1.08); pointer-events: none; }
 
 /* ---------- Welcome and sign-in branding ---------- */
