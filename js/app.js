@@ -1,15 +1,15 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211c';
-import { mountCalendar } from './calendar.js?v=20261211c';
-import { parseVideo, videoEmbed } from './video.js?v=20261211c';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211c';
-import { store, cleanAge } from './store.js?v=20261211c';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211c';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211c';
-import { Voice } from './voice.js?v=20261211c';
-import { phrase } from './phrases.js?v=20261211c';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211c';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211c';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211c';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211d';
+import { mountCalendar } from './calendar.js?v=20261211d';
+import { parseVideo, videoEmbed } from './video.js?v=20261211d';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211d';
+import { store, cleanAge } from './store.js?v=20261211d';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211d';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211d';
+import { Voice } from './voice.js?v=20261211d';
+import { phrase } from './phrases.js?v=20261211d';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211d';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211d';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211d';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -349,44 +349,6 @@ const logoMark = (cls = '') =>
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// The character on a card runs off to the right with little hops and dust
-// puffs, and the next page slides in behind them.
-function runAcross(img, next) {
-  if (!img || calm()) return next();
-  const r = img.getBoundingClientRect();
-  const wrap = document.createElement('div');
-  wrap.className = 'runner';
-  wrap.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
-  wrap.innerHTML = `<img src="${img.getAttribute('src')}" alt="">`;
-  document.body.appendChild(wrap);
-  img.style.visibility = 'hidden';
-  const dist = window.innerWidth - r.left + 40;
-  wrap.animate([
-    { transform: 'translateX(0)' },
-    { transform: `translateX(${-12}px)`, offset: 0.12 },
-    { transform: `translateX(${dist}px)` },
-  ], { duration: 900, easing: 'cubic-bezier(0.5, 0, 0.75, 0.6)', fill: 'forwards' });
-  wrap.firstChild.animate([
-    { transform: 'translateY(0) rotate(0deg) scale(1, 1)' },
-    { transform: 'translateY(4%) rotate(-4deg) scale(1.06, 0.92)', offset: 0.12 },
-    { transform: 'translateY(-14%) rotate(10deg) scale(0.96, 1.04)', offset: 0.3 },
-    { transform: 'translateY(0) rotate(10deg)', offset: 0.45 },
-    { transform: 'translateY(-14%) rotate(12deg)', offset: 0.6 },
-    { transform: 'translateY(0) rotate(12deg)', offset: 0.75 },
-    { transform: 'translateY(-12%) rotate(14deg)' },
-  ], { duration: 900, easing: 'ease-in-out', fill: 'forwards' });
-  [0.12, 0.45, 0.75].forEach((t) => setTimeout(() => {
-    const p = wrap.getBoundingClientRect();
-    const puff = document.createElement('i');
-    puff.className = 'puff';
-    puff.style.cssText = `left:${p.left + p.width * 0.3}px;top:${p.bottom - 14}px`;
-    document.body.appendChild(puff);
-    setTimeout(() => puff.remove(), 700);
-  }, t * 900));
-  setTimeout(next, 380);
-  setTimeout(() => wrap.remove(), 950);
-}
-
 // A picture flies from where it was tapped to its place on the next page.
 function flyFrom(src, toSel, next) {
   if (!src || calm()) return next();
@@ -418,7 +380,7 @@ const brandRow = () =>
 function roleScreen() {
   store.current = null;
   show(`
-    <section class="hero purple welcome">
+    <section class="hero white welcome">
       <div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
       <h1 class="hero-logo" aria-label="MoveWell">${logoMark('draw bob')}<img class="brand-word" src="logo/wordmark.png" alt=""></h1>
       <p>Guided exercise with your phone camera. It counts your reps and coaches you out loud.</p>
@@ -441,8 +403,8 @@ function roleScreen() {
     <div class="list install-list">${installRow()}</div>
   `, () => {
     bindInstall();
-    $('[data-role=user]').onclick = (e) => runAcross(e.currentTarget.querySelector('.card-figure'), () => userLogin());
-    $('[data-role=pro]').onclick = (e) => runAcross(e.currentTarget.querySelector('.card-figure'), () => proLogin(false));
+    $('[data-role=user]').onclick = () => userLogin();
+    $('[data-role=pro]').onclick = () => proLogin(false);
   });
 }
 

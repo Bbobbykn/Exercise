@@ -3,8 +3,8 @@
 // (see settings.js). If the phone has no Thai voice installed, Thai sound
 // falls back to English speech so the coach is never silent.
 
-import { LANGS, phrase } from './phrases.js?v=20261211c';
-import { loadSettings, saveSetting } from './settings.js?v=20261211c';
+import { LANGS, phrase } from './phrases.js?v=20261211d';
+import { loadSettings, saveSetting } from './settings.js?v=20261211d';
 
 const storage = typeof localStorage !== 'undefined' ? localStorage : null;
 
