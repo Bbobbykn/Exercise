@@ -1,10 +1,15 @@
-// Spoken coaching (browser speech synthesis) and on-screen subtitles.
+// Spoken coaching and on-screen subtitles.
 // Sound and subtitles are chosen separately: None, English or Thai each
-// (see settings.js). If the phone has no Thai voice installed, Thai sound
-// falls back to English speech so the coach is never silent.
+// (see settings.js). The coach plays recorded clips of a natural male voice
+// (audio/, made by tools/make-voice.mjs). If a clip is missing or audio
+// fails, it falls back to the phone's own speech; if the phone has no Thai
+// voice either, Thai sound falls back to English speech.
 
-import { LANGS, phrase } from './phrases.js?v=20261211i';
-import { loadSettings, saveSetting } from './settings.js?v=20261211i';
+import { LANGS, phrase } from './phrases.js?v=20261211t';
+import { loadSettings, saveSetting } from './settings.js?v=20261211t';
+import { audioContext } from './fx.js?v=20261211t';
+
+const AUDIO_BASE = new URL('../audio/', import.meta.url);
 
 const storage = typeof localStorage !== 'undefined' ? localStorage : null;
 
@@ -17,6 +22,13 @@ export class Voice {
     this.lastAny = 0;
     this.synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
     this.voices = [];
+    this.manifest = null; // { lang: { text: file } } once loaded
+    this.buffers = new Map(); // file -> AudioBuffer (or a pending Promise)
+    this.source = null; // clip playing now
+    this.queue = [];
+    this.gen = 0; // bumped whenever speech is stopped
+    this.busy = false; // a line is loading or playing
+    this.loadManifest();
     if (this.synth) {
       this.voices = this.synth.getVoices();
       this.synth.addEventListener?.('voiceschanged', () => { this.voices = this.synth.getVoices(); });
@@ -39,10 +51,49 @@ export class Voice {
     return this.voices.find((v) => norm(v) === code) ?? this.voices.find((v) => norm(v).startsWith(base)) ?? null;
   }
 
-  // Whether a language can be spoken here. Before the voice list has
-  // loaded we can't tell, so assume yes.
+  // Whether a language can be spoken here: recorded clips, or a phone
+  // voice. Before the voice list has loaded we can't tell, so assume yes.
   hasVoice(lang) {
-    return !this.voices.length || !!this.voiceFor(lang);
+    return !!this.manifest?.[lang] || !this.voices.length || !!this.voiceFor(lang);
+  }
+
+  async loadManifest() {
+    if (typeof fetch === 'undefined') return;
+    try {
+      const res = await fetch(new URL('manifest.json?v=20261211t', AUDIO_BASE));
+      if (res.ok) this.manifest = await res.json();
+    } catch { /* offline: phone speech only */ }
+  }
+
+  clipFor(lang, text) {
+    return this.manifest?.[lang]?.[text] ?? null;
+  }
+
+  // Fetch and decode one clip (cached). Resolves to an AudioBuffer or null.
+  loadClip(file) {
+    if (!this.buffers.has(file)) {
+      const ctx = audioContext();
+      const p = !ctx ? Promise.resolve(null) : fetch(new URL(file, AUDIO_BASE))
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+        .then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)))
+        .then((buf) => { this.buffers.set(file, buf); return buf; })
+        .catch(() => { this.buffers.delete(file); return null; });
+      this.buffers.set(file, p);
+    }
+    return Promise.resolve(this.buffers.get(file));
+  }
+
+  // Load every clip for the chosen sound language in the background, so
+  // cues play instantly during the exercise.
+  async preload() {
+    if (!this.manifest) await this.loadManifest();
+    const lang = this.speakLang();
+    const files = Object.values(this.manifest?.[lang] ?? {});
+    for (let i = 0; i < files.length; i += 8) await Promise.all(files.slice(i, i + 8).map((f) => this.loadClip(f)));
+  }
+
+  get speaking() {
+    return this.busy || !!this.queue.length || !!this.synth?.speaking;
   }
 
   // Language actually spoken: the chosen one, English if it has no voice,
@@ -71,39 +122,84 @@ export class Voice {
     u.volume = 0;
     this.synth.speak(u);
     if (!this.voices.length) this.voices = this.synth.getVoices();
+    audioContext();
   }
 
   // Speak a phrase by key (see phrases.js) in the chosen sound language.
   sayKey(key, vars, opts) {
     const lang = this.speakLang();
     if (!lang) return false;
-    return this.say(phrase(lang, key, typeof vars === 'function' ? vars(lang) : vars), opts, lang);
+    const v = typeof vars === 'function' ? vars(lang) : vars;
+    // Set starts are spoken as two clips: "Set 2." then the start cue.
+    if (key === 'setStart') return this.say([phrase(lang, 'setLabel', v), v.cue], opts, lang);
+    return this.say(phrase(lang, key, v), opts, lang);
   }
 
+  // text: a line, or a list of lines spoken one after another.
   // urgent: interrupt whatever is being said (used for rep counts).
   // repeatGap: don't repeat the same phrase within this many ms.
   say(text, { urgent = false, repeatGap = 6000, gap = 2500 } = {}, lang = this.speakLang()) {
-    if (!lang || !this.synth || !text) return false;
+    const lines = (Array.isArray(text) ? text : [text]).filter(Boolean);
+    if (!lang || !lines.length) return false;
+    const key = lines.join(' ');
     const now = Date.now();
     if (!urgent) {
-      if (now - (this.lastSaid.get(text) ?? 0) < repeatGap) return false;
-      if (now - this.lastAny < gap || this.synth.speaking) return false;
+      if (now - (this.lastSaid.get(key) ?? 0) < repeatGap) return false;
+      if (now - this.lastAny < gap || this.speaking) return false;
     } else {
-      this.synth.cancel();
+      this.stop();
     }
+    this.lastSaid.set(key, now);
+    this.lastAny = now;
+    this.queue = lines.map((line) => ({ line, lang }));
+    this.next();
+    return true;
+  }
+
+  // Speak the next queued line: its recorded clip if there is one,
+  // otherwise the phone's speech.
+  async next() {
+    const item = this.queue.shift();
+    this.busy = !!item;
+    if (!item) return;
+    const gen = this.gen;
+    const file = this.clipFor(item.lang, item.line);
+    const buf = file ? await this.loadClip(file) : null;
+    if (gen !== this.gen) return; // stopped or replaced while loading
+    const ctx = buf && audioContext();
+    if (ctx) {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.onended = () => { if (this.source === src) { this.source = null; this.next(); } };
+      this.source = src;
+      src.start();
+      return;
+    }
+    this.speakNative(item.line, item.lang);
+  }
+
+  speakNative(text, lang) {
+    if (!this.synth) return this.next();
+    // No phone voice for this language: skip the line rather than garble it.
+    if (this.voices.length && !this.voiceFor(lang)) return this.next();
     const u = new SpeechSynthesisUtterance(text);
-    u.rate = lang === 'th' ? 0.85 : 0.9;
+    u.rate = 1;
     u.pitch = 1;
     u.lang = LANGS[lang].speech;
     const v = this.voiceFor(lang);
     if (v) u.voice = v;
+    u.onend = () => this.next();
     this.synth.speak(u);
-    this.lastSaid.set(text, now);
-    this.lastAny = now;
-    return true;
   }
 
   stop() {
+    this.gen++;
+    this.busy = false;
+    this.queue = [];
+    const src = this.source;
+    this.source = null;
+    try { src?.stop(); } catch { /* already stopped */ }
     this.synth?.cancel();
   }
 }

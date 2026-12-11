@@ -29,6 +29,15 @@ export function chime(kind = 'rep') {
   } catch { /* no audio */ }
 }
 
+// The page's one shared audio context (also plays the coach's voice clips).
+export function audioContext() {
+  try {
+    ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  } catch { return null; }
+}
+
 // Unlock audio on a tap (phones block sound until the user touches the page).
 export function unlockAudio() {
   try {

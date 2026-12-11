@@ -23,9 +23,9 @@ test('English cues match the exercise definitions', () => {
 });
 
 test('phrases fill in rep and set numbers', () => {
-  assert.equal(phrase('th', 'repShown', { n: 4 }), 'ครั้งที่ 4 เก่งมาก');
+  assert.equal(phrase('th', 'repShown', { n: 4 }), '4 ดีมาก');
   assert.equal(phrase('en', 'setDone', { n: 2 }), 'Set 2 complete. Take a rest.');
-  assert.equal(phrase('th', 'sitToStand.back'), 'นั่งลงอีกนิด');
+  assert.equal(phrase('th', 'sitToStand.back'), 'นั่งลงอีก');
 });
 
 test('Thai is the default and unknown languages fall back to it', () => {
@@ -33,4 +33,17 @@ test('Thai is the default and unknown languages fall back to it', () => {
   assert.equal(normLang('fr'), 'th');
   assert.equal(LANGS.th.speech, 'th-TH');
   assert.equal(phrase('th', 'nope.missing'), null);
+});
+
+test('every spoken line has a recorded clip (run tools/make-voice.mjs if not)', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { spokenLines } = await import('../js/phrases.js');
+  const manifest = JSON.parse(readFileSync(new URL('../audio/manifest.json', import.meta.url)));
+  for (const lang of ['th', 'en']) {
+    for (const line of spokenLines(lang)) {
+      const file = manifest[lang]?.[line];
+      assert.ok(file, `no clip for ${lang}: ${line}`);
+      assert.ok(existsSync(new URL(`../audio/${file}`, import.meta.url)), `missing file ${file}`);
+    }
+  }
 });

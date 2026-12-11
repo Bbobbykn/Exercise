@@ -60,7 +60,7 @@ For sit-to-stand the minimum time applies to the way up, so it is halved. With *
 
 **Spoken feedback** (browser speech, mute button on screen): "Stand up tall to begin", "Good, now slowly bend your knees", "Try to bend a little lower", "Try to stand up all the way", "Keep your chest up" (squats, if leaning over 50°), "Step back so I can see your whole body", rep counts, "One more!", "Nice and slow" for rushed reps, set complete / rest / get ready, and a well done at the end.
 
-**Sound and subtitles** are chosen separately (Profile, the exercise page, or the speaker button during a session): Sound None / English / Thai and Subtitles None / English / Thai, saved on the phone (js/settings.js). **Thai voice coach** (default): every cue above is spoken in Thai (js/phrases.js), for example "ยืนตัวตรงเพื่อเริ่ม", "ย่อลงอีกนิด", "นั่งลงอีกนิด", and rep counts. Step coaching: if a rep stalls part way for 3 seconds the coach says "go a little lower" / "stand up a little more", and if they stay at the top or bottom it says "stand up tall" / "sit down a little more"; after each sit-to-stand rep it says "now sit down slowly". If the phone has no Thai voice installed, the coach speaks English and Profile says so (add Thai under the phone's text-to-speech settings).
+**Sound and subtitles** are chosen separately (Profile, the exercise page, or the speaker button during a session): Sound None / English / Thai and Subtitles None / English / Thai, saved on the phone (js/settings.js). **Thai voice coach** (default): every cue above is spoken in short, casual Thai the way a trainer talks (js/phrases.js), for example "ยืนตรงก่อนครับ", "ลงอีกนิด", "นั่งลงอีก", "ค้างไว้", and rep counts. The voice is a recorded natural male voice (Thai: Niwat, English: Andrew, Microsoft neural voices), one small MP3 per line in audio/, played through Web Audio and preloaded when the exercise starts. After changing a phrase, run `pip install edge-tts` then `node tools/make-voice.mjs` to record the new lines (a test fails if any line has no clip). Step coaching: if a rep stalls part way for 3 seconds the coach says "go a little lower" / "stand up a little more", and if they stay at the top or bottom it says "stand up tall" / "sit down a little more"; after each sit-to-stand rep it says "now sit down slowly". If a clip can't load, the phone's own speech says the line instead.
 
 ## How it works
 
@@ -75,7 +75,9 @@ css/styles.css
 js/app.js        screens and the exercise session
 js/exercises.js  exercise settings, angle maths, rep counter (pure, tested)
 js/pose.js       camera + MediaPipe + skeleton drawing
-js/voice.js      spoken feedback and subtitles (picks a Thai or English voice)
+js/voice.js      spoken feedback (recorded clips, phone speech as backup) and subtitles
+audio/           recorded coach lines (audio/manifest.json maps text to clip)
+tools/make-voice.mjs  records the coach lines
 js/settings.js   sound / subtitle choices (None, English, Thai)
 js/fx.js         vibration, rep chime, confetti
 sw.js            offline support so the app can be installed

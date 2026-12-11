@@ -1,6 +1,8 @@
 // Coaching phrases in each language the voice coach speaks.
 // Pure data and lookups with no DOM access, so it can be unit tested in Node.
-// Keep phrases short and polite: the people listening are older adults.
+// Keep phrases short: Bobby found long phrases annoying.
+// Spoken lines play from recorded clips in audio/ (see tools/make-voice.mjs);
+// re-run that script after changing any phrase.
 
 export const LANGS = {
   th: { label: 'ภาษาไทย', name: 'Thai', speech: 'th-TH' },
@@ -122,129 +124,132 @@ const EN = {
   repShownOneMore: ({ n }) => `Rep ${n}. One more!`,
   setDone: ({ n }) => `Set ${n} complete. Take a rest.`,
   getReady: 'Get ready.',
+  setLabel: ({ n }) => `Set ${n}.`,
   setStart: ({ n, cue }) => `Set ${n}. ${cue}`,
   finished: 'Great work! You finished your exercise.',
   sample: 'Your coach will speak English.',
   subSample: 'Coaching words will show here, like this.',
 };
 
+// Thai: short and casual, the way a real trainer talks (male voice).
 const TH = {
   squat: {
-    ready: 'ดีมาก ค่อยๆ ย่อเข่าลง',
-    waiting: 'ยืนตัวตรงเพื่อเริ่ม',
-    goal: 'ดีมาก ค่อยๆ ยืนขึ้น',
+    ready: 'ย่อลงช้าๆ',
+    waiting: 'ยืนตรงก่อนครับ',
+    goal: 'ดี ขึ้นได้',
     holding: 'ค้างไว้',
-    partial: 'ย่อลงอีกนิด ครั้งนี้ไม่นับ',
-    nohold: 'ค้างไว้สักครู่ ครั้งนี้ไม่นับ',
-    form: 'ยืดอกขึ้น ครั้งนี้ไม่นับ',
-    more: 'ย่อลงอีกนิด',
-    back: 'ยืนขึ้นให้ตรง',
+    partial: 'ลงอีกนิด อันนี้ไม่นับ',
+    nohold: 'ค้างก่อน อันนี้ไม่นับ',
+    form: 'อกขึ้น อันนี้ไม่นับ',
+    more: 'ลงอีกนิด',
+    back: 'ยืนขึ้น',
     afterRep: null,
   },
   sitToStand: {
-    ready: 'ดีมาก ลุกขึ้นยืน',
-    waiting: 'นั่งลงบนเก้าอี้เพื่อเริ่ม',
+    ready: 'ลุกขึ้นเลย',
+    waiting: 'นั่งก่อนครับ',
     goal: null,
-    holding: 'ยืนตรง ค้างไว้',
-    partial: 'ยืนขึ้นให้สุด ครั้งนี้ไม่นับ',
-    nohold: 'ยืนตรงสักครู่ก่อนนั่ง ครั้งนี้ไม่นับ',
-    form: 'ทรงตัวให้มั่นคง ครั้งนี้ไม่นับ',
-    more: 'ยืนขึ้นอีกนิด',
-    back: 'นั่งลงอีกนิด',
-    afterRep: 'ค่อยๆ นั่งลง',
+    holding: 'ยืนค้างไว้',
+    partial: 'ยืนให้สุด อันนี้ไม่นับ',
+    nohold: 'ยืนค้างแป๊บ อันนี้ไม่นับ',
+    form: 'ทรงตัวดีๆ อันนี้ไม่นับ',
+    more: 'ยืนขึ้นอีก',
+    back: 'นั่งลงอีก',
+    afterRep: 'นั่งลงช้าๆ',
   },
   kneeExtension: {
-    ready: 'ดีมาก ค่อยๆ เหยียดเข่าให้ตรง',
-    waiting: 'นั่งพิงเก้าอี้ วางเท้าบนพื้นเพื่อเริ่ม',
-    goal: 'ดีมาก ค่อยๆ วางเท้าลง',
+    ready: 'เหยียดเข่าช้าๆ',
+    waiting: 'นั่งพิง เท้าแตะพื้น',
+    goal: 'ดี วางเท้าลง',
     holding: 'เหยียดค้างไว้',
-    partial: 'เหยียดเข่าอีกนิด ครั้งนี้ไม่นับ',
-    nohold: 'เหยียดค้างไว้สักครู่ ครั้งนี้ไม่นับ',
-    form: 'นั่งพิงให้มั่นคง ครั้งนี้ไม่นับ',
+    partial: 'เหยียดอีกนิด อันนี้ไม่นับ',
+    nohold: 'ค้างก่อน อันนี้ไม่นับ',
+    form: 'นั่งนิ่งๆ อันนี้ไม่นับ',
     more: 'เหยียดอีกนิด',
-    back: 'วางเท้าลงบนพื้น',
+    back: 'วางเท้าลง',
     afterRep: null,
   },
   kneeCurl: {
-    ready: 'ดีมาก ค่อยๆ งอเข่า ยกส้นเท้าไปด้านหลัง',
-    waiting: 'ยืนตรง จับเก้าอี้ไว้เพื่อเริ่ม',
-    goal: 'ดีมาก ค่อยๆ วางเท้าลง',
+    ready: 'งอเข่า ส้นเท้าไปหลัง',
+    waiting: 'ยืนตรง จับเก้าอี้',
+    goal: 'ดี วางเท้าลง',
     holding: 'ค้างไว้',
-    partial: 'งอเข่าอีกนิด ครั้งนี้ไม่นับ',
-    nohold: 'งอค้างไว้สักครู่ ครั้งนี้ไม่นับ',
-    form: 'ยืนตัวตรง ครั้งนี้ไม่นับ',
-    lean: 'ยืนตัวตรง',
-    more: 'งอเข่าอีกนิด',
+    partial: 'งออีกนิด อันนี้ไม่นับ',
+    nohold: 'ค้างก่อน อันนี้ไม่นับ',
+    form: 'ยืนตรง อันนี้ไม่นับ',
+    lean: 'ยืนตรง',
+    more: 'งออีกนิด',
     back: 'วางเท้าลง',
     afterRep: null,
   },
   hipAbduction: {
-    ready: 'ดีมาก ค่อยๆ กางขาออกด้านข้าง',
-    waiting: 'หันหน้าเข้าหาโทรศัพท์ ยืนตรง จับเก้าอี้เพื่อเริ่ม',
-    goal: 'ดีมาก ค่อยๆ หุบขากลับ',
+    ready: 'กางขาออกข้าง',
+    waiting: 'หันหน้ามา จับเก้าอี้',
+    goal: 'ดี หุบขากลับ',
     holding: 'ค้างไว้',
-    partial: 'กางขาออกอีกนิด ครั้งนี้ไม่นับ',
-    nohold: 'กางขาค้างไว้สักครู่ ครั้งนี้ไม่นับ',
-    form: 'ลำตัวตรง ครั้งนี้ไม่นับ',
-    lean: 'ลำตัวตรง อย่าเอียง',
-    more: 'กางขาอีกนิด',
+    partial: 'กางอีกนิด อันนี้ไม่นับ',
+    nohold: 'ค้างก่อน อันนี้ไม่นับ',
+    form: 'ตัวตรง อันนี้ไม่นับ',
+    lean: 'ตัวตรง อย่าเอียง',
+    more: 'กางอีกนิด',
     back: 'หุบขากลับ',
     afterRep: null,
   },
   heelRaise: {
-    ready: 'ดีมาก ค่อยๆ เขย่งปลายเท้า',
-    waiting: 'ยืนตรง เท้าราบ จับเก้าอี้เพื่อเริ่ม',
-    goal: 'ดีมาก ค่อยๆ วางส้นเท้าลง',
-    holding: 'เขย่งค้างไว้',
-    partial: 'เขย่งสูงอีกนิด ครั้งนี้ไม่นับ',
-    nohold: 'เขย่งค้างไว้สักครู่ ครั้งนี้ไม่นับ',
-    form: 'ยืนตัวตรง ครั้งนี้ไม่นับ',
-    lean: 'ยืนตัวตรง',
-    more: 'เขย่งสูงอีกนิด',
-    back: 'วางส้นเท้าลง',
+    ready: 'เขย่งขึ้น',
+    waiting: 'ยืนตรง จับเก้าอี้',
+    goal: 'ดี ลงช้าๆ',
+    holding: 'ค้างไว้',
+    partial: 'สูงอีกนิด อันนี้ไม่นับ',
+    nohold: 'ค้างก่อน อันนี้ไม่นับ',
+    form: 'ยืนตรง อันนี้ไม่นับ',
+    lean: 'ยืนตรง',
+    more: 'สูงอีกนิด',
+    back: 'ส้นเท้าลง',
     afterRep: null,
   },
   marching: {
-    ready: 'ดีมาก ยกเข่าขึ้นทีละข้าง',
-    waiting: 'ยืนตรงข้างเก้าอี้เพื่อเริ่ม',
-    goal: 'ดีมาก ค่อยๆ วางเท้าลง',
-    holding: 'ยกค้างไว้',
-    partial: 'ยกเข่าสูงอีกนิด ครั้งนี้ไม่นับ',
-    nohold: 'ยกเข่าค้างไว้สักครู่ ครั้งนี้ไม่นับ',
-    form: 'ยืนตัวตรง ครั้งนี้ไม่นับ',
-    lean: 'ยืนตัวตรง อย่าเอนไปข้างหลัง',
-    more: 'ยกเข่าสูงอีกนิด',
+    ready: 'ยกเข่าสลับกัน',
+    waiting: 'ยืนตรงข้างเก้าอี้',
+    goal: 'ดี วางเท้าลง',
+    holding: 'ค้างไว้',
+    partial: 'ยกสูงอีกนิด อันนี้ไม่นับ',
+    nohold: 'ค้างก่อน อันนี้ไม่นับ',
+    form: 'ยืนตรง อันนี้ไม่นับ',
+    lean: 'ยืนตรง อย่าเอนหลัง',
+    more: 'เข่าสูงอีก',
     back: 'วางเท้าลง',
     afterRep: null,
   },
   armRaise: {
-    ready: 'ดีมาก ค่อยๆ ยกแขนไปข้างหน้าแล้วขึ้นสูง',
-    waiting: 'วางแขนไว้ข้างลำตัวเพื่อเริ่ม',
-    goal: 'ดีมาก ค่อยๆ ลดแขนลง',
-    holding: 'ยกค้างไว้',
-    partial: 'ยกแขนสูงอีกนิด ครั้งนี้ไม่นับ',
-    nohold: 'ยกแขนค้างไว้สักครู่ ครั้งนี้ไม่นับ',
-    form: 'หลังตรง ครั้งนี้ไม่นับ',
-    lean: 'หลังตรง อย่าเอนไปข้างหลัง',
-    more: 'ยกแขนสูงอีกนิด',
+    ready: 'ยกแขนขึ้นช้าๆ',
+    waiting: 'แขนแนบตัวก่อน',
+    goal: 'ดี ลดแขนลง',
+    holding: 'ค้างไว้',
+    partial: 'สูงอีกนิด อันนี้ไม่นับ',
+    nohold: 'ค้างก่อน อันนี้ไม่นับ',
+    form: 'หลังตรง อันนี้ไม่นับ',
+    lean: 'หลังตรง อย่าเอน',
+    more: 'สูงอีกนิด',
     back: 'ลดแขนลง',
     afterRep: null,
   },
-  fast: 'ช้าลงหน่อย ครั้งนี้ไม่นับ',
-  deepRep: 'ลึกเกินไป หยุดที่เป้าหมาย ครั้งนี้ไม่นับ',
-  tooDeep: 'ลึกพอแล้ว ไม่ต้องย่อลงอีก',
-  lean: 'ยืดอกขึ้น',
-  notVisible: 'ถอยหลังอีกนิด ให้เห็นทั้งตัว',
+  fast: 'ช้าหน่อย อันนี้ไม่นับ',
+  deepRep: 'ลึกไป อันนี้ไม่นับ',
+  tooDeep: 'พอแล้ว ไม่ต้องลงอีก',
+  lean: 'อกขึ้น',
+  notVisible: 'ถอยหลังอีกหน่อย',
   repCount: ({ n }) => `${n}`,
-  repOneMore: ({ n }) => `${n} อีกครั้งเดียว`,
-  repShown: ({ n }) => `ครั้งที่ ${n} เก่งมาก`,
-  repShownOneMore: ({ n }) => `ครั้งที่ ${n} อีกครั้งเดียว`,
-  setDone: ({ n }) => `จบเซตที่ ${n} พักก่อน`,
+  repOneMore: ({ n }) => `${n} อีกหนึ่ง`,
+  repShown: ({ n }) => `${n} ดีมาก`,
+  repShownOneMore: ({ n }) => `${n} อีกหนึ่ง`,
+  setDone: ({ n }) => `จบเซต ${n} พักก่อน`,
   getReady: 'เตรียมตัว',
-  setStart: ({ n, cue }) => `เซตที่ ${n} ${cue}`,
-  finished: 'เก่งมาก ออกกำลังกายครบแล้ว',
-  sample: 'ผู้ช่วยจะพูดภาษาไทย',
-  subSample: 'คำแนะนำจะแสดงตรงนี้ แบบนี้',
+  setLabel: ({ n }) => `เซต ${n}`,
+  setStart: ({ n, cue }) => `เซต ${n} ${cue}`,
+  finished: 'เยี่ยมครับ เสร็จแล้ว',
+  sample: 'สวัสดีครับ',
+  subSample: 'คำแนะนำจะขึ้นตรงนี้',
 };
 
 export const PHRASES = { en: EN, th: TH };
@@ -261,4 +266,24 @@ export function phrase(lang, key, vars = {}) {
   if (p === undefined) p = get(EN);
   if (typeof p === 'function') return p(vars);
   return p ?? null;
+}
+
+// Every line the coach can speak in a language, for recording clips.
+// Set starts are spoken as two clips ("Set 2." + the start cue), so they
+// are not listed whole. Numbers cover the plan limits (50 reps, 10 sets).
+export const MAX_REPS = 50, MAX_SETS = 10;
+export function spokenLines(lang) {
+  const out = new Set();
+  const walk = (o, skip) => {
+    for (const [k, v] of Object.entries(o)) {
+      if (skip.includes(k)) continue;
+      if (typeof v === 'string') out.add(v);
+      else if (v && typeof v === 'object') walk(v, []);
+    }
+  };
+  const table = PHRASES[normLang(lang)];
+  walk(table, ['subSample', 'setStart']);
+  for (let n = 1; n <= MAX_REPS; n++) ['repCount', 'repOneMore'].forEach((k) => out.add(phrase(lang, k, { n })));
+  for (let n = 1; n <= MAX_SETS; n++) ['setDone', 'setLabel'].forEach((k) => out.add(phrase(lang, k, { n })));
+  return [...out];
 }
