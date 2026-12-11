@@ -7,13 +7,14 @@
 // a patient syncs their own record (owner == their authUid). Accounts kept
 // on this phone only, like the demo ones, are never sent online.
 
-import { online, firebase } from './cloud.js?v=20261211y';
-import { store } from './store.js?v=20261211y';
-import { newPatientId } from './accounts.js?v=20261211y';
+import { online, firebase } from './cloud.js?v=20261211lang';
+import { store } from './store.js?v=20261211lang';
+import { newPatientId } from './accounts.js?v=20261211lang';
+import { createIdLogin } from './idlogin.js?v=20261211lang';
 import {
   patientDoc, practitionerDoc, sessionDoc, fingerprint, fingerprints, changedFields,
   applyPatientDoc, applyPractitionerDoc, applySessionDoc,
-} from './cloudmap.js?v=20261211y';
+} from './cloudmap.js?v=20261211lang';
 
 let me = null; // { role: 'pro' | 'user', uid }
 let state = null; // what the server has, saved per account
@@ -116,6 +117,7 @@ export async function startSync(role, uid) {
       state.known[id] = { code: data.code ?? '', owner: data.owner ?? null, name: data.name ?? '' };
       watchSessions(f, id);
       if (data.pro && role === 'user') watchPractitioner(f, data.pro);
+      if (role === 'pro' && !data.owner) giveIdLogin(id);
     }
     store.saveQuiet();
     saveState();
@@ -170,6 +172,27 @@ function watchPractitioner(f, uid) {
     store.saveQuiet();
     notify();
   }, logError));
+}
+
+// A patient with a name + patient ID login gets an online account for it,
+// so it works on any phone (js/idlogin.js). Once per record.
+function giveIdLogin(id) {
+  const u = store.user(id);
+  if (!u?.pinLogin || u.passHash || u.authUid || !u.code || !u.username) return;
+  state.idLogins ??= {};
+  if (state.idLogins[id]) return;
+  state.idLogins[id] = true;
+  saveState();
+  track(createIdLogin(u)).then((uid) => {
+    const x = store.user(id);
+    if (x && !x.authUid) {
+      x.authUid = uid;
+      store.saveQuiet();
+    }
+  }).catch((e) => {
+    logError(e);
+    if (state?.idLogins) delete state.idLogins[id];
+  });
 }
 
 // The record was deleted online, or the practitioner was unlinked.
@@ -276,13 +299,15 @@ function pushRecord(f, db, u) {
   const ref = f.doc(f.db, 'patients', id);
   const known = state.sent[id];
   // A practitioner can't change who owns the record, nor a patient who their practitioner is.
-  const skip = me.role === 'pro' ? ['owner'] : ['pro'];
+  const skip = me.role === 'pro' ? ['owner', 'idLogin'] : ['pro', 'idLogin'];
 
   if (!known) {
     // Not online yet (or not seen yet): create it, or join the record that is.
     if (me.role === 'user') doc.pro = null;
     state.sent[id] = fingerprints(doc);
-    track(writeNew(f, ref, doc)).catch((e) => {
+    track(writeNew(f, ref, doc)).then(() => {
+      if (me?.role === 'pro' && !doc.owner) giveIdLogin(id);
+    }).catch((e) => {
       logError(e);
       if (state) delete state.sent[id];
     });

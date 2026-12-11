@@ -1,21 +1,21 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211y';
-import { mountCalendar } from './calendar.js?v=20261211y';
-import { parseVideo, videoEmbed } from './video.js?v=20261211y';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211y';
-import { store, cleanAge } from './store.js?v=20261211y';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211y';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211lang';
+import { mountCalendar } from './calendar.js?v=20261211lang';
+import { parseVideo, videoEmbed } from './video.js?v=20261211lang';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211lang';
+import { store, cleanAge } from './store.js?v=20261211lang';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211lang';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync,
-} from './auth.js?v=20261211y';
-import { onRemoteChange, syncStatus } from './sync.js?v=20261211y';
-import { Voice } from './voice.js?v=20261211y';
-import { phrase } from './phrases.js?v=20261211y';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211y';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211y';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211y';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261211y';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211y';
+} from './auth.js?v=20261211lang';
+import { onRemoteChange, syncStatus } from './sync.js?v=20261211lang';
+import { Voice } from './voice.js?v=20261211lang';
+import { phrase } from './phrases.js?v=20261211lang';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211lang';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211lang';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211lang';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261211lang';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211lang';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -1254,7 +1254,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
   const profileView = `
     <div class="list details">
       ${listRow('user', t('Account'), u.username ? t('Username {u}', { u: esc(u.username) }) + (u.pinLogin ? t(' · password {code} (their patient ID)', { code: esc(u.code) }) : '') : t('No account yet. They can sign up with patient ID {code}.', { code: esc(u.code) }))}
-      ${u.passHash || u.pinLogin ? listRow('lock', t('Set a new password'), t('If they forgot theirs'), 'id="setPw"') : ''}
+      ${(u.passHash || u.pinLogin) && !u.authUid ? listRow('lock', t('Set a new password'), t('If they forgot theirs'), 'id="setPw"') : ''}
       ${listRow('user', t('Age'), u.age ? t('{n} years old', { n: esc(u.age) }) : t('Not set'))}
       ${listRow('note', t('Phone'), esc(u.phone || t('Not set')))}
       ${listRow('bell', t('Daily reminder'), u.reminder?.on ? t('Every day at {time} (set by the patient)', { time: fmtTime(u.reminder.time) }) : t('Off (the patient can turn it on in their Profile)'))}
@@ -1353,7 +1353,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
       };
     } else {
       $('#editProfile').onclick = () => reopen(true);
-      if (u.passHash || u.pinLogin) $('#setPw').onclick = () => openSheet(`
+      if ((u.passHash || u.pinLogin) && !u.authUid) $('#setPw').onclick = () => openSheet(`
         <h2>${t('New password for {name}', { name: esc(firstName(u.name)) })}</h2>
         <form id="pwForm" class="stack">
           <label>${t('New password')}<input id="npw" autocomplete="off" minlength="${MIN_PASSWORD}" required></label>

@@ -1,5 +1,6 @@
 // Run with: node --test tests/*.test.mjs
 // Patients made before username sign-in get <name>@gmail.com / <patient ID>.
+import './phone-only.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { legacyUsername } from '../js/accounts.js';
@@ -20,7 +21,7 @@ mem.set(KEY, JSON.stringify({
   ],
   sessions: [],
 }));
-const { store } = await import('../js/store.js?v=20261211y');
+const { store } = await import('../js/store.js?v=20261211lang');
 const { signIn } = await import('../js/auth.js?legacy');
 
 test('username rule', () => {

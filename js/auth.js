@@ -8,11 +8,12 @@
 //   patients, plans, check-ups and workouts the same on every phone.
 //   Accounts kept on this phone only (such as the demo ones) still work.
 
-import { online, firebase, currentAuthUser } from './cloud.js?v=20261211y';
-import { store } from './store.js?v=20261211y';
-import { t, half } from './i18n.js?v=20261211y';
-import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail } from './accounts.js?v=20261211y';
-import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211y';
+import { online, firebase, currentAuthUser } from './cloud.js?v=20261211lang';
+import { store } from './store.js?v=20261211lang';
+import { t, half } from './i18n.js?v=20261211lang';
+import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail } from './accounts.js?v=20261211lang';
+import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211lang';
+import { signInWithId, handOverIdLogin } from './idlogin.js?v=20261211lang';
 
 export { online };
 
@@ -78,11 +79,13 @@ export async function signUp(form) {
     if (form.patientId) {
       const idSnap = await f.getDoc(f.doc(f.db, 'patientIds', form.patientId));
       if (idSnap.exists()) {
-        const id = idSnap.data().rec;
+        let id = idSnap.data().rec;
         try {
           await f.updateDoc(f.doc(f.db, 'patients', id), { owner: uid, username, email });
         } catch {
-          throw Object.assign(new Error('claimed'), { mw: MSG.idClaimed });
+          // Their practitioner gave them a name + ID login: move the record to this account.
+          id = await handOverIdLogin(form.name, form.patientId, uid, username, email).catch(() => null);
+          if (!id) throw Object.assign(new Error('claimed'), { mw: MSG.idClaimed });
         }
         rec = { id, data: (await f.getDoc(f.doc(f.db, 'patients', id))).data() };
       } else if (local) {
@@ -111,13 +114,19 @@ export async function signUp(form) {
 // phone that could move online, or { error }.
 export async function signIn(who, password) {
   const localUser = await store.checkPassword(who, password);
-  if (localUser) return { user: localUser, moveOnline: online && !localUser.authUid };
+  // A name + patient ID login that is also online signs in online too, so the
+  // phone syncs; offline it still works from the phone's copy.
+  const alsoOnline = online && localUser?.authUid && localUser.pinLogin;
+  if (localUser && !alsoOnline) return { user: localUser, moveOnline: online && !localUser.authUid };
   if (!online) return { error: MSG.wrong };
   try {
     const f = await firebase();
-    const email = await emailFor(f, who.trim());
-    if (!email) return { error: MSG.wrong };
-    const cred = await f.signInWithEmailAndPassword(f.auth, email, password);
+    let cred = await signInWithId(who, password);
+    if (!cred) {
+      const email = await emailFor(f, who.trim());
+      if (!email) return localUser ? { user: localUser } : { error: MSG.wrong };
+      cred = await f.signInWithEmailAndPassword(f.auth, email, password);
+    }
     const rec = await ownRecord(f, cred.user.uid);
     if (!rec) {
       const isPro = (await f.getDoc(f.doc(f.db, 'practitioners', cred.user.uid))).exists();
@@ -126,6 +135,7 @@ export async function signIn(who, password) {
     }
     return { user: await startPatient(f, cred.user.uid, rec) };
   } catch (err) {
+    if (localUser) return { user: localUser };
     return { error: fbError(err) };
   }
 }

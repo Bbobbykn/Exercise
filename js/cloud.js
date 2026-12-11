@@ -3,10 +3,12 @@
 // the phone (IndexedDB), so changes made offline are sent when the internet
 // comes back.
 
-import { FIREBASE_CONFIG } from './firebase-config.js?v=20261211y';
+import { FIREBASE_CONFIG } from './firebase-config.js?v=20261211lang';
 
 export const SDK = 'https://www.gstatic.com/firebasejs/13.5.0/';
-export const online = Boolean(FIREBASE_CONFIG?.apiKey);
+// Tests of the phone-only mode set globalThis.MOVEWELL_PHONE_ONLY (tests/phone-only.mjs).
+export const online = Boolean(FIREBASE_CONFIG?.apiKey) && !globalThis.MOVEWELL_PHONE_ONLY;
+export { FIREBASE_CONFIG };
 
 let ready = null;
 export function firebase() {
@@ -33,7 +35,7 @@ export function firebase() {
       authMod.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
       fsMod.connectFirestoreEmulator(db, '127.0.0.1', 8080);
     }
-    return { ...authMod, ...fsMod, app, auth, db };
+    return { ...appMod, ...authMod, ...fsMod, app, auth, db };
   })();
   ready.catch(() => { ready = null; }); // try again next time (e.g. first load offline)
   return ready;
