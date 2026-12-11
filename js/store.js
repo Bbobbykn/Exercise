@@ -294,9 +294,20 @@ export const store = {
     return db.users.some((u) => u.id !== exceptId && (u.username === e || u.email === e));
   },
   // A patient changes the email they sign in with (their username).
-  setSignInEmail(userId, email) {
+  // Patients who sign in with their email (no username of their own) keep
+  // signing in with the new one.
+  signInFields(u, email) {
     const e = cleanEmail(email);
-    this.updateUser(userId, { username: e, email: e });
+    const own = u.username && !u.username.includes('@');
+    return { email: e, username: own ? u.username : e };
+  },
+  setSignInEmail(userId, email) {
+    const u = this.user(userId);
+    if (u) this.updateUser(userId, this.signInFields(u, email));
+  },
+  // A patient sets up or changes their username.
+  setUsername(userId, name) {
+    this.updateUser(userId, { username: cleanUsername(name) });
   },
   // Practitioner sets a new password for a patient whose account is on this phone.
   async setPassword(userId, password) {

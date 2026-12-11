@@ -589,4 +589,11 @@ export const TH = {
   'After you open the link, sign in again with your new email.': 'หลังเปิดลิงก์แล้ว ให้เข้าสู่ระบบอีกครั้งด้วยอีเมลใหม่',
   'Show': 'แสดง',
   'Done': 'เสร็จแล้ว',
+  'Username': 'ชื่อผู้ใช้',
+  'Save': 'บันทึก',
+  'Not set up yet. Tap to choose one.': 'ยังไม่ได้ตั้ง แตะเพื่อเลือก',
+  'Change your username': 'เปลี่ยนชื่อผู้ใช้',
+  'Choose a username': 'เลือกชื่อผู้ใช้',
+  'You can sign in with your username or your email.': 'เข้าสู่ระบบได้ด้วยชื่อผู้ใช้หรืออีเมล',
+  '3 to 20 letters or numbers (a-z, 0-9, dot or _).': 'ตัวอักษรภาษาอังกฤษหรือตัวเลข 3-20 ตัว (a-z, 0-9, จุด หรือ _)',
 };

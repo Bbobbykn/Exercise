@@ -6,7 +6,7 @@ import { store, cleanAge } from './store.js?v=20261212langprofile';
 import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212langprofile';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
-  proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
+  proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail, changeUsername,
 } from './auth.js?v=20261212langprofile';
 import { onRemoteChange, syncStatus } from './sync.js?v=20261212langprofile';
 import { Voice } from './voice.js?v=20261212langprofile';
@@ -757,7 +757,37 @@ function moveOnlineScreen(u, typedPassword = '', fromProfile = false) {
   });
 }
 
-// A patient changes the email they sign in with (their username).
+// A patient sets up or changes their username.
+function changeUsernameScreen(userId) {
+  const u = store.user(userId);
+  const has = u.username && !u.username.includes('@');
+  redraw = () => changeUsernameScreen(userId);
+  const leave = () => { navDir = 'back'; userApp(userId, 'profile'); };
+  show(`
+    ${backHeader(t('Username'))}
+    <section class="hero blue small">
+      <h2>${has ? t('Change your username') : t('Choose a username')}</h2>
+      <p>${t('You can sign in with your username or your email.')}</p>
+    </section>
+    <form id="f" class="stack">
+      <label>${t('Username')}<input id="un" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required value="${has ? esc(u.username) : ''}">
+        <small class="hint">${t('3 to 20 letters or numbers (a-z, 0-9, dot or _).')}</small></label>
+      <p id="err" class="error" role="alert"></p>
+      <button class="btn dark big" type="submit" id="go">${t('Save')}</button>
+    </form>
+  `, () => {
+    $('#back').onclick = leave;
+    $('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await busy($('#go'), () => changeUsername(userId, $('#un').value));
+      if (r.error) return ($('#err').textContent = r.error);
+      haptic();
+      leave();
+    };
+  });
+}
+
+// A patient changes the email they sign in with.
 function changeEmailScreen(userId, sentTo = '') {
   const u = store.user(userId);
   const idLogin = u.pinLogin && !u.passHash;
@@ -779,7 +809,7 @@ function changeEmailScreen(userId, sentTo = '') {
     ${backHeader(t('Sign-in email'))}
     <section class="hero blue small">
       <h2>${t('Change your sign-in email')}</h2>
-      <p>${t('You sign in with {email} now.', { email: `<b>${esc(u.username)}</b>` })}</p>
+      <p>${t('You sign in with {email} now.', { email: `<b>${esc(u.email || u.username)}</b>` })}</p>
     </section>
     <form id="f" class="stack">
       <label>${t('New email')}<input id="em" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="name@gmail.com"></label>
@@ -1777,7 +1807,8 @@ function userApp(uidv, tab = 'home') {
         ${listRow('activity', t('Physical activity'), ago(s.last), 'id="toCal"')}
         ${listRow('note', t('Statistics'), t('This week: {n} reps', { n: s.weekReps }), 'id="toProg"')}
         ${listRow('calendar', t('Next check-up'), nextAppt ? fmtAppt(nextAppt) : t('None booked'), nextAppt ? 'id="toCal2"' : '')}
-        ${u.username ? listRow('user', t('Sign-in email'), esc(u.username), 'id="changeEmail"') : listRow('user', 'Username · ชื่อผู้ใช้', '–')}
+        ${u.username ? listRow('user', t('Username'), u.username.includes('@') ? t('Not set up yet. Tap to choose one.') : esc(u.username), 'id="changeUn"') : ''}
+        ${u.username ? listRow('note', t('Sign-in email'), esc(u.email || u.username), 'id="changeEmail"') : ''}
         ${listRow('trophy', t('Practitioner'), esc(pro?.name ?? t('Not linked yet. Give them your patient ID {code}.', { code: u.code })))}
         ${listRow(voice.enabled ? 'volume' : 'mute', 'Sound · เสียงพูด', soundSummary(), 'data-coach')}
         ${listRow(voice.subtitles === 'off' ? 'nocap' : 'caption', 'Subtitles · คำบรรยาย', subSummary(), 'data-coach')}
@@ -1806,6 +1837,7 @@ function userApp(uidv, tab = 'home') {
       $('#remRow').onclick = () => reminderSheet(u, () => ($('#remRow small').textContent = reminderText(store.user(u.id))));
       if ($('#moveOnline')) $('#moveOnline').onclick = () => moveOnlineScreen(u, '', true);
       if ($('#changeEmail')) $('#changeEmail').onclick = () => changeEmailScreen(u.id);
+      if ($('#changeUn')) $('#changeUn').onclick = () => changeUsernameScreen(u.id);
       $('#out').onclick = () => { scheduleReminder(null); roleScreen(); };
     });
   }

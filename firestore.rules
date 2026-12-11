@@ -26,6 +26,9 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.uid == me()
         && name.matches('^[a-z0-9._]{3,20}$');
+      // Its owner changes the email (new sign-in email) or frees it (new username).
+      allow update: if signedIn() && resource.data.uid == me() && request.resource.data.uid == me();
+      allow delete: if signedIn() && resource.data.uid == me();
     }
 
     // Name + patient ID logins (js/idlogin.js): hash of name and ID -> { uid, email, secret }.

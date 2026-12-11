@@ -269,7 +269,7 @@ await I.fill('#un', 'somchai.new@mail.test');
 await I.fill('#pw', 'secret2');
 await I.click('#go');
 await I.waitForSelector('.tabbar', { timeout: 15000 });
-assert.equal(await store(I, (s) => s.raw().users.find((u) => u.name === 'Somchai')?.username), 'somchai.new@mail.test');
+assert.equal(await store(I, (s) => s.raw().users.find((u) => u.name === 'Somchai')?.email), 'somchai.new@mail.test');
 await until('new email on practitioner phone A', () => store(A, (s) => s.raw().users.find((u) => u.name === 'Somchai')?.email === 'somchai.new@mail.test'));
 step('online patient changes their email at once; signs in with it and the practitioner sees it');
 
@@ -282,10 +282,41 @@ const local = await J.evaluate(async () => {
   const u = (await store.createAccount({ name: 'Ploy', username: 'ploy', email: 'ploy@mail.test', password: 'secret5' })).user;
   const bad = await changeSignInEmail(u.id, 'ploy.new@mail.test', 'nope12');
   const ok = await changeSignInEmail(u.id, 'ploy.new@mail.test', 'secret5');
-  return { bad: Boolean(bad.error), ok: ok.user?.username, again: Boolean(await store.checkPassword('ploy.new@mail.test', 'secret5')) };
+  return { bad: Boolean(bad.error), ok: ok.user?.email, again: Boolean(await store.checkPassword('ploy', 'secret5')) };
 });
 assert.deepEqual(local, { bad: true, ok: 'ploy.new@mail.test', again: true });
 step('phone-only patient changes their sign-in email');
+
+// Patients set up or change their username.
+await D.click('#changeUn');
+await D.fill('#un', 'somchai2');
+await D.click('#go');
+await D.waitForSelector('text=somchai2', { timeout: 15000 });
+await G.click('#changeUn');
+await G.fill('#un', 'somchai2');
+await G.click('#go');
+await G.waitForSelector('#err:not(:empty)');
+await G.fill('#un', 'keinr');
+await G.click('#go');
+await G.waitForSelector('text=keinr', { timeout: 15000 });
+const K = await phone('K');
+await K.click('[data-role=user]');
+await K.fill('#un', 'somchai2');
+await K.fill('#pw', 'secret2');
+await K.click('#go');
+await K.waitForSelector('.tabbar', { timeout: 15000 });
+await K.click('[data-tab=profile]');
+await K.click('#out');
+await K.click('[data-role=user]');
+await K.fill('#un', 'keinr');
+await K.fill('#pw', keinCode);
+await K.click('#go');
+await K.waitForSelector('.tabbar', { timeout: 15000 });
+await until('new usernames on practitioner phone A', () => store(A, (s) => {
+  const r = s.raw().users;
+  return r.find((u) => u.name === 'Somchai')?.username === 'somchai2' && r.find((u) => u.name === 'Kein Test')?.username === 'keinr';
+}));
+step('patients change their username (taken ones refused); new usernames sign in on a new phone');
 
 const real = errors.filter((e) => !/Service Worker registration blocked|ERR_INTERNET_DISCONNECTED|transport errored/.test(e));
 console.log(real.length ? 'Console warnings:\n' + real.join('\n') : 'No console errors');
