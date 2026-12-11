@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkSignup, MSG, cleanUsername, newPatientId, hashPassword, isPatientId } from '../js/accounts.js';
-import { store } from '../js/store.js?v=20261211a';
-import { signUp, signIn, sendReset, online } from '../js/auth.js?v=20261211a';
+import { store } from '../js/store.js?v=20261211b';
+import { signUp, signIn, sendReset, online } from '../js/auth.js?v=20261211b';
 
 const good = { name: 'Somchai K', username: 'Somchai.K', email: 'somchai@gmail.com', password: 'secret1', confirm: 'secret1' };
 
@@ -36,10 +36,11 @@ test('passwords are stored hashed, not as text', async () => {
 
 test('without an online service, accounts live on this phone', () => assert.equal(online, false));
 
-test('demo patient signs in with mary / mary1234', async () => {
-  const r = await signIn('Mary', 'mary1234');
+test('demo patient signs in with mary@gmail.com / 1111', async () => {
+  const r = await signIn('Mary@gmail.com', '1111');
   assert.equal(r.user?.code, '1111');
-  assert.equal((await signIn('mary', 'wrong')).error, MSG.wrong);
+  assert.equal((await signIn('mary@gmail.com', '1112')).error, MSG.wrong);
+  assert.equal((await signIn('mary', 'mary1234')).error, MSG.wrong);
 });
 
 test('a patient signs up, gets a patient ID, then signs in', async () => {

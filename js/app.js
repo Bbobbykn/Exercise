@@ -1,15 +1,15 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211a';
-import { mountCalendar } from './calendar.js?v=20261211a';
-import { parseVideo, videoEmbed } from './video.js?v=20261211a';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211a';
-import { store, cleanAge } from './store.js?v=20261211a';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211a';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211a';
-import { Voice } from './voice.js?v=20261211a';
-import { phrase } from './phrases.js?v=20261211a';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211a';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211a';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211a';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211b';
+import { mountCalendar } from './calendar.js?v=20261211b';
+import { parseVideo, videoEmbed } from './video.js?v=20261211b';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211b';
+import { store, cleanAge } from './store.js?v=20261211b';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211b';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211b';
+import { Voice } from './voice.js?v=20261211b';
+import { phrase } from './phrases.js?v=20261211b';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211b';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211b';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211b';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -411,7 +411,7 @@ function userLogin(notice = '') {
       <small>Create your own username and password. · สร้างบัญชีของคุณเอง</small>
       <button class="btn dark" id="signup">Create account · สมัครสมาชิก</button>
     </div>
-    <p class="hint center">Demo: username <strong>mary</strong>, password <strong>mary1234</strong></p>
+    <p class="hint center">Demo: username <strong>mary@gmail.com</strong>, password <strong>1111</strong></p>
   `, () => {
     $('#back').onclick = roleScreen;
     bindPeek();
@@ -912,8 +912,8 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
 
   const profileView = `
     <div class="list details">
-      ${listRow('user', 'Account', u.username ? `Username ${esc(u.username)}` : `No account yet. They can sign up with patient ID ${esc(u.code)}.`)}
-      ${u.passHash ? listRow('lock', 'Set a new password', 'If they forgot theirs', 'id="setPw"') : ''}
+      ${listRow('user', 'Account', u.username ? `Username ${esc(u.username)}${u.pinLogin ? ` · password ${esc(u.code)} (their patient ID)` : ''}` : `No account yet. They can sign up with patient ID ${esc(u.code)}.`)}
+      ${u.passHash || u.pinLogin ? listRow('lock', 'Set a new password', 'If they forgot theirs', 'id="setPw"') : ''}
       ${listRow('user', 'Age', u.age ? esc(u.age) + ' years old' : 'Not set')}
       ${listRow('note', 'Phone', esc(u.phone || 'Not set'))}
       ${listRow('activity', 'Notes', esc(u.notes || 'None'))}
@@ -1000,7 +1000,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
       };
     } else {
       $('#editProfile').onclick = () => reopen(true);
-      if (u.passHash) $('#setPw').onclick = () => openSheet(`
+      if (u.passHash || u.pinLogin) $('#setPw').onclick = () => openSheet(`
         <h2>New password for ${esc(firstName(u.name))}</h2>
         <form id="pwForm" class="stack">
           <label>New password<input id="npw" autocomplete="off" minlength="${MIN_PASSWORD}" required></label>
