@@ -1,15 +1,15 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261210f';
-import { mountCalendar } from './calendar.js?v=20261210f';
-import { parseVideo, videoEmbed } from './video.js?v=20261210f';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261210f';
-import { store, cleanAge } from './store.js?v=20261210f';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261210f';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261210f';
-import { Voice } from './voice.js?v=20261210f';
-import { phrase } from './phrases.js?v=20261210f';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261210f';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261210f';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261210f';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211a';
+import { mountCalendar } from './calendar.js?v=20261211a';
+import { parseVideo, videoEmbed } from './video.js?v=20261211a';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211a';
+import { store, cleanAge } from './store.js?v=20261211a';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211a';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211a';
+import { Voice } from './voice.js?v=20261211a';
+import { phrase } from './phrases.js?v=20261211a';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211a';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211a';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211a';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -345,6 +345,8 @@ function weekStrip(sessions, program = []) {
 // it can be drawn in and the head can bob like someone exercising.
 const logoMark = (cls = '') =>
   `<span class="logo-anim ${cls}" aria-hidden="true"><img class="lb" src="logo/mark-body.png" alt=""><img class="lh" src="logo/mark-head.png" alt=""></span>`;
+// Bobby's MoveWell practitioner team illustration, one person per image.
+const proArt = (name, cls = '') => `<img class="pro-art ${cls}" src="art/pro-${name}.webp" alt="" aria-hidden="true">`;
 const brandRow = () =>
   `<div class="brand-row" role="img" aria-label="MoveWell">${logoMark('sm')}<img class="brand-word" src="logo/wordmark.png" alt=""></div>`;
 
@@ -368,7 +370,7 @@ function roleScreen() {
         <span class="pill">Practitioner</span>
         <strong>I'm a health practitioner</strong>
         <small>Add users, assign plans, track progress</small>
-        <span class="card-figure big-ic">${icon('users', 64)}</span>
+        <img class="card-figure art" src="art/pro-tablet.webp" alt="" aria-hidden="true">
       </button>
     </div>
     <div class="list install-list">${installRow()}</div>
@@ -550,9 +552,10 @@ function proLogin(creating) {
   show(`
     ${backHeader(creating ? 'New account' : 'Sign in')}
     ${brandRow()}
-    <section class="hero blue small">
+    <section class="hero blue small team-hero">
       <h2>${creating ? 'Create a practitioner account' : 'Practitioner sign in'}</h2>
       <p>${creating ? 'Choose a name and a PIN of 4 to 8 digits.' : 'Use your name and PIN.'}</p>
+      <img class="team" src="art/pro-group.webp" alt="" aria-hidden="true">
     </section>
     <form id="f" class="stack">
       <label>Your name<input id="name" autocomplete="name" required></label>
@@ -596,10 +599,23 @@ function proApp(pid, tab = 'home') {
   const users = store.usersOf(pid);
   const stats = users.map((u) => ({ u, s: userStats(u.id) }));
   const activeWeek = stats.filter(({ s }) => s.weekSessions > 0).length;
+  const doneToday = stats.filter(({ s }) => s.sessions.some((x) => x.completed && isToday(x.date))).length;
+  const weekEnd = ymd(addDays(new Date(), 6));
+  const apptsWeek = upcoming(store.appointmentsFor(pid)).filter((a) => a.date <= weekEnd).length;
+  // Who needs a nudge: has a plan but no workout for 3+ days, or stopped early last time.
+  const attention = stats.map(({ u, s }) => {
+    if (!u.program.length) return null;
+    const lastS = s.sessions[0];
+    if (!s.last) return { u, why: 'Has a plan but has not started yet' };
+    const days = Math.floor((Date.now() - new Date(s.last)) / DAY);
+    if (days >= 3) return { u, why: `No workout for ${days} days` };
+    if (lastS && !lastS.completed) return { u, why: `Stopped ${exerciseName(lastS.exerciseId)} early ${ago(lastS.date).toLowerCase()}` };
+    return null;
+  }).filter(Boolean);
   const cards = stats.map(({ u, s }, i) => {
     const status = !s.last ? ['Not started', 'muted'] : Date.now() - new Date(s.last) < 3 * DAY ? ['Active', 'good'] : ['Check in', 'warn'];
     const program = u.program.map((it) => `${exerciseName(it.exerciseId)} ${it.sets}×${it.reps}`).join(' · ') || 'No plan yet';
-    return `<button class="card ${tint(i)} user-card" data-user="${u.id}">
+    return `<button class="card ${tint(i)} user-card" data-user="${u.id}" data-find="${esc((u.name + ' ' + u.code + ' ' + (u.username ?? '')).toLowerCase())}">
       <span class="uc-head">${avatarOf(u, 'lg')}<span class="pill ${status[1]}">${status[0]}</span></span>
       <strong>${esc(u.name)}</strong>
       <small>${u.age ? esc(u.age) + ' yrs · ' : ''}ID ${esc(u.code)}${u.username ? '' : ' · No account yet'}</small>
@@ -615,21 +631,39 @@ function proApp(pid, tab = 'home') {
       <div><b>Hello, ${esc(firstName(p.name))}</b><small>${todayLabel()}</small></div>
       <button class="round" id="addTop" aria-label="Add patient">${icon('plus')}</button>
     </header>
-    <section class="hero purple">
-      <div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
+    <section class="hero purple pro-hero">
+      ${proArt('doctor', 'hero-art')}
       <h2>Your patients</h2>
       <p>${activeWeek} of ${users.length} exercised this week</p>
       <div class="faces">${users.slice(0, 3).map((u) => avatarOf(u)).join('')}${users.length > 3 ? `<span class="avatar more">+${users.length - 3}</span>` : ''}</div>
       <button class="btn dark" id="toProgress">See everyone's progress</button>
     </section>
+    <div class="tiles today-tiles">
+      ${tile('Exercised today', `${doneToday}/${users.length}`, 'green')}
+      ${tile('Need a nudge', attention.length, attention.length ? 'orange' : 'cyan')}
+      ${tile('Check-ups this week', apptsWeek, 'blue')}
+    </div>
+    ${attention.length ? `<h2 class="section-title">Needs your attention</h2>
+      <div class="list attention">${attention.map(({ u, why }) =>
+        `<button class="list-row" data-user="${u.id}">${avatarOf(u, 'sm')}<span><b>${esc(u.name)}</b><small>${esc(why)}</small></span>${icon('right', 20)}</button>`).join('')}</div>` : ''}
     ${apptList(upcoming(store.appointmentsFor(pid)).slice(0, 5), { showPatient: true, title: 'Upcoming check-ups' })}
     <h2 class="section-title">Patients</h2>
-    <div class="stack">${cards || '<p class="empty">No patients yet. Tap + to add one.</p>'}</div>
+    ${users.length > 2 ? `<label class="search">${icon('users', 22)}<input id="find" type="search" placeholder="Find a patient by name or ID" aria-label="Find a patient" autocomplete="off"></label>` : ''}
+    <div class="stack" id="patientCards">${cards || `<div class="card pink empty-team">${proArt('coach', 'empty-art')}<strong>No patients yet</strong>
+      <small>Add someone with their patient ID, or create a new patient.</small><button class="btn dark" id="addFirst">${icon('plus', 20)} Add a patient</button></div>`}</div>
+    <p class="empty" id="noMatch" hidden>No patient matches that.</p>
     ${tabbar(PRO_TABS, 'home')}
   `, () => {
     bindTabs(go);
     $('#addTop').onclick = () => go('add');
+    $('#addFirst')?.addEventListener('click', () => go('add'));
     $('#toProgress').onclick = () => go('progress');
+    $('#find')?.addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      let shown = 0;
+      $$('#patientCards [data-find]').forEach((c) => { const on = !q || c.dataset.find.includes(q); c.hidden = !on; shown += on; });
+      $('#noMatch').hidden = shown > 0;
+    });
     $$('[data-user]').forEach((b) => (b.onclick = () => userDetail(pid, b.dataset.user)));
   });
 }
@@ -657,7 +691,7 @@ function proAddUser(p, go) {
       <p id="linkErr" class="error" role="alert"></p>
       <button class="btn dark" type="submit" id="linkGo">${icon('plus', 20)} Add patient</button>
     </form>
-    <section class="hero green small">
+    <section class="hero green small pro-banner">${proArt('tablet', 'banner-art')}
       <h2>New patient</h2>
       <p>For someone without an account. They get a patient ID, and can sign up later with it to choose their own username and password.</p>
     </section>
@@ -747,6 +781,8 @@ function proProfile(p, go, editing = false) {
     </div>
     <div class="row between"><h2 class="section-title">Your details</h2>${editing ? '' : '<button class="btn ghost" id="editPro">Edit</button>'}</div>
     ${editing ? form : details}
+    <section class="card blue team-card">${proArt('coach', 'tc-art')}<strong>MoveWell care team</strong>
+      <small>Plans you assign appear on your patients' phones straight away. Their reps and check-ups show here.</small></section>
     <div class="list">
       ${listRow('users', 'Your patients', `${users.length} ${users.length === 1 ? 'person' : 'people'}`, 'id="toUsers"')}
       ${listRow('chart', 'Patients progress', 'Everyone on one page', 'id="toProgress"')}
@@ -822,6 +858,8 @@ function proProgress(p, go, sort = 'attention') {
 
   show(`
     <header class="topbar"><span class="round-spacer"></span><h1>Patients progress</h1><span class="round-spacer"></span></header>
+    <section class="hero cyan small pro-banner">${proArt('clipboard', 'banner-art')}
+      <h2>How everyone is doing</h2><p>Plan done in the last 7 days, newest first by who needs help.</p></section>
     <div class="tiles">
       ${tile('Patients', users.length, 'green')}
       ${tile('Active this week', `${active}/${users.length}`, 'cyan')}

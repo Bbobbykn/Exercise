@@ -119,3 +119,5 @@ MoveWell is an installable web app. On Android (Chrome) tap Profile > Install th
 The opening screen draws the MoveWell logo in (arches sweep in, the head drops and bounces, then the wordmark rises), then the start screen shows the logo with the head gently bobbing. Sign-in pages show the logo at the top. App icons are made from logo/mark.png.
 
 The opening screen also shows four MoveWell people (art/, cut from Bobby's illustration) popping up on a floor and moving in place. Tap to skip. The marching exercise and the patient card on the start screen use the marching illustration; other exercises keep their line drawings, which show each exact movement.
+
+Practitioner side uses Bobby's care-team illustration (art/pro-*.webp): start card, sign-in hero, dashboard hero, progress and add-patient banners, profile team card, and the empty state. The dashboard adds today's tiles (exercised today, need a nudge, check-ups this week), a 'Needs your attention' list (no workout 3+ days, stopped early, or not started), and a patient search when there are more than two patients.

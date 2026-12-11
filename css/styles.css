@@ -597,6 +597,30 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
 .splash.quick .pp { animation-duration: 0.01ms, 1.6s; animation-delay: 0s, 0s; }
 .splash.done { opacity: 0; transform: scale(1.08); pointer-events: none; }
 
+/* ---------- Practitioner illustrations ---------- */
+.pro-art { pointer-events: none; object-fit: contain; object-position: 50% 100%; }
+.choice img.card-figure { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.15)); }
+.team-hero { padding-bottom: 0; }
+.team-hero .team { display: block; width: calc(100% + 20px); margin: 10px -10px 0; height: auto; }
+.pro-hero { padding-right: 40%; }
+.pro-hero h2, .pro-hero p { max-width: none; }
+.pro-hero .hero-art { position: absolute; right: 4px; bottom: 0; height: 92%; max-width: 40%; }
+.pro-banner { padding-right: 34%; min-height: 150px; }
+.pro-banner .banner-art { position: absolute; right: 8px; bottom: 0; height: 96%; max-width: 32%; }
+.pro-banner h2, .pro-banner p { max-width: none; }
+.hero.cyan { background: var(--cyan); }
+.today-tiles { margin-top: 12px; }
+.tile.blue { background: var(--blue); }
+.list.attention .list-row small { color: var(--warn); }
+.search { flex-direction: row; align-items: center; gap: 10px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 999px; padding: 4px 6px 4px 16px; margin-bottom: 12px; }
+.search input { border: 0; min-height: 48px; padding: 8px 4px; background: transparent; }
+.search input:focus { outline: none; }
+.search:focus-within { outline: 3px solid var(--ink); outline-offset: 1px; }
+.empty-team { position: relative; min-height: 220px; padding-right: 40%; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.empty-team .empty-art { position: absolute; right: 6px; bottom: 0; height: 90%; max-width: 38%; }
+.team-card { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 150px; padding-right: 36%; margin: 18px 0 4px; overflow: hidden; }
+.team-card .tc-art { position: absolute; right: 6px; bottom: -4px; height: 100%; max-width: 34%; }
+
 /* ---------- Welcome and sign-in branding ---------- */
 /* Logo badge on the purple start card (former layout) */
 .hero h1.hero-logo {
@@ -638,3 +662,7 @@ label .hint { font-weight: 400; font-size: 0.85rem; }
 .big-id { font-size: 3rem; letter-spacing: 0.25em; line-height: 1.1; padding-left: 0.25em; }
 .ok.center { text-align: center; }
 .spinner.small { width: 18px; height: 18px; border-width: 3px; display: inline-block; vertical-align: -3px; }
+
+/* Avatars in list rows keep their size (they are spans like the row text) */
+.list-row > .avatar { flex: 0 0 auto; display: inline-grid; }
+.list-row > .avatar.sm { width: 38px; height: 38px; }
