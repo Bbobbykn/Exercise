@@ -7,9 +7,9 @@
 //   keeps the accounts and sends the password-reset email. Firestore holds
 //   usernames -> email, patient ID -> account, and the patient's name.
 
-import { FIREBASE_CONFIG } from './firebase-config.js?v=20261211b';
-import { store } from './store.js?v=20261211b';
-import { MSG, cleanUsername, cleanEmail, newPatientId } from './accounts.js?v=20261211b';
+import { FIREBASE_CONFIG } from './firebase-config.js?v=20261211c';
+import { store } from './store.js?v=20261211c';
+import { MSG, cleanUsername, cleanEmail, newPatientId } from './accounts.js?v=20261211c';
 
 const SDK = 'https://www.gstatic.com/firebasejs/13.5.0/';
 export const online = Boolean(FIREBASE_CONFIG?.apiKey);

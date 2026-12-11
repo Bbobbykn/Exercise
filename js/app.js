@@ -1,15 +1,15 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211b';
-import { mountCalendar } from './calendar.js?v=20261211b';
-import { parseVideo, videoEmbed } from './video.js?v=20261211b';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211b';
-import { store, cleanAge } from './store.js?v=20261211b';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211b';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211b';
-import { Voice } from './voice.js?v=20261211b';
-import { phrase } from './phrases.js?v=20261211b';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211b';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211b';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211b';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211c';
+import { mountCalendar } from './calendar.js?v=20261211c';
+import { parseVideo, videoEmbed } from './video.js?v=20261211c';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211c';
+import { store, cleanAge } from './store.js?v=20261211c';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211c';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211c';
+import { Voice } from './voice.js?v=20261211c';
+import { phrase } from './phrases.js?v=20261211c';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211c';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211c';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211c';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -345,6 +345,71 @@ function weekStrip(sessions, program = []) {
 // it can be drawn in and the head can bob like someone exercising.
 const logoMark = (cls = '') =>
   `<span class="logo-anim ${cls}" aria-hidden="true"><img class="lb" src="logo/mark-body.png" alt=""><img class="lh" src="logo/mark-head.png" alt=""></span>`;
+// ---------- character transitions ----------
+
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The character on a card runs off to the right with little hops and dust
+// puffs, and the next page slides in behind them.
+function runAcross(img, next) {
+  if (!img || calm()) return next();
+  const r = img.getBoundingClientRect();
+  const wrap = document.createElement('div');
+  wrap.className = 'runner';
+  wrap.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+  wrap.innerHTML = `<img src="${img.getAttribute('src')}" alt="">`;
+  document.body.appendChild(wrap);
+  img.style.visibility = 'hidden';
+  const dist = window.innerWidth - r.left + 40;
+  wrap.animate([
+    { transform: 'translateX(0)' },
+    { transform: `translateX(${-12}px)`, offset: 0.12 },
+    { transform: `translateX(${dist}px)` },
+  ], { duration: 900, easing: 'cubic-bezier(0.5, 0, 0.75, 0.6)', fill: 'forwards' });
+  wrap.firstChild.animate([
+    { transform: 'translateY(0) rotate(0deg) scale(1, 1)' },
+    { transform: 'translateY(4%) rotate(-4deg) scale(1.06, 0.92)', offset: 0.12 },
+    { transform: 'translateY(-14%) rotate(10deg) scale(0.96, 1.04)', offset: 0.3 },
+    { transform: 'translateY(0) rotate(10deg)', offset: 0.45 },
+    { transform: 'translateY(-14%) rotate(12deg)', offset: 0.6 },
+    { transform: 'translateY(0) rotate(12deg)', offset: 0.75 },
+    { transform: 'translateY(-12%) rotate(14deg)' },
+  ], { duration: 900, easing: 'ease-in-out', fill: 'forwards' });
+  [0.12, 0.45, 0.75].forEach((t) => setTimeout(() => {
+    const p = wrap.getBoundingClientRect();
+    const puff = document.createElement('i');
+    puff.className = 'puff';
+    puff.style.cssText = `left:${p.left + p.width * 0.3}px;top:${p.bottom - 14}px`;
+    document.body.appendChild(puff);
+    setTimeout(() => puff.remove(), 700);
+  }, t * 900));
+  setTimeout(next, 380);
+  setTimeout(() => wrap.remove(), 950);
+}
+
+// A picture flies from where it was tapped to its place on the next page.
+function flyFrom(src, toSel, next) {
+  if (!src || calm()) return next();
+  const a = src.getBoundingClientRect();
+  const ghost = src.cloneNode(true);
+  ghost.classList.add('flyer');
+  ghost.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`;
+  document.body.appendChild(ghost);
+  next();
+  const target = app.querySelector(toSel);
+  if (!target) return ghost.remove();
+  const b = target.getBoundingClientRect();
+  target.style.opacity = '0';
+  ghost.animate([
+    { transform: 'none' },
+    { transform: `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.width / a.width}, ${b.height / a.height})` },
+  ], { duration: 520, easing: 'cubic-bezier(0.3, 0.9, 0.3, 1)', fill: 'forwards' }).onfinish = () => {
+    target.style.transition = 'opacity 0.15s';
+    target.style.opacity = '';
+    setTimeout(() => ghost.remove(), 120);
+  };
+}
+
 // Bobby's MoveWell practitioner team illustration, one person per image.
 const proArt = (name, cls = '') => `<img class="pro-art ${cls}" src="art/pro-${name}.webp" alt="" aria-hidden="true">`;
 const brandRow = () =>
@@ -364,7 +429,7 @@ function roleScreen() {
         <span class="pill">Patient · ผู้ป่วย</span>
         <strong>I'm a patient</strong>
         <small>Sign in with your username, or create an account</small>
-        <img class="card-figure art" src="art/march.webp" alt="" aria-hidden="true">
+        <img class="card-figure art patient-art" src="art/band.webp" alt="" aria-hidden="true">
       </button>
       <button class="card blue tall choice" data-role="pro">
         <span class="pill">Practitioner</span>
@@ -376,8 +441,8 @@ function roleScreen() {
     <div class="list install-list">${installRow()}</div>
   `, () => {
     bindInstall();
-    $('[data-role=user]').onclick = () => userLogin();
-    $('[data-role=pro]').onclick = () => proLogin(false);
+    $('[data-role=user]').onclick = (e) => runAcross(e.currentTarget.querySelector('.card-figure'), () => userLogin());
+    $('[data-role=pro]').onclick = (e) => runAcross(e.currentTarget.querySelector('.card-figure'), () => proLogin(false));
   });
 }
 
@@ -1306,7 +1371,8 @@ function userApp(uidv, tab = 'home') {
     $('#toCalTop').onclick = () => go('calendar');
     if (nextAppt) $('#apptCard').onclick = () => go('calendar');
     if (remaining.length) $('#startNext').onclick = () => prepScreen(u.id, remaining[0].id);
-    $$('[data-start]').forEach((b) => (b.onclick = () => prepScreen(u.id, b.dataset.start)));
+    $$('[data-start]').forEach((b) => (b.onclick = () =>
+      flyFrom(b.querySelector('.card-figure'), '.hero-figure', () => prepScreen(u.id, b.dataset.start))));
   });
 }
 

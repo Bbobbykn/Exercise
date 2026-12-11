@@ -597,6 +597,18 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
 .splash.quick .pp { animation-duration: 0.01ms, 1.6s; animation-delay: 0s, 0s; }
 .splash.done { opacity: 0; transform: scale(1.08); pointer-events: none; }
 
+/* ---------- Character transitions ---------- */
+.runner { position: fixed; z-index: 70; pointer-events: none; }
+.runner img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; transform-origin: 50% 100%; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.18)); }
+.puff {
+  position: fixed; z-index: 69; width: 18px; height: 18px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95), rgba(200, 200, 220, 0.6) 60%, transparent 70%);
+  animation: puff 0.7s ease-out forwards;
+}
+@keyframes puff { from { transform: scale(0.4); opacity: 1; } to { transform: translate(-22px, -10px) scale(2.2); opacity: 0; } }
+.flyer { position: fixed; z-index: 70; margin: 0; pointer-events: none; transform-origin: 0 0; }
+.choice img.patient-art { width: 112px; height: 150px; right: -2px; }
+
 /* ---------- Practitioner illustrations ---------- */
 .pro-art { pointer-events: none; object-fit: contain; object-position: 50% 100%; }
 .choice img.card-figure { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.15)); }
@@ -625,8 +637,8 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
 /* Logo badge on the purple start card (former layout) */
 .hero h1.hero-logo {
   display: inline-flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 62%;
-  background: rgba(255, 255, 255, 0.92); border-radius: 22px; padding: 14px 18px 12px; margin-bottom: 14px;
-  box-shadow: 0 10px 24px -14px rgba(40, 20, 120, 0.55);
+  background: none; padding: 4px 0 0; margin-bottom: 14px;
+  filter: drop-shadow(0 6px 14px rgba(40, 20, 120, 0.25));
 }
 .hero-logo .logo-anim { width: min(30vw, 120px); }
 .hero-logo .brand-word { width: min(32vw, 132px); animation: word-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--intro, 0s) + 1s) both; }
