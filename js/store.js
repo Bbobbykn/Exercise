@@ -161,8 +161,9 @@ export const store = {
     const users = db.users.filter((u) => u.practitionerId === from.id);
     for (const u of users) {
       u.practitionerId = toId;
-      // The demo patient has the same id on every phone; give it its own one online.
-      if (u.id.startsWith('u-demo')) {
+      // The demo patient has the same id on every phone; give it its own one
+      // online, unless it is already online under this id (its own account).
+      if (u.id.startsWith('u-demo') && !u.authUid) {
         const id = uid() + uid();
         for (const x of [...db.sessions, ...db.appointments]) if (x.userId === u.id) x.userId = id;
         u.id = id;
