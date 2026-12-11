@@ -34,7 +34,7 @@ async function phone(name) {
   return page;
 }
 const store = (page, fn, arg) => page.evaluate(async ([src, a]) => {
-  const { store } = await import('./js/store.js?v=20261211k2');
+  const { store } = await import('./js/store.js?v=20261211sync2');
   return new Function('store', 'a', `return (${src})(store, a)`)(store, a);
 }, [fn.toString(), arg]);
 async function until(what, fn, ms = 15000) {
@@ -58,6 +58,7 @@ await A.fill('#pin', 'secret1');
 // Before going online, make a phone-only account with a patient and history.
 await store(A, (s) => {
   const p = s.addPractitioner('Old Nok', '4321');
+  s.addUser(p.id, { name: 'Kein Test', age: 75 }); // gets a name + patient ID login
   const u = s.addUser(p.id, { name: 'Somchai', age: 70, notes: 'Bad knee' });
   u.program.push(s.newProgramItem('squat', 110));
   s.updateUser(u.id, { program: u.program });
@@ -182,6 +183,27 @@ await E.fill('#pin', '1234');
 await E.click('#go');
 await E.waitForSelector('text=Mary');
 step('demo practitioner (name + PIN) still works with online accounts on');
+
+// A patient the practitioner added (name + patient ID login) signs in on a
+// phone that has never seen them.
+const keinCode = await store(A, (s) => s.raw().users.find((u) => u.name === 'Kein Test').code);
+await until('ID login made online', () => store(A, (s) => Boolean(s.raw().users.find((u) => u.name === 'Kein Test').authUid)));
+const G = await phone('G');
+await G.click('[data-role=user]');
+await G.fill('#un', 'Kein');
+await G.fill('#pw', keinCode);
+await G.click('#go');
+await G.waitForSelector('.tabbar', { timeout: 15000 });
+assert.equal(await store(G, (s) => s.raw().users.find((u) => u.name === 'Kein Test')?.practitionerId === s.raw().practitioners.find((p) => p.name === 'Dr Nok')?.id), true);
+step('name + patient ID login works on a new phone');
+await G.click('[data-tab=profile]');
+await G.click('#out');
+await G.click('[data-role=user]');
+await G.fill('#un', 'kein test@gmail.com');
+await G.fill('#pw', '0000');
+await G.click('#go');
+await G.waitForSelector('#err:not(:empty)');
+step('wrong patient ID is refused');
 
 // A patient account kept on one phone moves online at sign-in, and the
 // practitioner then adds them by patient ID.

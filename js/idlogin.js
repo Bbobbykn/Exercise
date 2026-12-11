@@ -1,0 +1,106 @@
+// Patient ID logins online. Patients a practitioner added sign in with their
+// name (or <name>@gmail.com) and their 4-digit patient ID. When the
+// practitioner's patients are online, each such patient also gets a Firebase
+// account, so that login works on any phone, not only the one they were
+// added on.
+//
+// pinLogins/{key}: { uid, email, secret }. The key is a hash of a name the
+// patient may type and their ID, so the list says nothing about who is in
+// it; whoever knows a name and the ID can read the doc and sign in, the same
+// as the ID login itself.
+
+import { online, firebase, FIREBASE_CONFIG } from './cloud.js?v=20261211sync2';
+import { hashPassword, newSalt } from './accounts.js?v=20261211sync2';
+
+const KEY_SALT = 'movewell-id-login';
+
+// What a patient may type as their username, reduced to a-z0-9 ("Kein",
+// "kein somchai@gmail.com" -> "kein", "keinsomchai").
+export function typedKey(typed) {
+  return String(typed ?? '').trim().toLowerCase().replace(/@gmail\.com$/, '').replace(/[^a-z0-9]/g, '');
+}
+export function nameKeys(name, username) {
+  const words = String(name ?? '').toLowerCase().replace(/\(.*?\)/g, '').split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, '')).filter(Boolean);
+  return [...new Set([words.join(''), words[0], typedKey(username)].filter(Boolean))];
+}
+export const loginKey = (key, code) => hashPassword(`${key}|${String(code).trim()}`, KEY_SALT);
+
+// Signs in online with a name + patient ID. Returns the Firebase user
+// credential, or null if there is no such online ID login.
+export async function signInWithId(typed, code) {
+  if (!online || !/^\d{4}$/.test(String(code).trim())) return null;
+  const k = typedKey(typed);
+  if (!k) return null;
+  const f = await firebase();
+  const snap = await f.getDoc(f.doc(f.db, 'pinLogins', await loginKey(k, code)));
+  if (!snap.exists()) return null;
+  const { email, secret } = snap.data();
+  return f.signInWithEmailAndPassword(f.auth, email, secret);
+}
+
+function secondApp(f, name) {
+  const app2 = f.initializeApp(FIREBASE_CONFIG, `${name}-${Date.now()}`);
+  const auth2 = f.getAuth(app2);
+  const db2 = f.getFirestore(app2);
+  if (FIREBASE_CONFIG.emulators) {
+    f.connectAuthEmulator(auth2, 'http://127.0.0.1:9099', { disableWarnings: true });
+    f.connectFirestoreEmulator(db2, '127.0.0.1', 8080);
+  }
+  return { app2, auth2, db2 };
+}
+
+// A patient with an ID login signs up with their own username and password
+// (giving their name and patient ID): the record moves from the ID login
+// account to their new account `newUid`, and the ID login is removed.
+// Returns the record id, or null if the name and ID don't match.
+export async function handOverIdLogin(name, code, newUid, username, email) {
+  const f = await firebase();
+  const { app2, auth2, db2 } = secondApp(f, 'handover');
+  try {
+    const typed = String(name ?? '').trim();
+    let cred = null;
+    for (const k of new Set([typedKey(typed), typedKey(typed.split(/\s+/)[0])])) {
+      if (!k) continue;
+      const snap = await f.getDoc(f.doc(db2, 'pinLogins', await loginKey(k, code)));
+      if (!snap.exists()) continue;
+      cred = await f.signInWithEmailAndPassword(auth2, snap.data().email, snap.data().secret);
+      break;
+    }
+    if (!cred) return null;
+    const q = f.query(f.collection(db2, 'patients'), f.where('owner', '==', cred.user.uid), f.limit(1));
+    const recs = await f.getDocs(q);
+    if (recs.empty) return null;
+    const rec = recs.docs[0];
+    for (const k of nameKeys(rec.data().name, rec.data().username)) {
+      await f.deleteDoc(f.doc(db2, 'pinLogins', await loginKey(k, code))).catch(() => {});
+    }
+    await f.updateDoc(rec.ref, { owner: newUid, idLogin: false, username, email });
+    await cred.user.delete().catch(() => {});
+    return rec.id;
+  } finally {
+    f.deleteApp(app2).catch(() => {});
+  }
+}
+
+// Run on the practitioner's phone for a patient with an ID login whose record
+// is online without an owner. Uses a second Firebase app, so the practitioner
+// stays signed in. Returns the patient's new uid.
+export async function createIdLogin(u) {
+  const f = await firebase();
+  const { app2, auth2, db2 } = secondApp(f, `idlogin-${u.id}`);
+  try {
+    const email = `id-${u.id.toLowerCase()}@patients.movewell.invalid`;
+    const secret = newSalt();
+    const cred = await f.createUserWithEmailAndPassword(auth2, email, secret);
+    const uid = cred.user.uid;
+    const rec = f.doc(db2, 'patients', u.id);
+    await f.updateDoc(rec, { owner: uid, username: u.username ?? '', email: u.email ?? '' });
+    await f.updateDoc(rec, { idLogin: true });
+    for (const k of nameKeys(u.name, u.username)) {
+      await f.setDoc(f.doc(db2, 'pinLogins', await loginKey(k, u.code)), { uid, email, secret });
+    }
+    return uid;
+  } finally {
+    f.deleteApp(app2).catch(() => {});
+  }
+}

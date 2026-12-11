@@ -11,4 +11,11 @@
 // };
 //
 // These values are meant to be public; firestore.rules is what protects the data.
-export const FIREBASE_CONFIG = null;
+export const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyDr0mAGn7kyCBERahKnV0wS3p-OoBnElAY',
+  authDomain: 'movewell-adeca.firebaseapp.com',
+  projectId: 'movewell-adeca',
+  storageBucket: 'movewell-adeca.firebasestorage.app',
+  messagingSenderId: '824086072952',
+  appId: '1:824086072952:web:fd158ba9ca0ca5105ba78d',
+};

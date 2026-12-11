@@ -81,7 +81,8 @@ export function applyPatientDoc(db, id, data, sent = {}) {
     u.authUid = data.owner;
     delete u.salt;
     delete u.passHash;
-    u.pinLogin = false;
+    // Name + patient ID logins keep working (online, see js/idlogin.js).
+    u.pinLogin = Boolean(data.idLogin);
   }
   u.program ??= [];
   db.appointments = db.appointments

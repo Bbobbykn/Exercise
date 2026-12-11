@@ -28,6 +28,15 @@ service cloud.firestore {
         && name.matches('^[a-z0-9._]{3,20}$');
     }
 
+    // Name + patient ID logins (js/idlogin.js): hash of name and ID -> { uid, email, secret }.
+    // Read one at a time (the key needs the name and ID); written by that patient's account.
+    match /pinLogins/{key} {
+      allow get: if true;
+      allow create: if signedIn() && request.resource.data.uid == me();
+      allow update: if signedIn() && resource.data.uid == me() && request.resource.data.uid == me();
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
     // 4-digit patient ID -> { rec, name }, so a practitioner can add a patient.
     match /patientIds/{id} {
       allow get: if signedIn();
@@ -58,6 +67,12 @@ service cloud.firestore {
         // The patient edits it but can't change their practitioner.
         || (resource.data.get('owner', null) == me()
           && request.resource.data.get('owner', null) == me()
+          && request.resource.data.get('pro', null) == resource.data.get('pro', null))
+        // A name + patient ID login account hands the record to the patient's
+        // own new account when they sign up with their name and ID.
+        || (resource.data.get('owner', null) == me()
+          && resource.data.get('idLogin', false) == true
+          && request.resource.data.get('idLogin', false) == false
           && request.resource.data.get('pro', null) == resource.data.get('pro', null))
         // A practitioner adds a patient who has none (by patient ID).
         || (resource.data.get('pro', null) == null
