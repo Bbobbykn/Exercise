@@ -4,8 +4,8 @@
 
 const KEY = 'exerciseApp.v1';
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211a';
-import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword } from './accounts.js?v=20261211a';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211b';
+import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211b';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -19,11 +19,10 @@ function seed() {
         name: 'Mary (demo)',
         age: 72,
         code: '1111',
-        // Demo sign-in: username mary, password mary1234
-        username: 'mary',
-        email: '',
-        salt: 'demo-salt',
-        passHash: '9182825ab0583014a38f816067f3c8e29a31e39280b12dee120768f78fda8759',
+        // Demo sign-in: username mary@gmail.com, password 1111 (her patient ID)
+        username: 'mary@gmail.com',
+        email: 'mary@gmail.com',
+        pinLogin: true,
         notes: 'Uses a walking stick. Keep squats shallow.',
         program: [
           { id: uid(), exerciseId: 'squat', sets: 2, reps: 8, target: 115, video: 'https://youtu.be/A8_Zwr3SIac' },
@@ -54,9 +53,9 @@ function migrate(data) {
     u.practitionerId ??= null;
     u.username ??= '';
     u.email ??= '';
-    if (u.id === 'u-demo' && !u.username) {
-      // Older saved demo data: give Mary the demo sign-in too.
-      Object.assign(u, { username: 'mary', salt: 'demo-salt', passHash: '9182825ab0583014a38f816067f3c8e29a31e39280b12dee120768f78fda8759' });
+    if (u.id === 'u-demo' && u.username === 'mary' && u.salt === 'demo-salt') {
+      // The first demo sign-in (mary / mary1234) moves to the same rule as everyone else.
+      Object.assign(u, { username: '', salt: undefined, passHash: undefined });
     }
     for (const it of u.program) {
       it.days ??= [...ALL_DAYS];
@@ -65,6 +64,19 @@ function migrate(data) {
       it.endDate ??= '';
       it.custom ??= null;
     }
+  }
+  // Once: every patient made before username sign-in gets a login of
+  // <name>@gmail.com with their 4-digit patient ID as the password.
+  if (!data.pinLoginsGiven) {
+    const taken = new Set(data.users.map((u) => u.username).filter(Boolean));
+    for (const u of data.users) {
+      if (u.username || !u.code) continue;
+      u.username = legacyUsername(u.name, u.code, taken);
+      taken.add(u.username);
+      if (!u.email) u.email = u.username;
+      u.pinLogin = true;
+    }
+    data.pinLoginsGiven = true;
   }
   return data;
 }
@@ -164,7 +176,7 @@ export const store = {
     if (patientId) {
       const u = this.userByCode(patientId);
       if (!u) return MSG.idUnknown;
-      if (u.username) return MSG.idClaimed;
+      if (u.username && !u.pinLogin) return MSG.idClaimed;
     }
     return null;
   },
@@ -174,7 +186,7 @@ export const store = {
   async createAccount({ name, age, username, email, password, patientId, authUid, code }) {
     const problem = this.signupProblem({ username, email, patientId });
     if (problem) return { error: problem };
-    const account = { username: cleanUsername(username), email: cleanEmail(email) };
+    const account = { username: cleanUsername(username), email: cleanEmail(email), pinLogin: false };
     if (authUid) account.authUid = authUid;
     else {
       account.salt = newSalt();
@@ -195,7 +207,8 @@ export const store = {
   // Accounts on this phone only. Returns the patient, or null.
   async checkPassword(username, password) {
     const u = this.userByUsername(username);
-    if (!u?.passHash) return null;
+    if (!u) return null;
+    if (!u.passHash) return u.pinLogin && String(password).trim() === u.code ? u : null;
     return (await hashPassword(password, u.salt)) === u.passHash ? u : null;
   },
   // Online accounts: the patient's record on this phone, made from their
@@ -215,6 +228,7 @@ export const store = {
   async setPassword(userId, password) {
     const u = this.user(userId);
     if (!u?.username || u.authUid) return;
+    u.pinLogin = false;
     u.salt = newSalt();
     u.passHash = await hashPassword(password, u.salt);
     save();

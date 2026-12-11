@@ -56,3 +56,15 @@ export async function hashPassword(password, salt) {
   const data = new TextEncoder().encode(`${salt}:${password}`);
   return hex(await globalThis.crypto.subtle.digest('SHA-256', data));
 }
+
+// Patients who existed before username sign-in get "<name>@gmail.com" as
+// their username and their 4-digit patient ID as password (Bobby's choice).
+// Name letters other than a-z and 0-9 are dropped; if that leaves nothing,
+// or the username is taken, the patient ID is added ("bobby1111@gmail.com").
+export function legacyUsername(name, code, taken = new Set()) {
+  const base = String(name ?? '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '');
+  let u = `${base || 'patient' + code}@gmail.com`;
+  if (taken.has(u)) u = `${base}${code}@gmail.com`;
+  for (let i = 2; taken.has(u); i++) u = `${base}${code}-${i}@gmail.com`;
+  return u;
+}
