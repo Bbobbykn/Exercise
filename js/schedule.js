@@ -1,6 +1,6 @@
 // Planning helpers: which exercises are scheduled on which day.
 // A plan item can have weekdays (0 = Sunday), a start date and an end date.
-import { t, lang } from './i18n.js?v=20261211email';
+import { t, lang } from './i18n.js?v=20261211email2';
 
 export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 

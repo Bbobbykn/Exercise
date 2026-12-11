@@ -34,7 +34,7 @@ async function phone(name) {
   return page;
 }
 const store = (page, fn, arg) => page.evaluate(async ([src, a]) => {
-  const { store } = await import('./js/store.js?v=20261211email');
+  const { store } = await import('./js/store.js?v=20261211email2');
   return new Function('store', 'a', `return (${src})(store, a)`)(store, a);
 }, [fn.toString(), arg]);
 async function until(what, fn, ms = 15000) {
@@ -262,11 +262,7 @@ await D.click('#go');
 await D.waitForSelector('#err:not(:empty)');
 await D.fill('#pw', 'secret2');
 await D.click('#go');
-await D.waitForSelector('text=Check your email', { timeout: 15000 });
-const codes = await (await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-movewell/oobCodes')).json();
-const link = codes.oobCodes.find((c) => c.email === 'somchai.new@mail.test' || c.newEmail === 'somchai.new@mail.test');
-assert.ok(link, 'email change link sent');
-await fetch(link.oobLink);
+await D.waitForSelector('text=somchai.new@mail.test', { timeout: 15000 }); // changed at once, back on Profile
 const I = await phone('I');
 await I.click('[data-role=user]');
 await I.fill('#un', 'somchai.new@mail.test');
@@ -275,14 +271,14 @@ await I.click('#go');
 await I.waitForSelector('.tabbar', { timeout: 15000 });
 assert.equal(await store(I, (s) => s.raw().users.find((u) => u.name === 'Somchai')?.username), 'somchai.new@mail.test');
 await until('new email on practitioner phone A', () => store(A, (s) => s.raw().users.find((u) => u.name === 'Somchai')?.email === 'somchai.new@mail.test'));
-step('online patient changes their email after opening the link; signs in with it and the practitioner sees it');
+step('online patient changes their email at once; signs in with it and the practitioner sees it');
 
 // 3. Account on this phone only.
 const J = await phone('J');
 const local = await J.evaluate(async () => {
   globalThis.MOVEWELL_PHONE_ONLY = true;
-  const { store } = await import('./js/store.js?v=20261211email');
-  const { changeSignInEmail } = await import('./js/auth.js?v=20261211email');
+  const { store } = await import('./js/store.js?v=20261211email2');
+  const { changeSignInEmail } = await import('./js/auth.js?v=20261211email2');
   const u = (await store.createAccount({ name: 'Ploy', username: 'ploy', email: 'ploy@mail.test', password: 'secret5' })).user;
   const bad = await changeSignInEmail(u.id, 'ploy.new@mail.test', 'nope12');
   const ok = await changeSignInEmail(u.id, 'ploy.new@mail.test', 'secret5');

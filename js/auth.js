@@ -8,12 +8,12 @@
 //   patients, plans, check-ups and workouts the same on every phone.
 //   Accounts kept on this phone only (such as the demo ones) still work.
 
-import { online, firebase, currentAuthUser } from './cloud.js?v=20261211email';
-import { store } from './store.js?v=20261211email';
-import { t, half } from './i18n.js?v=20261211email';
-import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail, hashPassword } from './accounts.js?v=20261211email';
-import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211email';
-import { signInWithId, handOverIdLogin, renameIdLogin } from './idlogin.js?v=20261211email';
+import { online, firebase, currentAuthUser } from './cloud.js?v=20261211email2';
+import { store } from './store.js?v=20261211email2';
+import { t, half } from './i18n.js?v=20261211email2';
+import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail, hashPassword } from './accounts.js?v=20261211email2';
+import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211email2';
+import { signInWithId, handOverIdLogin, renameIdLogin } from './idlogin.js?v=20261211email2';
 
 export { online };
 
@@ -222,16 +222,24 @@ export async function changeSignInEmail(userId, newEmail, password) {
     return { user: store.user(u.id) };
   }
 
-  // Online accounts: Firebase sends a link to the new email; the change
-  // happens when they open it, so nobody can move an account to a wrong address.
+  // Online accounts: the email changes at once (Bobby's choice; needs email
+  // enumeration protection off in Firebase). If Firebase refuses that, it
+  // sends a link to the new email and the change happens when they open it.
   if (!online) return { error: MSG.offline };
   try {
     const f = await firebase();
     const me = await currentAuthUser();
     if (me?.uid !== u.authUid) return { error: MSG.relogin };
     await f.reauthenticateWithCredential(me, f.EmailAuthProvider.credential(me.email, pw));
-    await f.verifyBeforeUpdateEmail(me, email);
-    return { user: u, pending: email };
+    try {
+      await f.updateEmail(me, email);
+    } catch (err) {
+      if (!String(err?.code).includes('operation-not-allowed')) throw err;
+      await f.verifyBeforeUpdateEmail(me, email);
+      return { user: u, pending: email };
+    }
+    store.setSignInEmail(u.id, email);
+    return { user: store.user(u.id) };
   } catch (err) {
     return { error: fbError(err) };
   }
