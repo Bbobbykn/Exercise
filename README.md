@@ -62,6 +62,15 @@ For sit-to-stand the minimum time applies to the way up, so it is halved. With *
 
 **Sound and subtitles** are chosen separately (Profile, the exercise page, or the speaker button during a session): Sound None / English / Thai and Subtitles None / English / Thai, saved on the phone (js/settings.js). **Thai voice coach** (default): every cue above is spoken in short, casual Thai the way a trainer talks (js/phrases.js), for example "ยืนตรงก่อนครับ", "ลงอีกนิด", "นั่งลงอีก", "ค้างไว้", and rep counts. The voice is a recorded natural male voice (Thai: Niwat, English: Andrew, Microsoft neural voices), one small MP3 per line in audio/, played through Web Audio and preloaded when the exercise starts. After changing a phrase, run `pip install edge-tts` then `node tools/make-voice.mjs` to record the new lines (a test fails if any line has no clip). Step coaching: if a rep stalls part way for 3 seconds the coach says "go a little lower" / "stand up a little more", and if they stay at the top or bottom it says "stand up tall" / "sit down a little more"; after each sit-to-stand rep it says "now sit down slowly". If a clip can't load, the phone's own speech says the line instead.
 
+**Wellbeing and safety** (js/care.js)
+- After each workout patients rate pain 0-10 and how hard it felt (Easy / Just right / Hard / Too hard). Pain 6 or more shows advice to rest and talk to their practitioner.
+- A big red "Stop, I feel unwell · หยุด ไม่สบาย" button is always on the session screen (also during rests). It stops at once, saves the stop, and shows calm steps, a "Call 1669" emergency button, a call button for the practitioner (if their phone is set) and a "What do you feel?" choice (dizzy, pain, short of breath, chest pain, very tired, something else).
+- Rests between sets suggest sitting down and breathing slowly, with "30 s more rest". After an exercise with more left today, patients are told to rest a minute first.
+- Practitioners see unwell stops, high pain (6+), pain going up three times in a row and "too hard" at the top of "Needs your attention", plus a pain chart, the flags and the last check on each patient's page.
+- Daily reminder (patient Profile): a time of day. MoveWell sends a notification while it is open or in the background; "Add to calendar" downloads a daily calendar event with an alarm, which works even when the app is closed (and is the only option on iPhone until MoveWell is added to the Home Screen). Real push reminders need the online server.
+- Progress report (patient page): one A4 page for the last 30 or 90 days with workouts, plan followed, active days, reps, full-range %, streaks, each exercise's angles (first to last), the pain chart, effort, unwell stops and notes. "Print or save as PDF" uses the phone's print screen.
+- Text size (Profile, both roles): Normal, Large or Extra large, saved on the phone.
+
 ## How it works
 
 - Plain HTML, CSS and JavaScript modules. No build step.

@@ -4,8 +4,8 @@
 
 const KEY = 'exerciseApp.v1';
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211u';
-import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211u';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211v';
+import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211v';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -272,6 +272,14 @@ export const store = {
   addSession(session) {
     const s = { id: uid(), date: new Date().toISOString(), ...session };
     db.sessions.push(s);
+    save();
+    return s;
+  },
+  // Adds the after-workout check (pain, effort) or "felt unwell" details.
+  updateSession(id, changes) {
+    const s = db.sessions.find((x) => x.id === id);
+    if (!s) return null;
+    Object.assign(s, changes);
     save();
     return s;
   },

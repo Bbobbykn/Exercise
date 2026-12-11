@@ -26,7 +26,7 @@
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 body {
-  margin: 0; background: var(--bg); color: var(--ink); font: 400 19px/1.4 var(--font);
+  margin: 0; background: var(--bg); color: var(--ink); font: 400 1.1875rem/1.4 var(--font);
   overscroll-behavior-y: none; touch-action: manipulation;
 }
 button, .btn, .card, .list-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -720,3 +720,145 @@ img.figure.mini { width: 60px; height: 64px; }
 .with-pro { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .with-pro small { font-size: 0.9rem; }
 .with-pro b { font-size: 0.9rem !important; font-weight: 600; }
+
+/* ---------- Text size (Profile > Text size) ---------- */
+html[data-text="large"] { font-size: 112%; }
+html[data-text="xl"] { font-size: 125%; }
+html[data-text="xl"] .tiles { grid-template-columns: 1fr 1fr; }
+html[data-text="xl"] .grid2:has(> .plan-card) { grid-template-columns: 1fr; }
+.choice3 .aa { font-weight: 600; line-height: 1; height: 1.8rem; display: grid; place-items: end center; }
+
+/* ---------- Two- and four-way pickers ---------- */
+.choice2, .choice4 { display: grid; gap: 8px; }
+.choice2 { grid-template-columns: 1fr 1fr; }
+.choice4 { grid-template-columns: 1fr 1fr; }
+.choice2 button, .choice4 button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 10px 6px; min-height: 72px;
+  border-radius: 18px; border: 2px solid var(--line); background: var(--bg); color: var(--ink); font: inherit;
+}
+.choice2 button b, .choice4 button b { font-size: 1.05rem; }
+.choice2 button small, .choice4 button small { font-size: 0.82rem; }
+.choice2 button.on, .choice4 button.on { border-color: var(--ink); background: #ece7ff; box-shadow: 0 0 0 3px #b3a4f4 inset; }
+.time-pick { margin-top: 14px; }
+.time-pick input { font-size: 1.8rem; text-align: center; min-height: 64px; }
+.time-pick[hidden] { display: none; }
+.sheet .btn.wide + .btn.wide, .sheet .btn.ghost.wide { margin-top: 10px; }
+.note { display: flex; gap: 10px; align-items: flex-start; background: #e8f4ff; border-radius: 16px; padding: 12px 14px; margin: 12px 0; font-size: 0.98rem; }
+.note.warn { background: var(--warn-bg); color: #7c2d12; }
+.note .ic { flex: none; color: #2563eb; }
+
+/* ---------- Pain and effort check ---------- */
+.check { margin-top: 16px; }
+.check h2 { margin: 2px 0 4px; font-size: 1.4rem; display: flex; flex-direction: column; }
+.check h2 small, .unwell-hero h1 small { font-size: 0.95rem; font-weight: 400; color: var(--muted); }
+.check h3 { margin: 16px 0 8px; font-size: 1.1rem; }
+.pain-scale { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.pain-scale button {
+  min-height: 52px; border-radius: 14px; border: 2px solid transparent; font: 600 1.25rem var(--font); color: #111114;
+  background: hsl(var(--h) 70% 88%);
+}
+.pain-scale button.on { background: hsl(var(--h) 65% 45%); color: #fff; border-color: #111114; transform: scale(1.06); }
+.pain-ends { display: flex; justify-content: space-between; margin-top: 6px; }
+.pain-ends small { font-size: 0.82rem; line-height: 1.2; }
+.pain-ends small:last-child { text-align: right; }
+.pain-word { font-weight: 600; min-height: 1.4em; margin-top: 6px; }
+
+/* ---------- Session: unwell button, rest prompts ---------- */
+.s-actions { display: flex; gap: 10px; align-items: stretch; }
+.s-actions .round-btn { width: 64px; height: auto; min-height: 64px; border-radius: 20px; }
+.btn.unwell {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; padding: 8px 14px;
+  background: #dc2626; color: #fff; border: 0; border-radius: 20px; font-size: 1.15rem; font-weight: 600; text-align: left;
+  box-shadow: 0 6px 20px rgba(220, 38, 38, 0.45);
+}
+.btn.unwell span { display: flex; flex-direction: column; line-height: 1.15; }
+.btn.unwell small { color: #fee2e2; font-size: 0.9rem; font-weight: 500; }
+.overlay .btn.unwell { color: #fff; width: min(100%, 420px); flex: none; margin-top: 8px; }
+.rest-tip { max-width: 340px; font-size: 1.1rem; }
+.rest-tip small { display: block; color: #d1d5db; font-size: 0.95rem; }
+.rest-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.overlay .btn.on-dark { color: #fff; }
+
+/* ---------- Unwell screen ---------- */
+.unwell-hero h1 { display: flex; flex-direction: column; max-width: none; }
+.steps.calm { font-size: 1.15rem; padding-left: 1.4em; }
+.steps.calm li { margin: 10px 0; }
+.card.emergency { background: #fee2e2; gap: 6px; }
+.card.emergency strong { display: flex; align-items: center; gap: 8px; font-size: 1.25rem; font-weight: 600; color: #991b1b; }
+.card.emergency .btn { margin-top: 8px; }
+.btn.sos { background: #dc2626; color: #fff; border: 0; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; }
+a.btn.ghost.big { margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: flex; flex-direction: column; align-items: flex-start; padding: 10px 14px; border-radius: 16px; border: 2px solid var(--line); background: var(--bg); font: 500 1rem var(--font); color: var(--ink); }
+.chip small { font-size: 0.82rem; }
+.chip.on { border-color: #b91c1c; background: #fee2e2; }
+.pill.danger { background: #fee2e2; color: #b91c1c; }
+
+/* ---------- Practitioner: flags and pain chart ---------- */
+.list-row.flag-urgent { box-shadow: inset 5px 0 0 #dc2626; }
+.list-row.flag-high { box-shadow: inset 5px 0 0 #f59e0b; }
+.list-row.flag-medium { box-shadow: inset 5px 0 0 #a78bfa; }
+.list-row.flag-urgent > .ic { color: #dc2626; }
+.list-row small .ic { vertical-align: -3px; }
+.feel h3 { margin: 12px 0 4px; font-size: 1.05rem; }
+.feel h3 small { font-weight: 400; }
+.feel .list { margin-bottom: 8px; }
+.report-btn { width: 100%; margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.pain-chart { margin: 4px 0; }
+.pain-chart svg { width: 100%; height: auto; display: block; font: 500 10px var(--font); }
+.pain-chart text { fill: #6b6b76; }
+.pain-chart .grid { stroke: #ecebf1; stroke-width: 1; }
+.pain-chart .hi-line { stroke: #dc2626; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.pain-chart .hi-text { fill: #b91c1c; font-weight: 600; }
+.pain-chart path { fill: #8b7be8; }
+.pain-chart path.hi { fill: #dc2626; }
+.pain-chart .val { fill: #111114; font-weight: 600; font-size: 11px; }
+.pain-chart .pc-bar:hover path { opacity: 0.8; }
+
+/* ---------- Progress report (prints on one page) ---------- */
+.report-range { margin-bottom: 12px; }
+.report { background: #fff; border-radius: var(--r-lg); padding: 20px 18px; font-size: 0.95rem; }
+.report h2 { font-size: 1.1rem; margin: 18px 0 8px; font-weight: 600; }
+.rp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2px solid #111114; padding-bottom: 10px; }
+.rp-head h1 { font-size: 1.35rem; text-align: right; }
+.rp-head small { display: block; text-align: right; }
+.rp-logo { height: 30px; width: auto; }
+.rp-who { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.rp-who div { display: flex; flex-direction: column; }
+.rp-who small { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.rp-who span { color: var(--muted); font-size: 0.85rem; }
+.rp-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.rp-tiles div { background: #f4f2fb; border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; }
+.rp-tiles small { font-size: 0.75rem; line-height: 1.2; }
+.rp-tiles b { font-size: 1.1rem; }
+.rp-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.rp-table th { text-align: left; font-weight: 600; color: var(--muted); border-bottom: 1.5px solid var(--line); padding: 4px 4px; }
+.rp-table td { border-bottom: 1px solid #f0eff4; padding: 6px 4px; vertical-align: top; }
+.rp-table .pill { font-size: 0.7rem; padding: 1px 6px; }
+.report { overflow-x: auto; }
+.rp-cols { display: grid; grid-template-columns: 1fr; gap: 0 18px; }
+.rp-effort div { display: grid; grid-template-columns: 82px 1fr 24px; align-items: center; gap: 8px; margin: 6px 0; font-size: 0.85rem; }
+.rp-effort i { display: block; height: 12px; border-radius: 0 4px 4px 0; background: #8b7be8; width: var(--w); min-width: 2px; }
+.rp-effort b { text-align: right; }
+.rp-list { margin: 0; padding-left: 1.2em; }
+.rp-foot { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 0.72rem; color: var(--muted); }
+@media (min-width: 520px) { .rp-cols { grid-template-columns: 1fr 1fr; } }
+
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html, html[data-text] { font-size: 11pt; }
+  body { background: #fff; font-size: 10.5pt; }
+  body::before, .no-print, .tabbar, .splash, .sheet-wrap { display: none !important; }
+  .container { max-width: none; padding: 0; }
+  #app > * { animation: none !important; }
+  .report { padding: 0; border-radius: 0; overflow: visible; }
+  .rp-cols { grid-template-columns: 1fr 1fr; }
+  .rp-tiles div, .pill { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .pain-chart path, .rp-effort i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .report h2 { break-after: avoid; }
+  .rp-table, .rp-cols, .rp-tiles { break-inside: avoid; }
+}
+/* The "I feel unwell" button stays on top of every session overlay. */
+.s-bottom { z-index: 3; }
+.session.resting .feedback, .session.resting .s-stats { display: none; }
+.overlay.rest, .overlay#status { padding-bottom: 120px; }
