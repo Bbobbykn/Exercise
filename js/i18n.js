@@ -53,6 +53,7 @@ export const tn = (n, one, many, vars = {}) => t(n === 1 ? one : many, { n, ...v
 export const TH = {
   // Language button
   'Change language': 'เปลี่ยนภาษา',
+  'Changes the words on every screen. The coach’s sound and subtitles are set separately.': 'เปลี่ยนภาษาของทุกหน้าจอ เสียงและคำบรรยายของโค้ชตั้งค่าแยกต่างหาก',
 
   // Start screen and install
   'Guided exercise with your phone camera. It counts your reps and coaches you out loud.': 'ออกกำลังกายตามคำแนะนำด้วยกล้องมือถือ แอปจะนับจำนวนครั้งและพูดแนะนำคุณตลอด',
