@@ -1,11 +1,12 @@
-// Demo storage in the browser's localStorage. Everything lives on this one
-// device; a shared backend is needed before practitioners and users can
-// work from different phones.
+// The app's records, kept in the browser's localStorage. With online
+// accounts on (js/firebase-config.js), js/sync.js copies the records of the
+// signed-in practitioner or patient to and from Firestore, so this is also
+// the copy the app shows straight away and works from offline.
 
 const KEY = 'exerciseApp.v1';
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211u';
-import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211u';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211sync';
+import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211sync';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -95,14 +96,20 @@ function load() {
   return migrate(seed());
 }
 
-function save() {
+const listeners = new Set();
+function write() {
   try {
     localStorage.setItem(KEY, JSON.stringify(db));
   } catch {
     /* storage full or blocked; keep working in memory */
   }
 }
-save();
+// Every change made on this phone; sync.js listens so it can send it online.
+function save() {
+  write();
+  for (const fn of listeners) fn();
+}
+write();
 
 // Ages 1-100; anything else is left blank.
 export const cleanAge = (v) => {
@@ -114,7 +121,52 @@ export const store = {
   // Practitioners
   findPractitioner(name, pin) {
     const n = name.trim().toLowerCase();
-    return db.practitioners.find((p) => p.name.toLowerCase() === n && p.pin === pin) ?? null;
+    return db.practitioners.find((p) => !p.online && p.name.toLowerCase() === n && p.pin === pin) ?? null;
+  },
+  // Online practitioner account (id = their Firebase authUid).
+  ensureOnlinePractitioner(authUid, profile = {}) {
+    let p = this.practitioner(authUid);
+    if (!p) {
+      p = { id: authUid, name: profile.name ?? '', online: true };
+      db.practitioners.push(p);
+    }
+    Object.assign(p, profile, { online: true });
+    save();
+    return p;
+  },
+  // Accounts made on this phone before online accounts, with patients that
+  // can be moved to an online account.
+  // The demo account counts only once it has patients other than the demo one.
+  // "Not now" (p.moveLater) hides the offer after sign-in, not on the Profile page.
+  movablePractitioners({ askAfterSignIn = false } = {}) {
+    return db.practitioners.filter((p) => !p.online && !p.moved && !(askAfterSignIn && p.moveLater)
+      && db.users.some((u) => u.practitionerId === p.id && !u.id.startsWith('u-demo')));
+  },
+  moveLater() {
+    for (const p of this.movablePractitioners()) p.moveLater = true;
+    save();
+  },
+  // Moves the patients and check-ups of the phone account (name + PIN) to
+  // the online practitioner `toId`. Returns { count } or { error }.
+  movePatients(toId, name, pin) {
+    const from = this.findPractitioner(name, pin);
+    if (!from) return { error: 'Name or PIN is not right.' };
+    const to = this.practitioner(toId);
+    const users = db.users.filter((u) => u.practitionerId === from.id);
+    for (const u of users) {
+      u.practitionerId = toId;
+      // The demo patient has the same id on every phone; give it its own one online.
+      if (u.id.startsWith('u-demo')) {
+        const id = uid() + uid();
+        for (const x of [...db.sessions, ...db.appointments]) if (x.userId === u.id) x.userId = id;
+        u.id = id;
+      }
+    }
+    for (const a of db.appointments) if (a.practitionerId === from.id) a.practitionerId = toId;
+    for (const k of ['photo', 'role', 'clinic', 'phone']) if (from[k] && !to[k]) to[k] = from[k];
+    from.moved = toId;
+    save();
+    return { count: users.length };
   },
   addPractitioner(name, pin) {
     const p = { id: uid(), name: name.trim(), pin };
@@ -211,19 +263,6 @@ export const store = {
     if (!u.passHash) return u.pinLogin && String(password).trim() === u.code ? u : null;
     return (await hashPassword(password, u.salt)) === u.passHash ? u : null;
   },
-  // Online accounts: the patient's record on this phone, made from their
-  // online profile the first time they sign in here.
-  ensureOnlineUser(authUid, profile) {
-    const sameId = profile.code ? this.userByCode(profile.code) : null;
-    let u = this.userByAuth(authUid) ?? (sameId && !sameId.username ? sameId : null);
-    if (!u) {
-      u = { id: uid(), practitionerId: null, name: profile.name ?? '', age: null, phone: '', notes: '', code: profile.code, program: [] };
-      db.users.push(u);
-    }
-    Object.assign(u, { authUid, username: profile.username ?? u.username, email: profile.email ?? u.email });
-    save();
-    return u;
-  },
   // Practitioner sets a new password for a patient whose account is on this phone.
   async setPassword(userId, password) {
     const u = this.user(userId);
@@ -240,14 +279,6 @@ export const store = {
     if (!u) return { error: 'No patient has that ID on this phone. Check the number with the patient.' };
     if (u.practitionerId === practitionerId) return { error: `${u.name} is already one of your patients.` };
     if (u.practitionerId) return { error: `${u.name} is already with another practitioner.` };
-    u.practitionerId = practitionerId;
-    save();
-    return { user: u };
-  },
-  // Practitioner adds a patient they found online (another phone).
-  addOnlinePatient(practitionerId, authUid, profile) {
-    const u = this.ensureOnlineUser(authUid, profile);
-    if (u.practitionerId && u.practitionerId !== practitionerId) return { error: `${u.name} is already with another practitioner.` };
     u.practitionerId = practitionerId;
     save();
     return { user: u };
@@ -312,6 +343,19 @@ export const store = {
     } catch {
       /* ignore */
     }
+  },
+
+  // For sync.js: the raw records, a change listener, and saving changes
+  // that came from online without sending them back.
+  raw() {
+    return db;
+  },
+  onSave(fn) {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  },
+  saveQuiet() {
+    write();
   },
 
   resetDemo() {
