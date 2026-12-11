@@ -3,10 +3,10 @@
 // the saved copy offline); the movement tracker and fonts, which never
 // change for a given address, are served from the saved copy.
 
-const VERSION = '20261211w';
+const VERSION = '20261211x';
 const APP_CACHE = `movewell-app-${VERSION}`;
 const CDN_CACHE = 'movewell-cdn-v1';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'logo/mark.png', 'logo/mark-body.png', 'logo/mark-head.png', 'logo/wordmark.png', 'art/band.webp', 'art/march.webp', 'art/balance.webp', 'art/lunge.webp', 'art/pro-tablet.webp'];
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'logo/mark.png', 'logo/mark-body.png', 'logo/mark-head.png', 'logo/wordmark.png', 'logo/kkb-mark.webp', 'art/band.webp', 'art/march.webp', 'art/balance.webp', 'art/lunge.webp', 'art/pro-tablet.webp'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(APP_CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

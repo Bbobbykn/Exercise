@@ -1,20 +1,20 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211w';
-import { mountCalendar } from './calendar.js?v=20261211w';
-import { parseVideo, videoEmbed } from './video.js?v=20261211w';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211w';
-import { store, cleanAge } from './store.js?v=20261211w';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211w';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211x';
+import { mountCalendar } from './calendar.js?v=20261211x';
+import { parseVideo, videoEmbed } from './video.js?v=20261211x';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211x';
+import { store, cleanAge } from './store.js?v=20261211x';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211x';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync,
-} from './auth.js?v=20261211w';
-import { onRemoteChange, syncStatus } from './sync.js?v=20261211w';
-import { Voice } from './voice.js?v=20261211w';
-import { phrase } from './phrases.js?v=20261211w';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211w';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211w';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211w';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211w';
+} from './auth.js?v=20261211x';
+import { onRemoteChange, syncStatus } from './sync.js?v=20261211x';
+import { Voice } from './voice.js?v=20261211x';
+import { phrase } from './phrases.js?v=20261211x';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211x';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211x';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211x';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211x';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -317,6 +317,8 @@ const ICONS = {
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
   alert: '<path d="M12 3 2 20h20zM12 10v4M12 17v.5"/>',
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  pin: '<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
   phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>',
   print: '<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>',
   flip: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M9 13.5a3 3 0 0 1 5.2-2M15 13.5a3 3 0 0 1-5.2 2"/>',
@@ -500,6 +502,28 @@ function weekStrip(sessions, program = []) {
 // it can be drawn in and the head can bob like someone exercising.
 const logoMark = (cls = '') =>
   `<span class="logo-anim ${cls}" aria-hidden="true"><img class="lb" src="logo/mark-body.png" alt=""><img class="lh" src="logo/mark-head.png" alt=""></span>`;
+// Company contact card on the practitioner profile (Bobby's KKB Corporation).
+const COMPANY = {
+  name: 'KKB Corporation', founders: 'Kein, Kan & Bobby',
+  place: 'KCMH · Chula Hospital', city: 'King Chulalongkorn Memorial Hospital, Bangkok',
+  map: 'https://www.google.com/maps/search/?api=1&query=King+Chulalongkorn+Memorial+Hospital+Bangkok',
+  tel: '0631641638', telShow: '063 164 1638', mail: 'KKBcorp@gmail.com',
+};
+const companyCard = () => {
+  const row = (ic, tint, href, main, sub, ext = false) =>
+    `<a class="kkb-row" href="${href}"${ext ? ' target="_blank" rel="noopener"' : ''}>
+      <span class="kkb-ic ${tint}">${icon(ic, 20)}</span><span class="kkb-txt"><b>${main}</b><small>${sub}</small></span>${icon('right', 18)}</a>`;
+  return `<h2 class="section-title">Contact us</h2>
+    <section class="card kkb-card">
+      <div class="kkb-head"><img class="kkb-logo" src="logo/kkb-mark.webp" alt="KKB Corporation logo">
+        <div><small class="kkb-eyebrow">MoveWell is made by</small><strong>${COMPANY.name}</strong>
+          <small>Co-founders ${esc(COMPANY.founders)}</small></div></div>
+      ${row('pin', 'blue', COMPANY.map, COMPANY.place, COMPANY.city, true)}
+      ${row('phone', 'green', `tel:${COMPANY.tel}`, COMPANY.telShow, 'Tap to call')}
+      ${row('mail', 'cyan', `mailto:${COMPANY.mail}`, COMPANY.mail, 'Tap to email')}
+    </section>`;
+};
+
 // Bobby's MoveWell practitioner team illustration, one person per image.
 const proArt = (name, cls = '') => `<img class="pro-art ${cls}" src="art/pro-${name}.webp" alt="" aria-hidden="true">`;
 const brandRow = () =>
@@ -1075,8 +1099,7 @@ function proProfile(p, go, editing = false) {
     </div>
     <div class="row between"><h2 class="section-title">Your details</h2>${editing ? '' : '<button class="btn ghost" id="editPro">Edit</button>'}</div>
     ${editing ? form : details}
-    <section class="card blue team-card">${proArt('coach', 'tc-art')}<strong>MoveWell care team</strong>
-      <small>Plans you assign appear on your patients' phones straight away. Their reps and check-ups show here.</small></section>
+    ${companyCard()}
     <div class="list">
       ${listRow('users', 'Your patients', `${users.length} ${users.length === 1 ? 'person' : 'people'}`, 'id="toUsers"')}
       ${listRow('chart', 'Patients progress', 'Everyone on one page', 'id="toProgress"')}

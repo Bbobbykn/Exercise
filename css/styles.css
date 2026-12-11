@@ -644,6 +644,21 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
 .empty-team .empty-art { position: absolute; right: 6px; bottom: 0; height: 90%; max-width: 38%; }
 .team-card { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 150px; padding-right: 36%; margin: 18px 0 4px; overflow: hidden; }
 .team-card .tc-art { position: absolute; right: 6px; bottom: -4px; height: 100%; max-width: 34%; }
+/* Company contact card */
+.kkb-card { background: #fff; display: flex; flex-direction: column; gap: 4px; margin: 6px 0 4px; padding: 18px; }
+.kkb-head { display: flex; align-items: center; gap: 14px; padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.kkb-logo { width: 64px; height: auto; flex: none; }
+.kkb-head div { display: flex; flex-direction: column; min-width: 0; }
+.kkb-head strong { font-size: 1.25rem; color: #0f172a; }
+.kkb-head small { color: var(--muted); }
+.kkb-eyebrow { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: #2563eb !important; font-weight: 600; }
+.kkb-row { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-radius: 16px; color: inherit; text-decoration: none; }
+.kkb-row:active { background: var(--bg); }
+.kkb-ic { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; flex: none; }
+.kkb-txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.kkb-txt b { font-weight: 600; overflow-wrap: anywhere; }
+.kkb-txt small { color: var(--muted); }
+.kkb-row > svg:last-child { color: var(--muted); flex: none; }
 
 /* ---------- Welcome and sign-in branding ---------- */
 /* Logo badge on the purple start card (former layout) */
