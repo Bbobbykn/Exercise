@@ -1,15 +1,15 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211t';
-import { mountCalendar } from './calendar.js?v=20261211t';
-import { parseVideo, videoEmbed } from './video.js?v=20261211t';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211t';
-import { store, cleanAge } from './store.js?v=20261211t';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211t';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211t';
-import { Voice } from './voice.js?v=20261211t';
-import { phrase } from './phrases.js?v=20261211t';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211t';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211t';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211t';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211u';
+import { mountCalendar } from './calendar.js?v=20261211u';
+import { parseVideo, videoEmbed } from './video.js?v=20261211u';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211u';
+import { store, cleanAge } from './store.js?v=20261211u';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211u';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211u';
+import { Voice } from './voice.js?v=20261211u';
+import { phrase } from './phrases.js?v=20261211u';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211u';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211u';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211u';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -345,33 +345,6 @@ function weekStrip(sessions, program = []) {
 // it can be drawn in and the head can bob like someone exercising.
 const logoMark = (cls = '') =>
   `<span class="logo-anim ${cls}" aria-hidden="true"><img class="lb" src="logo/mark-body.png" alt=""><img class="lh" src="logo/mark-head.png" alt=""></span>`;
-// ---------- character transitions ----------
-
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-// A picture flies from where it was tapped to its place on the next page.
-function flyFrom(src, toSel, next) {
-  if (!src || calm()) return next();
-  const a = src.getBoundingClientRect();
-  const ghost = src.cloneNode(true);
-  ghost.classList.add('flyer');
-  ghost.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`;
-  document.body.appendChild(ghost);
-  next();
-  const target = app.querySelector(toSel);
-  if (!target) return ghost.remove();
-  const b = target.getBoundingClientRect();
-  target.style.opacity = '0';
-  ghost.animate([
-    { transform: 'none' },
-    { transform: `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.width / a.width}, ${b.height / a.height})` },
-  ], { duration: 520, easing: 'cubic-bezier(0.3, 0.9, 0.3, 1)', fill: 'forwards' }).onfinish = () => {
-    target.style.transition = 'opacity 0.15s';
-    target.style.opacity = '';
-    setTimeout(() => ghost.remove(), 120);
-  };
-}
-
 // Bobby's MoveWell practitioner team illustration, one person per image.
 const proArt = (name, cls = '') => `<img class="pro-art ${cls}" src="art/pro-${name}.webp" alt="" aria-hidden="true">`;
 const brandRow = () =>
@@ -1386,8 +1359,7 @@ function userApp(uidv, tab = 'home') {
     $('#toCalTop').onclick = () => go('calendar');
     if (nextAppt) $('#apptCard').onclick = () => go('calendar');
     if (remaining.length) $('#startNext').onclick = () => prepScreen(u.id, remaining[0].id);
-    $$('[data-start]').forEach((b) => (b.onclick = () =>
-      flyFrom(b.querySelector('.card-figure'), '.thumb .figure', () => prepScreen(u.id, b.dataset.start))));
+    $$('[data-start]').forEach((b) => (b.onclick = () => prepScreen(u.id, b.dataset.start)));
   });
 }
 

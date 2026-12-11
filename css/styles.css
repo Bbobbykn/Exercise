@@ -619,7 +619,6 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
 .splash.done { opacity: 0; transform: scale(1.08); pointer-events: none; }
 
 /* ---------- Character transitions ---------- */
-.flyer { position: fixed; z-index: 70; margin: 0; pointer-events: none; transform-origin: 0 0; }
 .choice img.patient-art { width: 112px; height: 150px; right: -2px; }
 
 /* ---------- Practitioner illustrations ---------- */
