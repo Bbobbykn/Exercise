@@ -891,10 +891,11 @@ a.btn.ghost.big { margin-top: 12px; display: flex; align-items: center; justify-
 html[lang="th"] { --font: 'Outfit', 'Thai Sans Neue MW', 'Noto Sans Thai', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 
 /* Language button, top right */
+/* Sits at the top of the page and scrolls away with it (not pinned to the screen). */
 .lang {
-  position: fixed; z-index: 40;
+  position: absolute; z-index: 40;
   top: max(12px, env(safe-area-inset-top));
-  right: max(16px, calc((100vw - 560px) / 2 + 16px));
+  right: max(16px, calc((100% - 560px) / 2 + 16px));
 }
 body.in-session .lang, body.signed-in .lang { display: none; }
 @media print { .lang { display: none; } }

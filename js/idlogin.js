@@ -9,8 +9,8 @@
 // it; whoever knows a name and the ID can read the doc and sign in, the same
 // as the ID login itself.
 
-import { online, firebase, FIREBASE_CONFIG } from './cloud.js?v=20261212nouser';
-import { hashPassword, newSalt } from './accounts.js?v=20261212nouser';
+import { online, firebase, FIREBASE_CONFIG } from './cloud.js?v=20261212langtop';
+import { hashPassword, newSalt } from './accounts.js?v=20261212langtop';
 
 const KEY_SALT = 'movewell-id-login';
 
