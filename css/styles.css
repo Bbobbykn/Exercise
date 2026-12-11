@@ -33,9 +33,10 @@ button, .btn, .card, .list-row { -webkit-user-select: none; user-select: none; -
 .container {
   max-width: 560px;
   margin: 0 auto;
-  /* The extra 52px at the top leaves room for the language button. */
+  /* Before sign-in, the extra 52px at the top leaves room for the language button. */
   padding: calc(max(16px, env(safe-area-inset-top)) + 52px) 16px calc(120px + env(safe-area-inset-bottom));
 }
+body.signed-in .container { padding-top: max(16px, env(safe-area-inset-top)); }
 h1, h2, h3 { font-weight: 500; letter-spacing: -0.01em; }
 h1 { font-size: 1.5rem; margin: 0; }
 h2 { font-size: 1.3rem; }
@@ -147,6 +148,8 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .choice .card-figure { bottom: 12px; }
 img.figure, img.card-figure { object-fit: contain; object-position: 50% 100%; }
 .choice img.card-figure { width: 96px; height: 150px; right: 4px; bottom: 6px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.15)); }
+/* Room under the words for the picture, so longer (Thai) text never runs under it. */
+.card.choice { padding-bottom: 150px; }
 .trainer { margin-top: auto; display: flex; align-items: center; gap: 8px; position: relative; }
 .trainer span:not(.avatar) { display: flex; flex-direction: column; line-height: 1.15; }
 .trainer small { font-size: 0.8rem; }
@@ -893,7 +896,7 @@ html[lang="th"] { --font: 'Outfit', 'Thai Sans Neue MW', 'Noto Sans Thai', syste
   top: max(12px, env(safe-area-inset-top));
   right: max(16px, calc((100vw - 560px) / 2 + 16px));
 }
-body.in-session .lang { display: none; }
+body.in-session .lang, body.signed-in .lang { display: none; }
 @media print { .lang { display: none; } }
 .flag-dot {
   display: inline-block; flex: none; width: 30px; height: 30px; border-radius: 999px; overflow: hidden;
@@ -925,3 +928,15 @@ body.in-session .lang { display: none; }
 .lang-menu .flag-dot { width: 34px; height: 34px; }
 @keyframes lang-pop { from { opacity: 0; transform: translateY(-6px) scale(0.92); } }
 @media (prefers-reduced-motion: reduce) { .lang-menu { animation: none; } }
+
+/* Language row in Profile and its sheet */
+.list-row > .flag-dot { flex: none; display: block; width: 28px; height: 28px; }
+.lang-opts { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 4px; }
+.lang-opts button {
+  display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 16px;
+  border: 2px solid var(--line); border-radius: var(--r-md); background: var(--surface);
+  font-size: 1.15rem; font-weight: 500; text-align: left;
+}
+.lang-opts button[aria-checked="true"] { border-color: var(--ink); background: #ece7ff; box-shadow: 0 0 0 3px #b3a4f4 inset; }
+.lang-opts button .ic { margin-left: auto; }
+.lang-opts .flag-dot { width: 40px; height: 40px; }

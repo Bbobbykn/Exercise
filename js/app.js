@@ -1,21 +1,21 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211email2';
-import { mountCalendar } from './calendar.js?v=20261211email2';
-import { parseVideo, videoEmbed } from './video.js?v=20261211email2';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211email2';
-import { store, cleanAge } from './store.js?v=20261211email2';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211email2';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261212langprofile';
+import { mountCalendar } from './calendar.js?v=20261212langprofile';
+import { parseVideo, videoEmbed } from './video.js?v=20261212langprofile';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212langprofile';
+import { store, cleanAge } from './store.js?v=20261212langprofile';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212langprofile';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261211email2';
-import { onRemoteChange, syncStatus } from './sync.js?v=20261211email2';
-import { Voice } from './voice.js?v=20261211email2';
-import { phrase } from './phrases.js?v=20261211email2';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211email2';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211email2';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211email2';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261211email2';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211email2';
+} from './auth.js?v=20261212langprofile';
+import { onRemoteChange, syncStatus } from './sync.js?v=20261212langprofile';
+import { Voice } from './voice.js?v=20261212langprofile';
+import { phrase } from './phrases.js?v=20261212langprofile';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212langprofile';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212langprofile';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212langprofile';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212langprofile';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212langprofile';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -55,6 +55,8 @@ function show(html, after) {
   closeSheet();
   app.innerHTML = html;
   document.body.classList.toggle('in-session', !!app.querySelector('.session'));
+  // Signed in: language is chosen in Profile, so the floating flag button goes away.
+  document.body.classList.toggle('signed-in', Boolean(store.current));
   app.classList.remove('nav-fwd', 'nav-back', 'nav-tab');
   void app.offsetWidth; // restart the animation
   app.classList.add(`nav-${navDir}`);
@@ -1161,6 +1163,7 @@ function proProfile(p, go, editing = false) {
     <div class="list">
       ${listRow('users', t('Your patients'), tn(users.length, '{n} person', '{n} people'), 'id="toUsers"')}
       ${listRow('chart', t('Patients progress'), t('Everyone on one page'), 'id="toProgress"')}
+      ${langRow()}
       ${textRow()}
       ${syncRow(p.online)}
       ${p.online && store.movablePractitioners().length ? listRow('upload', t('Move patients online'), t('Patients saved under a name and PIN on this phone'), 'id="move"') : ''}
@@ -1172,6 +1175,7 @@ function proProfile(p, go, editing = false) {
     $('#toUsers').onclick = () => go('home');
     $('#toProgress').onclick = () => go('progress');
     bindTextSize();
+    bindLang();
     $('#out').onclick = roleScreen;
     if ($('#move')) $('#move').onclick = () => proMoveScreen(p.id, true);
     $('#proPhoto').onchange = async (e) => {
@@ -1778,6 +1782,7 @@ function userApp(uidv, tab = 'home') {
         ${listRow(voice.enabled ? 'volume' : 'mute', 'Sound · เสียงพูด', soundSummary(), 'data-coach')}
         ${listRow(voice.subtitles === 'off' ? 'nocap' : 'caption', 'Subtitles · คำบรรยาย', subSummary(), 'data-coach')}
         ${listRow('bell', 'Daily reminder · เตือนทุกวัน', reminderText(u), 'id="remRow"')}
+        ${langRow()}
         ${textRow()}
         ${installRow()}
         ${syncRow(Boolean(u.authUid))}
@@ -1797,6 +1802,7 @@ function userApp(uidv, tab = 'home') {
       })));
       bindInstall();
       bindTextSize();
+      bindLang();
       $('#remRow').onclick = () => reminderSheet(u, () => ($('#remRow small').textContent = reminderText(store.user(u.id))));
       if ($('#moveOnline')) $('#moveOnline').onclick = () => moveOnlineScreen(u, '', true);
       if ($('#changeEmail')) $('#changeEmail').onclick = () => changeEmailScreen(u.id);
@@ -2404,9 +2410,35 @@ function flag(code) {
 
 const LANG_NAMES = { en: 'English', th: 'ภาษาไทย' };
 
-// The language button at the top right of every screen (hidden while
-// exercising). Tapping it pops out English and ภาษาไทย; choosing one redraws
-// the current screen in that language.
+function changeLang(l) {
+  if (l === lang) return;
+  setLang(l);
+  document.documentElement.lang = lang;
+  langPill?.();
+  navDir = 'tab';
+  redraw?.();
+}
+
+// Profile row and sheet: English or ภาษาไทย, each with its round flag.
+const langRow = () => `<button class="list-row" data-lang-row>${flag(lang)}<span><b>Language · ภาษา</b><small>${LANG_NAMES[lang]}</small></span>${icon('right', 20)}</button>`;
+function langSheet() {
+  openSheet(`
+    <h2>Language · ภาษา</h2>
+    <div class="lang-opts" role="radiogroup">${['en', 'th'].map((l) => `
+      <button type="button" role="radio" aria-checked="${l === lang}" data-lang="${l}" lang="${l}">
+        ${flag(l)}<span>${LANG_NAMES[l]}</span>${l === lang ? icon('check', 22) : ''}</button>`).join('')}
+    </div>
+    <p class="hint">${t('Changes the words on every screen. The coach’s sound and subtitles are set separately.')}</p>
+    <button class="btn dark big wide" data-close>${t('Done')}</button>`, (el) => {
+    el.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => changeLang(b.dataset.lang)));
+  });
+}
+const bindLang = () => $$('[data-lang-row]').forEach((b) => (b.onclick = langSheet));
+
+// Before signing in, a small flag button at the top right lets people pick a
+// language for the start and sign-in screens. Once signed in it is hidden
+// (body.signed-in) and the choice lives in Profile.
+let langPill = null;
 function mountLangSwitch() {
   const el = document.createElement('div');
   el.className = 'lang';
@@ -2422,16 +2454,9 @@ function mountLangSwitch() {
     const btn = el.querySelector('.lang-btn'), menu = el.querySelector('.lang-menu');
     const open = (on) => { menu.hidden = !on; btn.setAttribute('aria-expanded', on); };
     btn.onclick = () => open(menu.hidden);
-    menu.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => {
-      open(false);
-      if (b.dataset.lang === lang) return;
-      setLang(b.dataset.lang);
-      document.documentElement.lang = lang;
-      draw();
-      navDir = 'tab';
-      redraw?.();
-    }));
+    menu.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => { open(false); changeLang(b.dataset.lang); }));
   };
+  langPill = draw;
   draw();
   document.addEventListener('pointerdown', (e) => {
     if (!el.contains(e.target)) { const m = el.querySelector('.lang-menu'); if (m && !m.hidden) { m.hidden = true; el.querySelector('.lang-btn').setAttribute('aria-expanded', false); } }
