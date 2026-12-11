@@ -1,16 +1,20 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211v';
-import { mountCalendar } from './calendar.js?v=20261211v';
-import { parseVideo, videoEmbed } from './video.js?v=20261211v';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211v';
-import { store, cleanAge } from './store.js?v=20261211v';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211v';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211v';
-import { Voice } from './voice.js?v=20261211v';
-import { phrase } from './phrases.js?v=20261211v';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211v';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211v';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211v';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211v';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211w';
+import { mountCalendar } from './calendar.js?v=20261211w';
+import { parseVideo, videoEmbed } from './video.js?v=20261211w';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211w';
+import { store, cleanAge } from './store.js?v=20261211w';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211w';
+import {
+  online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
+  proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync,
+} from './auth.js?v=20261211w';
+import { onRemoteChange, syncStatus } from './sync.js?v=20261211w';
+import { Voice } from './voice.js?v=20261211w';
+import { phrase } from './phrases.js?v=20261211w';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211w';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211w';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211w';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211w';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -35,7 +39,13 @@ document.addEventListener('pointerdown', (e) => {
   if (e.target.closest?.('button, .btn, a, [role=button]')) haptic(8);
 }, { passive: true });
 
+// Screens that only show information can be redrawn when changes arrive
+// from another phone. They set nextRefresh before calling show().
+let nextRefresh = null;
+let refreshView = null;
 function show(html, after) {
+  refreshView = nextRefresh;
+  nextRefresh = null;
   if (cleanup) {
     cleanup();
     cleanup = null;
@@ -299,6 +309,8 @@ const ICONS = {
   nocap: '<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M4 4l16 16"/>',
   share: '<path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  upload: '<path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>',
+  cloud: '<path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4.25 4.25 0 0 1-.5 8.5z"/>',
   lock: '<rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   text: '<path d="M3 7V5h11v2M8.5 5v14M6.5 19h4M14 12v-1.5h7V12M17.5 10.5V19M16 19h3"/>',
@@ -369,6 +381,17 @@ const firstName = (n) => {
 // Dark pill tab bar at the bottom of the screen. The white pill slides
 // from the last tab to the new one.
 let lastTab = null;
+// "Saved online" status on the profile pages of online accounts.
+const SYNC_TEXT = {
+  synced: 'Saved online · บันทึกออนไลน์แล้ว',
+  saving: 'Saving… · กำลังบันทึก',
+  offline: 'No internet. Changes are kept and sent later. · ไม่มีอินเทอร์เน็ต',
+};
+function syncRow(isOnline) {
+  if (!isOnline) return '';
+  return listRow('cloud', 'Online account', SYNC_TEXT[syncStatus()] ?? SYNC_TEXT.synced);
+}
+
 function tabbar(items, active) {
   const to = Math.max(0, items.findIndex((i) => i.id === active));
   const from = lastTab && lastTab.n === items.length ? lastTab.i : to;
@@ -484,6 +507,7 @@ const brandRow = () =>
 
 function roleScreen() {
   store.current = null;
+  signOut();
   show(`
     <section class="hero white welcome">
       <div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -551,9 +575,11 @@ function userLogin(notice = '') {
     $('#signup').onclick = () => userSignup();
     $('#f').onsubmit = async (e) => {
       e.preventDefault();
-      const r = await busy($('#go'), () => signIn($('#un').value, $('#pw').value));
+      const pw = $('#pw').value;
+      const r = await busy($('#go'), () => signIn($('#un').value, pw));
       if (r.error) return ($('#err').textContent = r.error);
       store.current = { role: 'user', id: r.user.id };
+      if (r.moveOnline && !(r.user.cloudSkip > Date.now())) return moveOnlineScreen(r.user, pw);
       userApp(r.user.id);
     };
   });
@@ -651,6 +677,52 @@ function signupDone(u) {
   `, () => { $('#go').onclick = () => userApp(u.id); });
 }
 
+// Online accounts are on and this patient's account is on this phone only:
+// offer to move it online so it works on any phone.
+function moveOnlineScreen(u, typedPassword = '', fromProfile = false) {
+  const legacy = u.pinLogin || String(u.username).includes('@');
+  const keepPw = !u.pinLogin && typedPassword.length >= MIN_PASSWORD;
+  show(`
+    ${fromProfile ? backHeader('Use on any phone') : ''}
+    <section class="hero green small">
+      <h2>Use MoveWell on any phone · ใช้ได้ทุกเครื่อง</h2>
+      <p>Your plan and workouts are saved online, so your practitioner sees them and you can sign in on a new phone.
+        · บันทึกข้อมูลออนไลน์ ผู้ดูแลเห็นความคืบหน้า และเข้าสู่ระบบจากเครื่องอื่นได้</p>
+    </section>
+    <form id="f" class="stack">
+      ${legacy ? '' : `<label>Username · ชื่อผู้ใช้<input id="un" autocapitalize="none" autocorrect="off" spellcheck="false" required value="${esc(u.username)}"></label>`}
+      <label>Your email · อีเมลของคุณ<input id="em" type="email" autocomplete="email" autocapitalize="none" required
+        value="${legacy ? '' : esc(u.email)}" placeholder="name@gmail.com">
+        <small class="hint">${legacy ? 'From now on you sign in with this email. ' : ''}We send a link here if you forget your password. · ใช้เมื่อลืมรหัสผ่าน</small></label>
+      ${keepPw ? '' : `<label>Choose a password · ตั้งรหัสผ่าน<span class="pw"><input id="pw" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD}" required>
+        <button type="button" class="link" data-peek="pw">Show</button></span>
+        <small class="hint">At least ${MIN_PASSWORD} characters. · อย่างน้อย ${MIN_PASSWORD} ตัว</small></label>`}
+      <p id="err" class="error" role="alert"></p>
+      <button class="btn dark big" type="submit" id="go">Save online · บันทึกออนไลน์</button>
+    </form>
+    <button class="link center-link" id="later">Not now · ไว้ทีหลัง</button>
+  `, () => {
+    bindPeek();
+    const leave = () => (fromProfile ? userApp(u.id, 'profile') : userApp(u.id));
+    if (fromProfile) $('#back').onclick = leave;
+    $('#later').onclick = () => {
+      store.updateUser(u.id, { cloudSkip: Date.now() + 7 * DAY });
+      leave();
+    };
+    $('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await busy($('#go'), () => moveAccountOnline(u.id, {
+        username: legacy ? u.username : $('#un').value,
+        email: $('#em').value,
+        password: keepPw ? typedPassword : $('#pw').value,
+      }));
+      if (r.error) return ($('#err').textContent = r.error);
+      haptic();
+      userApp(u.id);
+    };
+  });
+}
+
 function forgotPassword(prefill = '') {
   show(`
     ${backHeader('Forgot password')}
@@ -680,33 +752,117 @@ function forgotPassword(prefill = '') {
   });
 }
 
-function proLogin(creating) {
+// Practitioners on this phone only sign in with name + PIN. With online
+// accounts on, new practitioners sign up with email + password; the same box
+// still takes a name + PIN for accounts made on this phone (and the demo).
+function proLogin(creating, notice = '') {
+  const cloud = authOnline;
   show(`
     ${backHeader(creating ? 'New account' : 'Sign in')}
     ${brandRow()}
     <section class="hero blue small team-hero">
       <h2>${creating ? 'Create a practitioner account' : 'Practitioner sign in'}</h2>
-      <p>${creating ? 'Choose a name and a PIN of 4 to 8 digits.' : 'Use your name and PIN.'}</p>
+      <p>${creating ? (cloud ? 'Use your work email. You can sign in on any phone or computer.' : 'Choose a name and a PIN of 4 to 8 digits.')
+        : (cloud ? 'Use your email and password.' : 'Use your name and PIN.')}</p>
       <img class="team" src="art/pro-group.webp" alt="" aria-hidden="true">
     </section>
+    ${notice ? `<p class="ok center" role="status">${esc(notice)}</p>` : ''}
     <form id="f" class="stack">
-      <label>Your name<input id="name" autocomplete="name" required></label>
-      <label>PIN<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" required></label>
+      ${creating || !cloud ? '<label>Your name<input id="name" autocomplete="name" required></label>' : ''}
+      ${cloud && creating ? '<label>Email<input id="email" type="email" autocomplete="email" autocapitalize="none" required></label>' : ''}
+      ${cloud && !creating ? '<label>Email<input id="name" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>' : ''}
+      ${cloud ? `<label>Password<span class="pw"><input id="pin" type="password" autocomplete="${creating ? 'new-password' : 'current-password'}"
+          ${creating ? `minlength="${MIN_PASSWORD}"` : ''} required><button type="button" class="link" data-peek="pin">Show</button></span>
+          ${creating ? `<small class="hint">At least ${MIN_PASSWORD} characters.</small>` : ''}</label>`
+        : '<label>PIN<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" required></label>'}
       <p id="err" class="error" role="alert"></p>
-      <button class="btn dark big" type="submit">${creating ? 'Create account' : 'Sign in'}</button>
+      <button class="btn dark big" type="submit" id="go">${creating ? 'Create account' : 'Sign in'}</button>
     </form>
+    ${cloud && !creating ? '<button class="link center-link" id="forgot">Forgot password?</button>' : ''}
     <button class="link" id="toggle">${creating ? 'I already have an account' : 'Create a new account'}</button>
-    ${creating ? '' : '<p class="hint center">Demo: <strong>Demo Practitioner</strong>, PIN <strong>1234</strong></p>'}
+    ${creating ? '' : `<p class="hint center">Demo: <strong>Demo Practitioner</strong>, ${cloud ? 'password' : 'PIN'} <strong>1234</strong>${
+      cloud ? '<br>Accounts made on this phone before still sign in with name and PIN.' : ''}</p>`}
   `, () => {
     $('#back').onclick = roleScreen;
     $('#toggle').onclick = () => proLogin(!creating);
+    bindPeek();
+    if ($('#forgot')) $('#forgot').onclick = () => proForgot($('#name').value);
+    $('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const pin = $('#pin').value;
+      let p;
+      if (creating && cloud) {
+        const r = await busy($('#go'), () => proSignUp({ name: $('#name').value, email: $('#email').value, password: pin }));
+        if (r.error) return ($('#err').textContent = r.error);
+        p = r.pro;
+      } else if (creating) {
+        p = store.addPractitioner($('#name').value, pin);
+      } else {
+        const r = await busy($('#go'), () => proSignIn($('#name').value, pin));
+        if (r.error) return ($('#err').textContent = r.error);
+        p = r.pro;
+      }
+      store.current = { role: 'pro', id: p.id };
+      if (p.online && store.movablePractitioners({ askAfterSignIn: true }).length) return proMoveScreen(p.id);
+      proApp(p.id);
+    };
+  });
+}
+
+function proForgot(prefill = '') {
+  show(`
+    ${backHeader('Forgot password')}
+    <section class="hero blue small"><h2>Forgot password?</h2>
+      <p>Type your email. We'll send you a link to choose a new password.</p></section>
+    <form id="f" class="stack">
+      <label>Email<input id="who" type="email" autocomplete="username" autocapitalize="none" required value="${esc(prefill.includes('@') ? prefill : '')}"></label>
+      <p id="err" class="error" role="alert"></p>
+      <button class="btn dark big" type="submit" id="go">Send reset email</button>
+    </form>
+  `, () => {
+    $('#back').onclick = () => proLogin(false);
+    $('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await busy($('#go'), () => proSendReset($('#who').value));
+      if (r.error) return ($('#err').textContent = r.error);
+      proLogin(false, `Email sent to ${maskEmail(r.email)}. Tap the link in it, then sign in with your new password. Check Spam if you can't see it.`);
+    };
+  });
+}
+
+// After an online practitioner signs in on a phone that has patients under
+// a name + PIN account: move those patients (with plans, check-ups and
+// workout history) to the online account.
+function proMoveScreen(pid, fromProfile = false) {
+  const olds = store.movablePractitioners();
+  const count = (o) => store.usersOf(o.id).length;
+  show(`
+    ${fromProfile ? backHeader('Move patients online') : ''}
+    <section class="hero green small pro-banner">${proArt('clipboard', 'banner-art')}
+      <h2>Bring your patients online</h2>
+      <p>This phone has patients saved under a name and PIN. Move them to your online account so their plans and progress
+        show on every phone, and their own phones send you their workouts.</p>
+    </section>
+    <div class="list">${olds.map((o) => listRow('users', esc(o.name), `${count(o)} ${count(o) === 1 ? 'patient' : 'patients'}`, `data-pick="${esc(o.name)}"`)).join('')}</div>
+    <form id="f" class="stack">
+      <label>Name on this phone<input id="name" required value="${olds.length === 1 ? esc(olds[0].name) : ''}"></label>
+      <label>PIN<input id="pin" type="password" inputmode="numeric" maxlength="8" required></label>
+      <p id="err" class="error" role="alert"></p>
+      <button class="btn dark big" type="submit">Move patients</button>
+    </form>
+    <button class="link center-link" id="later">Not now</button>
+  `, () => {
+    const leave = () => proApp(pid, fromProfile ? 'profile' : 'home');
+    if (fromProfile) $('#back').onclick = leave;
+    $('#later').onclick = () => { store.moveLater(); leave(); };
+    $$('[data-pick]').forEach((b) => (b.onclick = () => { $('#name').value = b.dataset.pick; $('#pin').focus(); }));
     $('#f').onsubmit = (e) => {
       e.preventDefault();
-      const name = $('#name').value, pin = $('#pin').value;
-      const p = creating ? store.addPractitioner(name, pin) : store.findPractitioner(name, pin);
-      if (!p) return ($('#err').textContent = 'Name or PIN is not right.');
-      store.current = { role: 'pro', id: p.id };
-      proApp(p.id);
+      const r = store.movePatients(pid, $('#name').value, $('#pin').value);
+      if (r.error) return ($('#err').textContent = r.error);
+      haptic();
+      if (store.movablePractitioners().length) return proMoveScreen(pid, fromProfile);
+      proApp(pid);
     };
   });
 }
@@ -723,6 +879,7 @@ const PRO_TABS = [
 function proApp(pid, tab = 'home') {
   const p = store.practitioner(pid);
   if (!p) return roleScreen();
+  if (['home', 'progress', 'profile'].includes(tab)) nextRefresh = () => proApp(pid, tab);
   const go = (t) => proApp(pid, t);
   if (tab === 'add') return proAddUser(p, go);
   if (tab === 'profile' || tab === 'profile-edit') return proProfile(p, go, tab === 'profile-edit');
@@ -863,9 +1020,8 @@ function proAddUser(p, go) {
       const code = $('#linkId').value.trim();
       if (!isPatientId(code)) return ($('#linkErr').textContent = 'The patient ID is 4 digits.');
       let r = store.linkPatient(p.id, code);
-      if (r.error && !store.userByCode(code) && authOnline) {
-        const found = await busy($('#linkGo'), () => findOnlinePatient(code));
-        if (found) r = store.addOnlinePatient(p.id, found.authUid, found.profile);
+      if (r.error && !store.userByCode(code) && p.online) {
+        r = (await busy($('#linkGo'), () => linkOnlinePatient(p.id, code))) ?? r;
       }
       if (r.error) return ($('#linkErr').textContent = r.error);
       haptic();
@@ -898,8 +1054,9 @@ function proProfile(p, go, editing = false) {
       <label>Clinic<input id="prClinic" value="${esc(p.clinic ?? '')}"></label>
       <label>Phone<input id="prPhone" type="tel" value="${esc(p.phone ?? '')}"></label>
       <label>Email<input id="prEmail" type="email" value="${esc(p.email ?? '')}"></label>
+      ${p.online ? '<p class="hint">You sign in with your account email. To change your password, sign out and use "Forgot password?".</p>' : `
       <label>New PIN <small>(leave blank to keep your PIN)</small><input id="prPin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="new-password"></label>
-      <p class="hint">You sign in with your name and PIN, so remember them if you change them.</p>
+      <p class="hint">You sign in with your name and PIN, so remember them if you change them.</p>`}
       <small class="video-err" id="proErr"></small>
       <div class="row"><button class="btn dark" type="submit">Save details</button><button class="btn ghost" type="button" id="cancelPro">Cancel</button></div>
     </form>`;
@@ -924,6 +1081,8 @@ function proProfile(p, go, editing = false) {
       ${listRow('users', 'Your patients', `${users.length} ${users.length === 1 ? 'person' : 'people'}`, 'id="toUsers"')}
       ${listRow('chart', 'Patients progress', 'Everyone on one page', 'id="toProgress"')}
       ${textRow()}
+      ${syncRow(p.online)}
+      ${p.online && store.movablePractitioners().length ? listRow('upload', 'Move patients online', 'Patients saved under a name and PIN on this phone', 'id="move"') : ''}
       ${listRow('logout', 'Sign out', 'Return to the start screen', 'id="out"')}
     </div>
     ${tabbar(PRO_TABS, 'profile')}
@@ -933,6 +1092,7 @@ function proProfile(p, go, editing = false) {
     $('#toProgress').onclick = () => go('progress');
     bindTextSize();
     $('#out').onclick = roleScreen;
+    if ($('#move')) $('#move').onclick = () => proMoveScreen(p.id, true);
     $('#proPhoto').onchange = async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -956,7 +1116,7 @@ function proProfile(p, go, editing = false) {
         clinic: $('#prClinic').value.trim(),
         phone: $('#prPhone').value.trim(),
         email: $('#prEmail').value.trim(),
-        pin: $('#prPin').value.trim(),
+        pin: $('#prPin')?.value.trim() ?? '',
       });
       if (err) $('#proErr').textContent = err;
       else go('profile');
@@ -1478,6 +1638,7 @@ const USER_TABS = [
 function userApp(uidv, tab = 'home') {
   const u = store.user(uidv);
   if (!u) return roleScreen();
+  nextRefresh = () => userApp(uidv, tab);
   const go = (t) => userApp(uidv, t);
   const s = userStats(u.id);
   const pro = store.practitioner(u.practitionerId);
@@ -1534,6 +1695,8 @@ function userApp(uidv, tab = 'home') {
         ${listRow('bell', 'Daily reminder · เตือนทุกวัน', reminderText(u), 'id="remRow"')}
         ${textRow()}
         ${installRow()}
+        ${syncRow(Boolean(u.authUid))}
+        ${authOnline && !u.authUid && u.username ? listRow('upload', 'Use on any phone · ใช้ได้ทุกเครื่อง', 'Save your account online · บันทึกบัญชีออนไลน์', 'id="moveOnline"') : ''}
         ${listRow('logout', 'Sign out', 'Return to the start screen', 'id="out"')}
       </div>
       ${tabbar(USER_TABS, 'profile')}
@@ -1550,7 +1713,8 @@ function userApp(uidv, tab = 'home') {
       bindInstall();
       bindTextSize();
       $('#remRow').onclick = () => reminderSheet(u, () => ($('#remRow small').textContent = reminderText(store.user(u.id))));
-      $('#out').onclick = () => { scheduleReminder(null); signOut(); roleScreen(); };
+      if ($('#moveOnline')) $('#moveOnline').onclick = () => moveOnlineScreen(u, '', true);
+      $('#out').onclick = () => { scheduleReminder(null); roleScreen(); };
     });
   }
 
@@ -2143,6 +2307,20 @@ const who = store.current;
 if (who?.role === 'pro' && store.practitioner(who.id)) proApp(who.id);
 else if (who?.role === 'user' && store.user(who.id)) userApp(who.id);
 else roleScreen();
+// Online accounts: pick up syncing again, or ask to sign in if that ended.
+resumeSync(store.current).then((ok) => { if (!ok) roleScreen(); });
+
+// Changes from another phone: redraw screens that only show information,
+// unless the person is typing or has a card open.
+onRemoteChange(() => {
+  if (!refreshView || sheetEl || app.querySelector('.session')) return;
+  const el = document.activeElement;
+  if (el && app.contains(el) && /INPUT|TEXTAREA|SELECT/.test(el.tagName)) return;
+  const y = window.scrollY;
+  navDir = 'none';
+  refreshView();
+  window.scrollTo(0, y);
+});
 
 // Fade out the launch screen once the first screen is drawn.
 const splash = document.getElementById('splash');

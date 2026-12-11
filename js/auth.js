@@ -1,35 +1,23 @@
-// Patient sign up, sign in and "forgot password".
+// Sign up, sign in and "forgot password" for patients and practitioners.
 //
 // Two modes:
-// - On this phone only (default): accounts are kept in the phone's storage
-//   with salted password hashes. Password-reset email is not possible.
-// - Online (when js/firebase-config.js has a config): Firebase Authentication
-//   keeps the accounts and sends the password-reset email. Firestore holds
-//   usernames -> email, patient ID -> account, and the patient's name.
+// - On this phone only (js/firebase-config.js is null): accounts are kept in
+//   the phone's storage with salted password hashes. No reset emails.
+// - Online (a Firebase config is pasted in): Firebase Authentication keeps
+//   the accounts and sends password-reset emails, and js/sync.js keeps
+//   patients, plans, check-ups and workouts the same on every phone.
+//   Accounts kept on this phone only (such as the demo ones) still work.
 
-import { FIREBASE_CONFIG } from './firebase-config.js?v=20261211v';
-import { store } from './store.js?v=20261211v';
-import { MSG, cleanUsername, cleanEmail, newPatientId } from './accounts.js?v=20261211v';
+import { online, firebase, currentAuthUser } from './cloud.js?v=20261211w';
+import { store } from './store.js?v=20261211w';
+import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail } from './accounts.js?v=20261211w';
+import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211w';
 
-const SDK = 'https://www.gstatic.com/firebasejs/13.5.0/';
-export const online = Boolean(FIREBASE_CONFIG?.apiKey);
-
-let fb = null;
-async function firebase() {
-  if (fb) return fb;
-  const [appMod, authMod, fsMod] = await Promise.all([
-    import(SDK + 'firebase-app.js'),
-    import(SDK + 'firebase-auth.js'),
-    import(SDK + 'firebase-firestore.js'),
-  ]);
-  const app = appMod.initializeApp(FIREBASE_CONFIG);
-  const auth = authMod.getAuth(app);
-  auth.useDeviceLanguage(); // reset emails in the phone's language (Thai or English)
-  fb = { auth, db: fsMod.getFirestore(app), ...authMod, ...fsMod };
-  return fb;
-}
+export { online };
 
 const GENERIC = 'Something went wrong. Please try again. · เกิดข้อผิดพลาด กรุณาลองใหม่';
+const NOT_PATIENT = 'This is a practitioner account. Please use "I\'m a health practitioner". · บัญชีนี้เป็นของผู้ดูแล';
+const NOT_PRO = 'This is a patient account. Please use "I\'m a patient". · บัญชีนี้เป็นของผู้ป่วย';
 function fbError(err) {
   const c = String(err?.code ?? '');
   if (c.includes('email-already-in-use')) return MSG.emailTaken;
@@ -38,6 +26,7 @@ function fbError(err) {
   if (c.includes('weak-password')) return MSG.password;
   if (c.includes('invalid-email')) return MSG.email;
   if (c.includes('network') || c.includes('unavailable') || err instanceof TypeError) return MSG.offline;
+  console.warn('[MoveWell auth]', c, err?.message);
   return GENERIC;
 }
 
@@ -48,57 +37,137 @@ async function emailFor(f, who) {
   return snap.exists() ? snap.data().email : null;
 }
 
+// The patient record owned by this Firebase account, or null.
+async function ownRecord(f, uid) {
+  const q = f.query(f.collection(f.db, 'patients'), f.where('owner', '==', uid), f.limit(1));
+  const snap = await f.getDocs(q);
+  return snap.empty ? null : { id: snap.docs[0].id, data: snap.docs[0].data() };
+}
+
+async function startPatient(f, uid, rec) {
+  await startSync('user', uid);
+  if (rec.data.pro) {
+    // Their practitioner's name and photo, for the first screen.
+    const p = await f.getDoc(f.doc(f.db, 'practitioners', rec.data.pro)).catch(() => null);
+    if (p?.exists()) store.ensureOnlinePractitioner(rec.data.pro, p.data());
+  }
+  acceptRecord(rec.id, rec.data);
+  return store.user(rec.id);
+}
+
+// ---------- patients ----------
+
 // form: { name, age, username, email, password, patientId }
 // Returns { user } or { error }.
 export async function signUp(form) {
   if (!online) return store.createAccount(form);
   const local = store.signupProblem(form);
   if (local && local !== MSG.idUnknown) return { error: local };
+  let cred = null;
   try {
     const f = await firebase();
     const username = cleanUsername(form.username);
+    const email = cleanEmail(form.email);
     if ((await f.getDoc(f.doc(f.db, 'usernames', username))).exists()) return { error: MSG.taken };
-    // A patient ID from the practitioner only works on the phone where it was made.
-    let code = form.patientId && !local ? form.patientId : null;
-    if (form.patientId && !code) return { error: MSG.idUnknown };
-    if (code && (await f.getDoc(f.doc(f.db, 'patientIds', code))).exists()) return { error: MSG.idClaimed };
-    for (let i = 0; !code && i < 20; i++) {
-      const c = newPatientId();
-      if (!(await f.getDoc(f.doc(f.db, 'patientIds', c))).exists()) code = c;
-    }
-    const cred = await f.createUserWithEmailAndPassword(f.auth, cleanEmail(form.email), form.password);
+    cred = await f.createUserWithEmailAndPassword(f.auth, email, form.password);
     const uid = cred.user.uid;
-    const batch = f.writeBatch(f.db);
-    batch.set(f.doc(f.db, 'usernames', username), { uid, email: cleanEmail(form.email) });
-    batch.set(f.doc(f.db, 'patientIds', code), { uid });
-    batch.set(f.doc(f.db, 'patients', uid), { name: String(form.name).trim(), username, code });
-    try {
-      await batch.commit();
-    } catch (err) {
-      await cred.user.delete().catch(() => {}); // someone took the username a moment ago
-      return { error: MSG.taken };
+
+    // A patient ID from the practitioner: join the record they made.
+    let rec = null;
+    if (form.patientId) {
+      const idSnap = await f.getDoc(f.doc(f.db, 'patientIds', form.patientId));
+      if (idSnap.exists()) {
+        const id = idSnap.data().rec;
+        try {
+          await f.updateDoc(f.doc(f.db, 'patients', id), { owner: uid, username, email });
+        } catch {
+          throw Object.assign(new Error('claimed'), { mw: MSG.idClaimed });
+        }
+        rec = { id, data: (await f.getDoc(f.doc(f.db, 'patients', id))).data() };
+      } else if (local) {
+        throw Object.assign(new Error('unknown'), { mw: MSG.idUnknown });
+      }
     }
-    return store.createAccount({ ...form, password: undefined, authUid: uid, code, patientId: form.patientId && !local ? form.patientId : undefined });
+    try {
+      await f.setDoc(f.doc(f.db, 'usernames', username), { uid, email });
+    } catch {
+      throw Object.assign(new Error('taken'), { mw: MSG.taken });
+    }
+
+    if (rec) return { user: await startPatient(f, uid, rec) };
+    // A new record (or the one made on this phone for that patient ID).
+    const r = await store.createAccount({ ...form, password: undefined, authUid: uid });
+    if (r.error) return r;
+    await startSync('user', uid); // sends the new record online
+    return r;
   } catch (err) {
-    return { error: fbError(err) };
+    if (cred) await cred.user.delete().catch(() => {});
+    return { error: err?.mw ?? fbError(err) };
   }
 }
 
-// Returns { user } or { error }. Accounts kept on this phone (such as the
-// demo patient) still work when online accounts are on.
+// Returns { user }, { user, moveOnline: true } for an account kept on this
+// phone that could move online, or { error }.
 export async function signIn(who, password) {
   const localUser = await store.checkPassword(who, password);
-  if (localUser) return { user: localUser };
+  if (localUser) return { user: localUser, moveOnline: online && !localUser.authUid };
   if (!online) return { error: MSG.wrong };
   try {
     const f = await firebase();
     const email = await emailFor(f, who.trim());
     if (!email) return { error: MSG.wrong };
     const cred = await f.signInWithEmailAndPassword(f.auth, email, password);
-    const snap = await f.getDoc(f.doc(f.db, 'patients', cred.user.uid));
-    const profile = snap.exists() ? snap.data() : {};
-    return { user: store.ensureOnlineUser(cred.user.uid, { ...profile, email }) };
+    const rec = await ownRecord(f, cred.user.uid);
+    if (!rec) {
+      const isPro = (await f.getDoc(f.doc(f.db, 'practitioners', cred.user.uid))).exists();
+      await f.signOut(f.auth);
+      return { error: isPro ? NOT_PATIENT : MSG.wrong };
+    }
+    return { user: await startPatient(f, cred.user.uid, rec) };
   } catch (err) {
+    return { error: fbError(err) };
+  }
+}
+
+// Moves a patient account kept on this phone online, so it works on any
+// phone and can get reset emails. Returns { user } or { error }.
+export async function moveAccountOnline(userId, { username, email, password }) {
+  const u = store.user(userId);
+  if (!u) return { error: GENERIC };
+  email = cleanEmail(email);
+  // Older accounts used "<name>@gmail.com" as username; they now sign in with their email.
+  username = cleanUsername(username);
+  if (!isEmail(email)) return { error: MSG.email };
+  if (String(password).length < MIN_PASSWORD) return { error: MSG.password };
+  if (!username.includes('@') && !USERNAME_RULE.test(username)) return { error: MSG.username };
+  let cred = null;
+  let made = false;
+  try {
+    const f = await firebase();
+    if (!username.includes('@')) {
+      const snap = await f.getDoc(f.doc(f.db, 'usernames', username));
+      if (snap.exists()) {
+        cred = await f.signInWithEmailAndPassword(f.auth, email, password).catch(() => null);
+        if (snap.data().uid !== cred?.user.uid) return { error: MSG.taken };
+      }
+    }
+    if (!cred) {
+      try {
+        cred = await f.createUserWithEmailAndPassword(f.auth, email, password);
+        made = true;
+      } catch (e) {
+        if (!String(e?.code).includes('email-already-in-use')) throw e;
+        cred = await f.signInWithEmailAndPassword(f.auth, email, password); // made earlier
+      }
+    }
+    const uid = cred.user.uid;
+    if (!username.includes('@')) await f.setDoc(f.doc(f.db, 'usernames', username), { uid, email }).catch(() => {});
+    else username = email;
+    store.updateUser(u.id, { authUid: uid, username, email, salt: undefined, passHash: undefined, pinLogin: false });
+    await startSync('user', uid);
+    return { user: store.user(u.id) };
+  } catch (err) {
+    if (made) await cred.user.delete().catch(() => {});
     return { error: fbError(err) };
   }
 }
@@ -120,22 +189,112 @@ export async function sendReset(who) {
 }
 
 export async function signOut() {
-  if (online && fb) await fb.signOut(fb.auth).catch(() => {});
+  stopSync();
+  if (!online) return;
+  const f = await firebase().catch(() => null);
+  if (f?.auth.currentUser) await f.signOut(f.auth).catch(() => {});
 }
 
-// Practitioner looks up a patient who signed up on another phone.
-// Returns { authUid, profile } or null.
-export async function findOnlinePatient(code) {
-  if (!online) return null;
+// ---------- practitioners ----------
+
+// Returns { pro } or { error }.
+export async function proSignUp({ name, email, password }) {
+  name = String(name ?? '').trim();
+  email = cleanEmail(email);
+  if (!name) return { error: 'Please enter your name.' };
+  if (!isEmail(email)) return { error: 'Please enter a valid email.' };
+  if (String(password).length < MIN_PASSWORD) return { error: `The password needs at least ${MIN_PASSWORD} characters.` };
+  let cred = null;
+  try {
+    const f = await firebase();
+    cred = await f.createUserWithEmailAndPassword(f.auth, email, password);
+    const profile = { name, email };
+    await f.setDoc(f.doc(f.db, 'practitioners', cred.user.uid), profile);
+    const pro = store.ensureOnlinePractitioner(cred.user.uid, profile);
+    await startSync('pro', pro.id);
+    return { pro };
+  } catch (err) {
+    if (cred) await cred.user.delete().catch(() => {});
+    const msg = fbError(err);
+    return { error: msg === MSG.emailTaken ? 'That email already has an account. Sign in instead.' : msg.split(' · ')[0] };
+  }
+}
+
+// Name + PIN for accounts on this phone, email + password for online ones.
+// Returns { pro } or { error }.
+export async function proSignIn(who, secret) {
+  const local = store.findPractitioner(who, secret);
+  if (local) return { pro: local };
+  if (!online || !who.includes('@')) return { error: 'Name or PIN is not right.' };
+  try {
+    const f = await firebase();
+    const cred = await f.signInWithEmailAndPassword(f.auth, cleanEmail(who), secret);
+    const snap = await f.getDoc(f.doc(f.db, 'practitioners', cred.user.uid));
+    if (!snap.exists()) {
+      await f.signOut(f.auth);
+      return { error: NOT_PRO.split(' · ')[0] };
+    }
+    const pro = store.ensureOnlinePractitioner(cred.user.uid, snap.data());
+    await startSync('pro', pro.id);
+    return { pro };
+  } catch (err) {
+    const msg = fbError(err);
+    return { error: msg === MSG.wrong ? 'Email or password is not right.' : msg.split(' · ')[0] };
+  }
+}
+
+export async function proSendReset(email) {
+  if (!isEmail(email)) return { error: 'Please enter your email.' };
+  try {
+    const f = await firebase();
+    await f.sendPasswordResetEmail(f.auth, cleanEmail(email));
+    return { email: cleanEmail(email) };
+  } catch (err) {
+    return { error: fbError(err).split(' · ')[0] };
+  }
+}
+
+// Practitioner adds a patient who is online, by their 4-digit ID.
+// Returns { user } or { error }, or null when the ID is not online.
+export async function linkOnlinePatient(proId, code) {
+  if (!online || !store.practitioner(proId)?.online) return null;
   try {
     const f = await firebase();
     const idSnap = await f.getDoc(f.doc(f.db, 'patientIds', String(code).trim()));
     if (!idSnap.exists()) return null;
-    const authUid = idSnap.data().uid;
-    const p = await f.getDoc(f.doc(f.db, 'patients', authUid));
-    return p.exists() ? { authUid, profile: p.data() } : null;
+    const { rec, name } = idSnap.data();
+    const ref = f.doc(f.db, 'patients', rec);
+    try {
+      await f.updateDoc(ref, { pro: proId });
+    } catch {
+      // Already ours, or with another practitioner.
+      const mine = await f.getDoc(ref).catch(() => null);
+      if (mine?.exists() && mine.data().pro === proId) return { error: `${name} is already one of your patients.` };
+      return { error: `${name || 'This patient'} is already with another practitioner.` };
+    }
+    acceptRecord(rec, (await f.getDoc(ref)).data());
+    return { user: store.user(rec) };
+  } catch (err) {
+    return { error: fbError(err).split(' · ')[0] };
+  }
+}
+
+// ---------- reopening the app ----------
+
+// Starts syncing for whoever is still signed in on this phone. Returns false
+// if the online sign-in has ended (they need to sign in again).
+export async function resumeSync(who) {
+  if (!online || !who) return true;
+  const onlineAccount = who.role === 'pro' ? store.practitioner(who.id)?.online : store.user(who.id)?.authUid;
+  if (!onlineAccount) return true;
+  try {
+    const user = await currentAuthUser();
+    const uid = who.role === 'pro' ? who.id : store.user(who.id).authUid;
+    if (user?.uid !== uid) return false;
+    await startSync(who.role, uid);
+    return true;
   } catch {
-    return null;
+    return true; // offline: keep working from the phone's copy
   }
 }
 

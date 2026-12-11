@@ -1,27 +1,81 @@
 rules_version = '2';
-// Firestore rules for MoveWell online patient accounts.
+// Firestore rules for MoveWell online accounts and sync.
 // Paste into Firebase console > Firestore Database > Rules, then Publish.
+//
+// - A practitioner sees only the patients linked to them (pro == their id).
+// - A patient sees only their own record (owner == their id).
+// - Nobody can list usernames, patient IDs or records.
 service cloud.firestore {
   match /databases/{database}/documents {
-    // username -> { uid, email }. Read one at a time to sign in by username
-    // (no listing), written once by the new account itself.
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function rec(id) { return /databases/$(database)/documents/patients/$(id); }
+    function looksAfter(data) { return data.get('pro', null) == me() || data.get('owner', null) == me(); }
+    function changes() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // Practitioner profile: name, role, clinic, phone, email, photo.
+    // Their patients read it to show who their practitioner is.
+    match /practitioners/{uid} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && me() == uid;
+    }
+
+    // username -> { uid, email }, read one at a time to sign in by username.
     match /usernames/{name} {
       allow get: if true;
-      allow create: if request.auth != null
-        && request.resource.data.uid == request.auth.uid
+      allow create: if signedIn()
+        && request.resource.data.uid == me()
         && name.matches('^[a-z0-9._]{3,20}$');
     }
-    // 4-digit patient ID -> { uid }, so practitioners can find a patient.
+
+    // 4-digit patient ID -> { rec, name }, so a practitioner can add a patient.
     match /patientIds/{id} {
-      allow get: if true;
-      allow create: if request.auth != null
-        && request.resource.data.uid == request.auth.uid
-        && id.matches('^[0-9]{4}$');
+      allow get: if signedIn();
+      allow create: if signedIn() && id.matches('^[0-9]{4}$')
+        && existsAfter(rec(request.resource.data.rec))
+        && looksAfter(getAfter(rec(request.resource.data.rec)).data);
+      allow update: if signedIn()
+        && request.resource.data.rec == resource.data.rec
+        && looksAfter(get(rec(resource.data.rec)).data);
+      allow delete: if signedIn()
+        && (!exists(rec(resource.data.rec)) || looksAfter(get(rec(resource.data.rec)).data));
     }
-    // Patient's public card: { name, username, code }.
-    match /patients/{uid} {
-      allow get: if true;
-      allow create, update: if request.auth != null && request.auth.uid == uid;
+
+    // Patient record: profile, plan, check-ups.
+    match /patients/{id} {
+      allow read: if signedIn() && looksAfter(resource.data);
+
+      // Made by their practitioner (no owner yet) or by the patient (no practitioner yet).
+      allow create: if signedIn() && (
+        (request.resource.data.pro == me() && request.resource.data.get('owner', null) == null)
+        || (request.resource.data.owner == me() && request.resource.data.get('pro', null) == null));
+
+      allow update: if signedIn() && (
+        // Their practitioner edits it, can unlink, but can't change the owner.
+        (resource.data.get('pro', null) == me()
+          && request.resource.data.get('owner', null) == resource.data.get('owner', null)
+          && request.resource.data.get('pro', null) in [me(), null])
+        // The patient edits it but can't change their practitioner.
+        || (resource.data.get('owner', null) == me()
+          && request.resource.data.get('owner', null) == me()
+          && request.resource.data.get('pro', null) == resource.data.get('pro', null))
+        // A practitioner adds a patient who has none (by patient ID).
+        || (resource.data.get('pro', null) == null
+          && request.resource.data.get('pro', null) == me()
+          && changes().hasOnly(['pro']))
+        // A patient signs up with the ID their practitioner gave them.
+        || (resource.data.get('owner', null) == null
+          && request.resource.data.get('owner', null) == me()
+          && changes().hasOnly(['owner', 'username', 'email'])));
+
+      // Only the practitioner removes a record, and only one without its own account.
+      allow delete: if signedIn() && resource.data.get('pro', null) == me()
+        && resource.data.get('owner', null) == null;
+
+      // Workouts: written by the patient (or on their practitioner's phone).
+      match /sessions/{sid} {
+        allow read, create, update: if signedIn() && looksAfter(get(rec(id)).data);
+      }
     }
   }
 }
