@@ -1,20 +1,22 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211u';
-import { mountCalendar } from './calendar.js?v=20261211u';
-import { parseVideo, videoEmbed } from './video.js?v=20261211u';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211u';
-import { store, cleanAge } from './store.js?v=20261211u';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211u';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211u';
-import { Voice } from './voice.js?v=20261211u';
-import { phrase } from './phrases.js?v=20261211u';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211u';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211u';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211u';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211v';
+import { mountCalendar } from './calendar.js?v=20261211v';
+import { parseVideo, videoEmbed } from './video.js?v=20261211v';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211v';
+import { store, cleanAge } from './store.js?v=20261211v';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211v';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211v';
+import { Voice } from './voice.js?v=20261211v';
+import { phrase } from './phrases.js?v=20261211v';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211v';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211v';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211v';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261211v';
 
 const app = document.getElementById('app');
 const voice = new Voice();
 const REST_SECONDS = 30;
 let cleanup = null; // teardown for the screen currently shown
+let redraw = null; // draws the current screen again after a language change
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -41,6 +43,7 @@ function show(html, after) {
   }
   closeSheet();
   app.innerHTML = html;
+  document.body.classList.toggle('in-session', !!app.querySelector('.session'));
   app.classList.remove('nav-fwd', 'nav-back', 'nav-tab');
   void app.offsetWidth; // restart the animation
   app.classList.add(`nav-${navDir}`);
@@ -80,7 +83,7 @@ function openSheet(html, after, { onClose } = {}) {
 const optionLabel = (v) => OPTION_LABELS[v].title;
 const noThaiVoice = () => voice.sound === 'th' && !voice.hasVoice('th');
 const soundSummary = () => (voice.sound === 'off' ? 'None · ไม่มีเสียง'
-  : `${optionLabel(voice.sound)}${noThaiVoice() ? ' (no Thai voice on this phone, speaking English)' : ''}`);
+  : `${optionLabel(voice.sound)}${noThaiVoice() ? t(' (no Thai voice on this phone, speaking English)') : ''}`);
 const subSummary = () => (voice.subtitles === 'off' ? 'None · ไม่มีคำบรรยาย' : optionLabel(voice.subtitles));
 
 function coachSheet(onChange) {
@@ -89,17 +92,17 @@ function coachSheet(onChange) {
       ${v === 'off' ? icon(which === 'sound' ? 'mute' : 'nocap', 26) : `<span class="flag">${v === 'th' ? 'ไทย' : 'EN'}</span>`}
       <b>${OPTION_LABELS[v].title}</b><small>${OPTION_LABELS[v].sub}</small></button>`).join('')}</div>`;
   const note = () => (noThaiVoice()
-    ? "This phone has no Thai voice, so the coach speaks English. Add Thai in the phone's text-to-speech settings."
-    : voice.sound === 'off' ? 'The coach stays quiet.' : 'The coach talks you through each rep.');
+    ? t("This phone has no Thai voice, so the coach speaks English. Add Thai in the phone's text-to-speech settings.")
+    : voice.sound === 'off' ? t('The coach stays quiet.') : t('The coach talks you through each rep.'));
   const body = () => `
-    <h2>Sound &amp; subtitles</h2>
+    <h2>${t('Sound &amp; subtitles')}</h2>
     <h3>${icon('volume', 22)} Sound · เสียงพูด</h3>
     ${group('sound')}
     <p class="hint">${note()}</p>
     <h3>${icon('caption', 22)} Subtitles · คำบรรยาย</h3>
     ${group('subtitles')}
-    <div class="cap-preview ${voice.subtitles === 'off' ? 'off' : ''}">${esc(voice.caption('subSample') ?? 'No words on screen')}</div>
-    <button class="btn dark big wide" data-close>Done</button>`;
+    <div class="cap-preview ${voice.subtitles === 'off' ? 'off' : ''}">${esc(voice.caption('subSample') ?? t('No words on screen'))}</div>
+    <button class="btn dark big wide" data-close>${t('Done')}</button>`;
   openSheet('<div id="coachBody"></div>', (el) => {
     const bind = () => {
       el.querySelector('#coachBody').innerHTML = body();
@@ -139,15 +142,15 @@ async function installApp() {
     return;
   }
   openSheet(`
-    <h2>Add MoveWell to your Home Screen</h2>
+    <h2>${t('Add MoveWell to your Home Screen')}</h2>
     <ol class="steps">
-      <li>Tap the <b>Share</b> button ${icon('share', 22)} in Safari.</li>
-      <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
-      <li>Tap <b>Add</b>. MoveWell then opens full screen, like any other app.</li>
+      <li>${t('Tap the <b>Share</b> button {icon} in Safari.', { icon: icon('share', 22) })}</li>
+      <li>${t('Scroll down and tap <b>Add to Home Screen</b>.')}</li>
+      <li>${t('Tap <b>Add</b>. MoveWell then opens full screen, like any other app.')}</li>
     </ol>
-    <button class="btn dark big wide" data-close>Got it</button>`);
+    <button class="btn dark big wide" data-close>${t('Got it')}</button>`);
 }
-const installRow = () => listRow('download', 'Install the app', 'Open MoveWell from your Home Screen', `data-install ${canOfferInstall() ? '' : 'hidden'}`);
+const installRow = () => listRow('download', t('Install the app'), t('Open MoveWell from your Home Screen'), `data-install ${canOfferInstall() ? '' : 'hidden'}`);
 const bindInstall = () => $$('[data-install]').forEach((b) => (b.onclick = installApp));
 
 // ---------- visual helpers ----------
@@ -175,6 +178,7 @@ const ICONS = {
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   lock: '<rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   flip: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M9 13.5a3 3 0 0 1 5.2-2M15 13.5a3 3 0 0 1-5.2 2"/>',
 };
 const icon = (name, size = 24) =>
@@ -223,7 +227,7 @@ function photoFromFile(file) {
       URL.revokeObjectURL(img.src);
       resolve(c.toDataURL('image/jpeg', 0.82));
     };
-    img.onerror = () => reject(new Error('That file is not a picture.'));
+    img.onerror = () => reject(new Error(t('That file is not a picture.')));
     img.src = URL.createObjectURL(file);
   });
 }
@@ -241,8 +245,8 @@ function tabbar(items, active) {
   const to = Math.max(0, items.findIndex((i) => i.id === active));
   const from = lastTab && lastTab.n === items.length ? lastTab.i : to;
   lastTab = { i: to, n: items.length };
-  return `<nav class="tabbar" aria-label="Main" style="--n:${items.length};--i:${from}" data-to="${to}"><span class="tab-pill" aria-hidden="true"></span>${items.map((i) =>
-    `<button data-tab="${i.id}" class="${i.id === active ? 'on' : ''}" aria-label="${i.label}" ${i.id === active ? 'aria-current="page"' : ''}>${icon(i.icon)}</button>`).join('')}</nav>`;
+  return `<nav class="tabbar" aria-label="${t('Main')}" style="--n:${items.length};--i:${from}" data-to="${to}"><span class="tab-pill" aria-hidden="true"></span>${items.map((i) =>
+    `<button data-tab="${i.id}" class="${i.id === active ? 'on' : ''}" aria-label="${t(i.label)}" ${i.id === active ? 'aria-current="page"' : ''}>${icon(i.icon)}</button>`).join('')}</nav>`;
 }
 function animateTabbar() {
   const bar = app.querySelector('.tabbar');
@@ -260,23 +264,23 @@ const listRow = (ic, title, sub, attrs = '') =>
 
 const DAY = 86400000;
 const isToday = (iso) => new Date(iso).toDateString() === new Date().toDateString();
-const todayLabel = () => 'Today ' + new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const todayLabel = () => t('Today {date}', { date: new Date().toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) });
 function fmtDate(iso) {
   const d = new Date(iso);
-  return isToday(iso) ? 'Today' : d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return isToday(iso) ? t('Today') : d.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
 }
 function ago(iso) {
-  if (!iso) return 'Never';
-  if (isToday(iso)) return 'Today';
+  if (!iso) return t('Never');
+  if (isToday(iso)) return t('Today');
   const days = Math.max(1, Math.round((Date.now() - new Date(iso)) / DAY));
-  return days <= 1 ? 'Yesterday' : `${days} days ago`;
+  return days <= 1 ? t('Yesterday') : t('{n} days ago', { n: days });
 }
-const dayName = (d, long = false) => new Date(d).toLocaleDateString(undefined, { weekday: long ? 'long' : 'short' });
+const dayName = (d, long = false) => new Date(d).toLocaleDateString(locale(), { weekday: long ? 'long' : 'short' });
 const apptDate = (a) => new Date(`${a.date}T${a.time || '00:00'}`);
 const fmtAppt = (a) =>
-  `${apptDate(a).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}${a.time ? ' · ' + apptDate(a).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''}`;
+  `${apptDate(a).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}${a.time ? ' · ' + apptDate(a).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }) : ''}`;
 const upcoming = (appts) => appts.filter((a) => a.date >= ymd());
-const WEEKDAY_LETTERS = ALL_DAYS.map((d) => new Date(2024, 0, 7 + d).toLocaleDateString(undefined, { weekday: 'narrow' }));
+const weekdayLetters = () => ALL_DAYS.map((d) => new Date(2024, 0, 7 + d).toLocaleDateString(locale(), { weekday: 'narrow' }));
 // Custom counting: one number field per rule (see customFields in exercises.js).
 const rulesToCustom = (ex, item) => {
   const r = countingRules(ex, item);
@@ -284,17 +288,17 @@ const rulesToCustom = (ex, item) => {
 };
 const customEditor = (ex, item) => {
   const r = countingRules(ex, item);
-  return `<fieldset class="custom-rules"><legend>Custom counting rules</legend>
+  return `<fieldset class="custom-rules"><legend>${t('Custom counting rules')}</legend>
     <div class="grid2">${customFields(ex).map((f) => `
-      <label>${f.label} (${f.unit})
+      <label>${t(f.label)} (${t(f.unit)})
         <input type="number" inputmode="decimal" data-c="${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${r[f.key] / (f.scale ?? 1)}"></label>`).join('')}
     </div>
-    <small class="hint">Order is kept: start position, then "rep starts", then the target${ex.safeLimit != null ? ', then "too deep"' : ''}.</small>
+    <small class="hint">${t('Order is kept: start position, then "rep starts", then the target{deep}.', { deep: ex.safeLimit != null ? t(', then "too deep"') : '' })}</small>
   </fieldset>`;
 };
 
-const targetText = (ex, target) => `${ex.targetWord} ${target}°`;
-const minutes = (sec) => `${Math.max(1, Math.round(sec / 60))} min`;
+const targetText = (ex, target) => `${t(ex.targetWord)} ${target}°`;
+const minutes = (sec) => t('{n} min', { n: Math.max(1, Math.round(sec / 60)) });
 
 function userStats(userId) {
   const sessions = store.sessionsOf(userId);
@@ -335,7 +339,7 @@ function weekStrip(sessions, program = []) {
     const today = d.toDateString() === now.toDateString();
     const dot = doneDays.has(d.toDateString()) ? 'on' : itemsOn(program, d).length ? 'planned' : '';
     return `<div class="day ${today ? 'today' : ''}"><i class="${dot}"></i>
-      <small>${d.toLocaleDateString(undefined, { weekday: 'short' })}</small><b>${d.getDate()}</b></div>`;
+      <small>${d.toLocaleDateString(locale(), { weekday: lang === 'th' ? 'narrow' : 'short' })}</small><b>${d.getDate()}</b></div>`;
   }).join('')}</div>`;
 }
 
@@ -351,25 +355,26 @@ const brandRow = () =>
   `<div class="brand-row" role="img" aria-label="MoveWell">${logoMark('sm')}<img class="brand-word" src="logo/wordmark.png" alt=""></div>`;
 
 function roleScreen() {
+  redraw = roleScreen;
   store.current = null;
   show(`
     <section class="hero white welcome">
       <div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
       <h1 class="hero-logo" aria-label="MoveWell">${logoMark('draw bob')}<img class="brand-word" src="logo/wordmark.png" alt=""></h1>
-      <p>Guided exercise with your phone camera. It counts your reps and coaches you out loud.</p>
+      <p>${t('Guided exercise with your phone camera. It counts your reps and coaches you out loud.')}</p>
     </section>
-    <h2 class="section-title">Who is using the app?</h2>
+    <h2 class="section-title">${t('Who is using the app?')}</h2>
     <div class="grid2">
       <button class="card orange tall choice" data-role="user">
         <span class="pill">Patient · ผู้ป่วย</span>
-        <strong>I'm a patient</strong>
-        <small>Sign in with your username, or create an account</small>
+        <strong>${t("I'm a patient")}</strong>
+        <small>${t('Sign in with your username, or create an account')}</small>
         <img class="card-figure art patient-art" src="art/band.webp" alt="" aria-hidden="true">
       </button>
       <button class="card blue tall choice" data-role="pro">
-        <span class="pill">Practitioner</span>
-        <strong>I'm a health practitioner</strong>
-        <small>Add users, assign plans, track progress</small>
+        <span class="pill">${t('Practitioner')}</span>
+        <strong>${t("I'm a health practitioner")}</strong>
+        <small>${t('Add users, assign plans, track progress')}</small>
         <img class="card-figure art" src="art/pro-tablet.webp" alt="" aria-hidden="true">
       </button>
     </div>
@@ -383,15 +388,16 @@ function roleScreen() {
 
 function backHeader(title, onBack, right = '') {
   return `<header class="topbar">
-    <button class="round" id="back" aria-label="Back">${icon('left')}</button>
+    <button class="round" id="back" aria-label="${t('Back')}">${icon('left')}</button>
     <h1>${title}</h1>${right || '<span class="round-spacer"></span>'}</header>`;
 }
 
 // Patients sign in with the username and password they chose.
 function userLogin(notice = '') {
   if (typeof notice !== 'string') notice = '';
+  redraw = () => userLogin(notice);
   show(`
-    ${backHeader('Patient sign in')}
+    ${backHeader(t('Patient sign in'))}
     ${brandRow()}
     <section class="hero orange small">
       <h2>Sign in · เข้าสู่ระบบ</h2>
@@ -401,7 +407,7 @@ function userLogin(notice = '') {
     <form id="f" class="stack">
       <label>Username · ชื่อผู้ใช้<input id="un" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
       <label>Password · รหัสผ่าน<span class="pw"><input id="pw" type="password" autocomplete="current-password" required>
-        <button type="button" class="link" data-peek="pw">Show</button></span></label>
+        <button type="button" class="link" data-peek="pw">${t('Show')}</button></span></label>
       <p id="err" class="error" role="alert"></p>
       <button class="btn dark big" type="submit" id="go">Sign in · เข้าสู่ระบบ</button>
     </form>
@@ -411,7 +417,7 @@ function userLogin(notice = '') {
       <small>Create your own username and password. · สร้างบัญชีของคุณเอง</small>
       <button class="btn dark" id="signup">Create account · สมัครสมาชิก</button>
     </div>
-    <p class="hint center">Demo: username <strong>mary@gmail.com</strong>, password <strong>1111</strong></p>
+    <p class="hint center">${t('Demo: username {u}, password {p}', { u: '<strong>mary@gmail.com</strong>', p: '<strong>1111</strong>' })}</p>
   `, () => {
     $('#back').onclick = roleScreen;
     bindPeek();
@@ -433,7 +439,7 @@ function bindPeek() {
     const input = $('#' + b.dataset.peek);
     const hidden = input.type === 'password';
     input.type = hidden ? 'text' : 'password';
-    b.textContent = hidden ? 'Hide' : 'Show';
+    b.textContent = hidden ? t('Hide') : t('Show');
   }));
 }
 
@@ -441,7 +447,7 @@ function bindPeek() {
 async function busy(btn, work) {
   const label = btn.innerHTML;
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner small" aria-hidden="true"></span> Please wait…';
+  btn.innerHTML = `<span class="spinner small" aria-hidden="true"></span> ${t('Please wait…')}`;
   try {
     return await work();
   } finally {
@@ -451,8 +457,9 @@ async function busy(btn, work) {
 }
 
 function userSignup() {
+  redraw = userSignup;
   show(`
-    ${backHeader('Create account')}
+    ${backHeader(t('Create account|header'))}
     ${brandRow()}
     <section class="hero green small">
       <h2>Create your account · สมัครสมาชิก</h2>
@@ -460,18 +467,18 @@ function userSignup() {
     </section>
     <form id="f" class="stack">
       <label>Your name · ชื่อของคุณ<input id="name" autocomplete="name" required></label>
-      <label>Age · อายุ <small>(optional)</small><input id="age" type="number" min="1" max="100" inputmode="numeric"></label>
+      <label>Age · อายุ <small>${t('(optional)')}</small><input id="age" type="number" min="1" max="100" inputmode="numeric"></label>
       <label>Username · ชื่อผู้ใช้<input id="un" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
-        required minlength="3" maxlength="20" placeholder="e.g. somchai.k">
+        required minlength="3" maxlength="20" placeholder="${t('e.g. somchai.k')}">
         <small class="hint">3-20 letters or numbers. · ตัวอักษรภาษาอังกฤษหรือตัวเลข 3-20 ตัว</small></label>
       <label>Email (Gmail) · อีเมล<input id="em" type="email" autocomplete="email" autocapitalize="none" required placeholder="name@gmail.com">
         <small class="hint">Used only if you forget your password. · ใช้เมื่อลืมรหัสผ่านเท่านั้น</small></label>
       <label>Password · รหัสผ่าน<span class="pw"><input id="pw" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD}" required>
-        <button type="button" class="link" data-peek="pw">Show</button></span>
+        <button type="button" class="link" data-peek="pw">${t('Show')}</button></span>
         <small class="hint">At least ${MIN_PASSWORD} characters. · อย่างน้อย ${MIN_PASSWORD} ตัว</small></label>
       <label>Password again · ยืนยันรหัสผ่าน<span class="pw"><input id="pw2" type="password" autocomplete="new-password" required>
-        <button type="button" class="link" data-peek="pw2">Show</button></span></label>
-      <label>Patient ID from your practitioner · รหัสผู้ป่วย <small>(only if you were given one)</small>
+        <button type="button" class="link" data-peek="pw2">${t('Show')}</button></span></label>
+      <label>Patient ID from your practitioner · รหัสผู้ป่วย <small>${t('(only if you were given one)')}</small>
         <input id="pid" class="pid-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••"></label>
       <p id="err" class="error" role="alert"></p>
       <button class="btn dark big" type="submit" id="go">Create account · สมัคร</button>
@@ -499,11 +506,12 @@ function userSignup() {
 
 // After sign-up: show the patient ID their practitioner uses to add them.
 function signupDone(u) {
+  redraw = () => signupDone(u);
   const pro = store.practitioner(u.practitionerId);
   show(`
     <section class="hero purple welcome">
       <div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
-      <h1>Welcome, ${esc(firstName(u.name))}!</h1>
+      <h1>${t('Welcome, {name}!', { name: esc(firstName(u.name)) })}</h1>
       <p>Your account is ready. · บัญชีของคุณพร้อมใช้งานแล้ว</p>
     </section>
     <div class="card orange id-card">
@@ -520,8 +528,9 @@ function signupDone(u) {
 }
 
 function forgotPassword(prefill = '') {
+  redraw = () => forgotPassword(prefill);
   show(`
-    ${backHeader('Forgot password')}
+    ${backHeader(t('Forgot password'))}
     ${brandRow()}
     <section class="hero blue small">
       <h2>Forgot password? · ลืมรหัสผ่าน?</h2>
@@ -549,22 +558,23 @@ function forgotPassword(prefill = '') {
 }
 
 function proLogin(creating) {
+  redraw = () => proLogin(creating);
   show(`
-    ${backHeader(creating ? 'New account' : 'Sign in')}
+    ${backHeader(t(creating ? 'New account' : 'Sign in'))}
     ${brandRow()}
     <section class="hero blue small team-hero">
-      <h2>${creating ? 'Create a practitioner account' : 'Practitioner sign in'}</h2>
-      <p>${creating ? 'Choose a name and a PIN of 4 to 8 digits.' : 'Use your name and PIN.'}</p>
+      <h2>${t(creating ? 'Create a practitioner account' : 'Practitioner sign in')}</h2>
+      <p>${t(creating ? 'Choose a name and a PIN of 4 to 8 digits.' : 'Use your name and PIN.')}</p>
       <img class="team" src="art/pro-group.webp" alt="" aria-hidden="true">
     </section>
     <form id="f" class="stack">
-      <label>Your name<input id="name" autocomplete="name" required></label>
-      <label>PIN<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" required></label>
+      <label>${t('Your name')}<input id="name" autocomplete="name" required></label>
+      <label>${t('PIN')}<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" required></label>
       <p id="err" class="error" role="alert"></p>
-      <button class="btn dark big" type="submit">${creating ? 'Create account' : 'Sign in'}</button>
+      <button class="btn dark big" type="submit">${t(creating ? 'Create account' : 'Sign in')}</button>
     </form>
-    <button class="link" id="toggle">${creating ? 'I already have an account' : 'Create a new account'}</button>
-    ${creating ? '' : '<p class="hint center">Demo: <strong>Demo Practitioner</strong>, PIN <strong>1234</strong></p>'}
+    <button class="link" id="toggle">${t(creating ? 'I already have an account' : 'Create a new account')}</button>
+    ${creating ? '' : `<p class="hint center">${t('Demo: {name}, PIN {pin}', { name: '<strong>Demo Practitioner</strong>', pin: '<strong>1234</strong>' })}</p>`}
   `, () => {
     $('#back').onclick = roleScreen;
     $('#toggle').onclick = () => proLogin(!creating);
@@ -572,7 +582,7 @@ function proLogin(creating) {
       e.preventDefault();
       const name = $('#name').value, pin = $('#pin').value;
       const p = creating ? store.addPractitioner(name, pin) : store.findPractitioner(name, pin);
-      if (!p) return ($('#err').textContent = 'Name or PIN is not right.');
+      if (!p) return ($('#err').textContent = t('Name or PIN is not right.'));
       store.current = { role: 'pro', id: p.id };
       proApp(p.id);
     };
@@ -591,7 +601,8 @@ const PRO_TABS = [
 function proApp(pid, tab = 'home') {
   const p = store.practitioner(pid);
   if (!p) return roleScreen();
-  const go = (t) => proApp(pid, t);
+  redraw = () => proApp(pid, tab);
+  const go = (to) => proApp(pid, to);
   if (tab === 'add') return proAddUser(p, go);
   if (tab === 'profile' || tab === 'profile-edit') return proProfile(p, go, tab === 'profile-edit');
   if (tab === 'progress') return proProgress(p, go);
@@ -606,52 +617,52 @@ function proApp(pid, tab = 'home') {
   const attention = stats.map(({ u, s }) => {
     if (!u.program.length) return null;
     const lastS = s.sessions[0];
-    if (!s.last) return { u, why: 'Has a plan but has not started yet' };
+    if (!s.last) return { u, why: t('Has a plan but has not started yet') };
     const days = Math.floor((Date.now() - new Date(s.last)) / DAY);
-    if (days >= 3) return { u, why: `No workout for ${days} days` };
-    if (lastS && !lastS.completed) return { u, why: `Stopped ${exerciseName(lastS.exerciseId)} early ${ago(lastS.date).toLowerCase()}` };
+    if (days >= 3) return { u, why: t('No workout for {n} days', { n: days }) };
+    if (lastS && !lastS.completed) return { u, why: t('Stopped {exercise} early {when}', { exercise: t(exerciseName(lastS.exerciseId)), when: ago(lastS.date).toLowerCase() }) };
     return null;
   }).filter(Boolean);
   const cards = stats.map(({ u, s }, i) => {
-    const status = !s.last ? ['Not started', 'muted'] : Date.now() - new Date(s.last) < 3 * DAY ? ['Active', 'good'] : ['Check in', 'warn'];
-    const program = u.program.map((it) => `${exerciseName(it.exerciseId)} ${it.sets}×${it.reps}`).join(' · ') || 'No plan yet';
+    const status = !s.last ? [t('Not started'), 'muted'] : Date.now() - new Date(s.last) < 3 * DAY ? [t('Active'), 'good'] : [t('Check in'), 'warn'];
+    const program = u.program.map((it) => `${t(exerciseName(it.exerciseId))} ${it.sets}×${it.reps}`).join(' · ') || t('No plan yet');
     return `<button class="card ${tint(i)} user-card" data-user="${u.id}" data-find="${esc((u.name + ' ' + u.code + ' ' + (u.username ?? '')).toLowerCase())}">
       <span class="uc-head">${avatarOf(u, 'lg')}<span class="pill ${status[1]}">${status[0]}</span></span>
       <strong>${esc(u.name)}</strong>
-      <small>${u.age ? esc(u.age) + ' yrs · ' : ''}ID ${esc(u.code)}${u.username ? '' : ' · No account yet'}</small>
+      <small>${u.age ? t('{age} yrs · ', { age: esc(u.age) }) : ''}${t('ID {code}', { code: esc(u.code) })}${u.username ? '' : t(' · No account yet')}</small>
       <small>${esc(program)}</small>
-      <span class="card-foot"><span><small>Last exercised</small><b>${ago(s.last)}</b></span>
-        <span><small>Full reps</small><b>${s.quality ?? '–'}${s.quality != null ? '%' : ''}</b></span></span>
+      <span class="card-foot"><span><small>${t('Last exercised')}</small><b>${ago(s.last)}</b></span>
+        <span><small>${t('Full reps')}</small><b>${s.quality ?? '–'}${s.quality != null ? '%' : ''}</b></span></span>
     </button>`;
   }).join('');
 
   show(`
     <header class="greet">
       ${avatarOf(p, 'lg')}
-      <div><b>Hello, ${esc(firstName(p.name))}</b><small>${todayLabel()}</small></div>
-      <button class="round" id="addTop" aria-label="Add patient">${icon('plus')}</button>
+      <div><b>${t('Hello, {name}', { name: esc(firstName(p.name)) })}</b><small>${todayLabel()}</small></div>
+      <button class="round" id="addTop" aria-label="${t('Add patient')}">${icon('plus')}</button>
     </header>
     <section class="hero purple pro-hero">
       ${proArt('doctor', 'hero-art')}
-      <h2>Your patients</h2>
-      <p>${activeWeek} of ${users.length} exercised this week</p>
+      <h2>${t('Your patients')}</h2>
+      <p>${t('{a} of {b} exercised this week', { a: activeWeek, b: users.length })}</p>
       <div class="faces">${users.slice(0, 3).map((u) => avatarOf(u)).join('')}${users.length > 3 ? `<span class="avatar more">+${users.length - 3}</span>` : ''}</div>
-      <button class="btn dark" id="toProgress">See everyone's progress</button>
+      <button class="btn dark" id="toProgress">${t("See everyone's progress")}</button>
     </section>
     <div class="tiles today-tiles">
-      ${tile('Exercised today', `${doneToday}/${users.length}`, 'green')}
-      ${tile('Need a nudge', attention.length, attention.length ? 'orange' : 'cyan')}
-      ${tile('Check-ups this week', apptsWeek, 'blue')}
+      ${tile(t('Exercised today'), `${doneToday}/${users.length}`, 'green')}
+      ${tile(t('Need a nudge'), attention.length, attention.length ? 'orange' : 'cyan')}
+      ${tile(t('Check-ups this week'), apptsWeek, 'blue')}
     </div>
-    ${attention.length ? `<h2 class="section-title">Needs your attention</h2>
+    ${attention.length ? `<h2 class="section-title">${t('Needs your attention')}</h2>
       <div class="list attention">${attention.map(({ u, why }) =>
         `<button class="list-row" data-user="${u.id}">${avatarOf(u, 'sm')}<span><b>${esc(u.name)}</b><small>${esc(why)}</small></span>${icon('right', 20)}</button>`).join('')}</div>` : ''}
-    ${apptList(upcoming(store.appointmentsFor(pid)).slice(0, 5), { showPatient: true, title: 'Upcoming check-ups' })}
-    <h2 class="section-title">Patients</h2>
-    ${users.length > 2 ? `<label class="search">${icon('users', 22)}<input id="find" type="search" placeholder="Find a patient by name or ID" aria-label="Find a patient" autocomplete="off"></label>` : ''}
-    <div class="stack" id="patientCards">${cards || `<div class="card pink empty-team">${proArt('coach', 'empty-art')}<strong>No patients yet</strong>
-      <small>Add someone with their patient ID, or create a new patient.</small><button class="btn dark" id="addFirst">${icon('plus', 20)} Add a patient</button></div>`}</div>
-    <p class="empty" id="noMatch" hidden>No patient matches that.</p>
+    ${apptList(upcoming(store.appointmentsFor(pid)).slice(0, 5), { showPatient: true, title: t('Upcoming check-ups') })}
+    <h2 class="section-title">${t('Patients')}</h2>
+    ${users.length > 2 ? `<label class="search">${icon('users', 22)}<input id="find" type="search" placeholder="${t('Find a patient by name or ID')}" aria-label="${t('Find a patient')}" autocomplete="off"></label>` : ''}
+    <div class="stack" id="patientCards">${cards || `<div class="card pink empty-team">${proArt('coach', 'empty-art')}<strong>${t('No patients yet')}</strong>
+      <small>${t('Add someone with their patient ID, or create a new patient.')}</small><button class="btn dark" id="addFirst">${icon('plus', 20)} ${t('Add a patient')}</button></div>`}</div>
+    <p class="empty" id="noMatch" hidden>${t('No patient matches that.')}</p>
     ${tabbar(PRO_TABS, 'home')}
   `, () => {
     bindTabs(go);
@@ -671,40 +682,40 @@ function proApp(pid, tab = 'home') {
 // Check-up appointments as list rows. showPatient adds the patient's photo
 // and name (and makes the row open their profile); canDelete adds a remove button.
 function apptList(appts, { showPatient = false, canDelete = false, title = '' } = {}) {
-  if (!appts.length) return title && !showPatient ? `<h2 class="section-title">${title}</h2><p class="empty">No check-ups booked.</p>` : '';
+  if (!appts.length) return title && !showPatient ? `<h2 class="section-title">${title}</h2><p class="empty">${t('No check-ups booked.')}</p>` : '';
   return `${title ? `<h2 class="section-title">${title}</h2>` : ''}<div class="list">${appts.map((a) => {
     const u = store.user(a.userId);
     const lead = showPatient ? avatarOf(u, 'sm') : icon('calendar');
-    const body = `<span><b>${showPatient ? esc(u?.name ?? '') + ' · ' : ''}${fmtAppt(a)}</b><small>${esc([a.place, a.note].filter(Boolean).join(' · ') || 'Check-up')}</small></span>`;
+    const body = `<span><b>${showPatient ? esc(u?.name ?? '') + ' · ' : ''}${fmtAppt(a)}</b><small>${esc([a.place, a.note].filter(Boolean).join(' · ') || t('Check-up'))}</small></span>`;
     if (showPatient) return `<button class="list-row" data-user="${a.userId}">${lead}${body}${icon('right', 20)}</button>`;
-    return `<div class="list-row">${lead}${body}${canDelete ? `<button class="link danger-text" data-del-appt="${a.id}">Cancel</button>` : ''}</div>`;
+    return `<div class="list-row">${lead}${body}${canDelete ? `<button class="link danger-text" data-del-appt="${a.id}">${t('Cancel')}</button>` : ''}</div>`;
   }).join('')}</div>`;
 }
 
 function proAddUser(p, go) {
   show(`
-    <header class="topbar"><span class="round-spacer"></span><h1>Add patient</h1><span class="round-spacer"></span></header>
+    <header class="topbar"><span class="round-spacer"></span><h1>${t('Add patient')}</h1><span class="round-spacer"></span></header>
     <form id="linkForm" class="card cyan stack link-card">
-      <strong>Add by patient ID</strong>
-      <small>Patients who signed up themselves have a 4-digit patient ID. Ask them for it.</small>
-      <input id="linkId" class="pid-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" aria-label="Patient ID" required>
+      <strong>${t('Add by patient ID')}</strong>
+      <small>${t('Patients who signed up themselves have a 4-digit patient ID. Ask them for it.')}</small>
+      <input id="linkId" class="pid-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••" aria-label="${t('Patient ID')}" required>
       <p id="linkErr" class="error" role="alert"></p>
-      <button class="btn dark" type="submit" id="linkGo">${icon('plus', 20)} Add patient</button>
+      <button class="btn dark" type="submit" id="linkGo">${icon('plus', 20)} ${t('Add patient')}</button>
     </form>
     <section class="hero green small pro-banner">${proArt('tablet', 'banner-art')}
-      <h2>New patient</h2>
-      <p>For someone without an account. They get a patient ID, and can sign up later with it to choose their own username and password.</p>
+      <h2>${t('New patient')}</h2>
+      <p>${t('For someone without an account. They get a patient ID, and can sign up later with it to choose their own username and password.')}</p>
     </section>
     <form id="addForm" class="stack">
       <label class="photo-pick"><span id="photoPreview">${avatar('+', 'xl')}</span>
-        <span><b>Add a photo</b><small>Optional. Helps you recognise them.</small></span>
+        <span><b>${t('Add a photo')}</b><small>${t('Optional. Helps you recognise them.')}</small></span>
         <input id="uPhoto" type="file" accept="image/*" hidden></label>
       <p id="photoErr" class="error" role="alert"></p>
-      <label>Name<input id="uName" required></label>
-      <label>Age<input id="uAge" type="number" min="1" max="100" inputmode="numeric"></label>
-      <label>Phone<input id="uPhone" type="tel" autocomplete="off"></label>
-      <label>Notes<textarea id="uNotes" rows="3" placeholder="Health conditions, mobility aids…"></textarea></label>
-      <button class="btn dark big" type="submit">Add patient</button>
+      <label>${t('Name')}<input id="uName" required></label>
+      <label>${t('Age')}<input id="uAge" type="number" min="1" max="100" inputmode="numeric"></label>
+      <label>${t('Phone')}<input id="uPhone" type="tel" autocomplete="off"></label>
+      <label>${t('Notes')}<textarea id="uNotes" rows="3" placeholder="${t('Health conditions, mobility aids…')}"></textarea></label>
+      <button class="btn dark big" type="submit">${t('Add patient')}</button>
     </form>
     ${tabbar(PRO_TABS, 'add')}
   `, () => {
@@ -724,7 +735,7 @@ function proAddUser(p, go) {
     $('#linkForm').onsubmit = async (e) => {
       e.preventDefault();
       const code = $('#linkId').value.trim();
-      if (!isPatientId(code)) return ($('#linkErr').textContent = 'The patient ID is 4 digits.');
+      if (!isPatientId(code)) return ($('#linkErr').textContent = t('The patient ID is 4 digits.'));
       let r = store.linkPatient(p.id, code);
       if (r.error && !store.userByCode(code) && authOnline) {
         const found = await busy($('#linkGo'), () => findOnlinePatient(code));
@@ -749,44 +760,44 @@ function proProfile(p, go, editing = false) {
   const week = all.filter((s) => Date.now() - new Date(s.date) < 7 * DAY);
   const details = `
     <div class="list details">
-      ${listRow('trophy', 'Role', esc(p.role || 'Health practitioner'))}
-      ${listRow('home', 'Clinic', esc(p.clinic || 'Not set'))}
-      ${listRow('note', 'Phone', esc(p.phone || 'Not set'))}
-      ${listRow('user', 'Email', esc(p.email || 'Not set'))}
+      ${listRow('trophy', t('Role'), esc(p.role || t('Health practitioner')))}
+      ${listRow('home', t('Clinic'), esc(p.clinic || t('Not set')))}
+      ${listRow('note', t('Phone'), esc(p.phone || t('Not set')))}
+      ${listRow('user', t('Email'), esc(p.email || t('Not set')))}
     </div>`;
   const form = `
     <form id="proForm" class="stack sheet">
-      <label>Name<input id="prName" required value="${esc(p.name)}"></label>
-      <label>Role<input id="prRole" placeholder="Physiotherapist" value="${esc(p.role ?? '')}"></label>
-      <label>Clinic<input id="prClinic" value="${esc(p.clinic ?? '')}"></label>
-      <label>Phone<input id="prPhone" type="tel" value="${esc(p.phone ?? '')}"></label>
-      <label>Email<input id="prEmail" type="email" value="${esc(p.email ?? '')}"></label>
-      <label>New PIN <small>(leave blank to keep your PIN)</small><input id="prPin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="new-password"></label>
-      <p class="hint">You sign in with your name and PIN, so remember them if you change them.</p>
+      <label>${t('Name')}<input id="prName" required value="${esc(p.name)}"></label>
+      <label>${t('Role')}<input id="prRole" placeholder="${t('Physiotherapist')}" value="${esc(p.role ?? '')}"></label>
+      <label>${t('Clinic')}<input id="prClinic" value="${esc(p.clinic ?? '')}"></label>
+      <label>${t('Phone')}<input id="prPhone" type="tel" value="${esc(p.phone ?? '')}"></label>
+      <label>${t('Email')}<input id="prEmail" type="email" value="${esc(p.email ?? '')}"></label>
+      <label>${t('New PIN')} <small>${t('(leave blank to keep your PIN)')}</small><input id="prPin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="new-password"></label>
+      <p class="hint">${t('You sign in with your name and PIN, so remember them if you change them.')}</p>
       <small class="video-err" id="proErr"></small>
-      <div class="row"><button class="btn dark" type="submit">Save details</button><button class="btn ghost" type="button" id="cancelPro">Cancel</button></div>
+      <div class="row"><button class="btn dark" type="submit">${t('Save details')}</button><button class="btn ghost" type="button" id="cancelPro">${t('Cancel')}</button></div>
     </form>`;
   show(`
-    <header class="topbar"><span class="round-spacer"></span><h1>Profile</h1><span class="round-spacer"></span></header>
+    <header class="topbar"><span class="round-spacer"></span><h1>${t('Profile')}</h1><span class="round-spacer"></span></header>
     <div class="profile-head">
-      <label class="photo-edit" aria-label="Change your photo">${avatarOf(p, 'xl')}<span class="cam">${icon('camera', 14)}</span>
+      <label class="photo-edit" aria-label="${t('Change your photo')}">${avatarOf(p, 'xl')}<span class="cam">${icon('camera', 14)}</span>
         <input id="proPhoto" type="file" accept="image/*" hidden></label>
-      <div><b>${esc(p.name)}</b><small>${esc(p.role || 'Health practitioner')}</small></div>
+      <div><b>${esc(p.name)}</b><small>${esc(p.role || t('Health practitioner'))}</small></div>
     </div>
     <small class="video-err" id="photoErr"></small>
     <div class="tiles">
-      ${tile('Patients', users.length, 'green')}
-      ${tile('Workouts/wk', week.length, 'cyan')}
-      ${tile('Reps/wk', week.reduce((n, s) => n + s.reps, 0), 'orange')}
+      ${tile(t('Patients'), users.length, 'green')}
+      ${tile(t('Workouts/wk'), week.length, 'cyan')}
+      ${tile(t('Reps/wk'), week.reduce((n, s) => n + s.reps, 0), 'orange')}
     </div>
-    <div class="row between"><h2 class="section-title">Your details</h2>${editing ? '' : '<button class="btn ghost" id="editPro">Edit</button>'}</div>
+    <div class="row between"><h2 class="section-title">${t('Your details')}</h2>${editing ? '' : `<button class="btn ghost" id="editPro">${t('Edit')}</button>`}</div>
     ${editing ? form : details}
-    <section class="card blue team-card">${proArt('coach', 'tc-art')}<strong>MoveWell care team</strong>
-      <small>Plans you assign appear on your patients' phones straight away. Their reps and check-ups show here.</small></section>
+    <section class="card blue team-card">${proArt('coach', 'tc-art')}<strong>${t('MoveWell care team')}</strong>
+      <small>${t("Plans you assign appear on your patients' phones straight away. Their reps and check-ups show here.")}</small></section>
     <div class="list">
-      ${listRow('users', 'Your patients', `${users.length} ${users.length === 1 ? 'person' : 'people'}`, 'id="toUsers"')}
-      ${listRow('chart', 'Patients progress', 'Everyone on one page', 'id="toProgress"')}
-      ${listRow('logout', 'Sign out', 'Return to the start screen', 'id="out"')}
+      ${listRow('users', t('Your patients'), tn(users.length, '{n} person', '{n} people'), 'id="toUsers"')}
+      ${listRow('chart', t('Patients progress'), t('Everyone on one page'), 'id="toProgress"')}
+      ${listRow('logout', t('Sign out'), t('Return to the start screen'), 'id="out"')}
     </div>
     ${tabbar(PRO_TABS, 'profile')}
   `, () => {
@@ -827,6 +838,7 @@ function proProfile(p, go, editing = false) {
 
 // Everyone's progress on one page. Each photo opens that patient's profile.
 function proProgress(p, go, sort = 'attention') {
+  redraw = () => proProgress(p, go, sort);
   const users = store.usersOf(p.id);
   const rows = users.map((u) => ({ u, s: userStats(u.id) }));
   if (sort === 'name') rows.sort((a, b) => a.u.name.localeCompare(b.u.name));
@@ -840,41 +852,41 @@ function proProgress(p, go, sort = 'attention') {
     const level = s.planPct == null ? 'muted' : pct >= 70 ? 'good' : pct >= 30 ? 'mid' : 'low';
     return `<article class="card ${tint(i)} prog-card">
       <div class="pc-head">
-        <button class="photo-link" data-user="${u.id}" aria-label="Open ${esc(u.name)}'s profile">${avatarOf(u, 'xl')}</button>
+        <button class="photo-link" data-user="${u.id}" aria-label="${t("Open {name}'s profile", { name: esc(u.name) })}">${avatarOf(u, 'xl')}</button>
         <div class="pc-name"><button class="name-link" data-user="${u.id}">${esc(u.name)}</button>
-          <small>${u.age ? esc(u.age) + ' yrs · ' : ''}${s.last ? 'Last exercised ' + ago(s.last).toLowerCase() : 'Not exercised yet'}</small></div>
+          <small>${u.age ? t('{age} yrs · ', { age: esc(u.age) }) : ''}${s.last ? t('Last exercised {when}', { when: ago(s.last).toLowerCase() }) : t('Not exercised yet')}</small></div>
       </div>
-      <div class="pc-bar"><span><small>Plan done, last 7 days</small><b>${s.planPct != null ? pct + '%' : 'No plan'}</b></span>
+      <div class="pc-bar"><span><small>${t('Plan done, last 7 days')}</small><b>${s.planPct != null ? pct + '%' : t('No plan')}</b></span>
         <div class="pbar ${level}" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div></div>
-      <div class="pc-days" aria-label="Days exercised in the last 7 days">${s.last7.map((d) =>
-        `<span class="${d.done ? 'on' : ''}"><i></i><small>${d.date.toLocaleDateString(undefined, { weekday: 'narrow' })}</small></span>`).join('')}</div>
+      <div class="pc-days" aria-label="${t('Days exercised in the last 7 days')}">${s.last7.map((d) =>
+        `<span class="${d.done ? 'on' : ''}"><i></i><small>${d.date.toLocaleDateString(locale(), { weekday: 'narrow' })}</small></span>`).join('')}</div>
       <div class="pc-stats">
-        <span><b>${s.weekReps}</b><small>Reps</small></span>
-        <span><b>${s.quality != null ? s.quality + '%' : '–'}</b><small>Full range</small></span>
-        <span><b>${s.bestSquat != null ? s.bestSquat + '°' : '–'}</b><small>Best squat</small></span>
+        <span><b>${s.weekReps}</b><small>${t('Reps')}</small></span>
+        <span><b>${s.quality != null ? s.quality + '%' : '–'}</b><small>${t('Full range')}</small></span>
+        <span><b>${s.bestSquat != null ? s.bestSquat + '°' : '–'}</b><small>${t('Best squat')}</small></span>
       </div>
     </article>`;
   }).join('');
 
   show(`
-    <header class="topbar"><span class="round-spacer"></span><h1>Patients progress</h1><span class="round-spacer"></span></header>
+    <header class="topbar"><span class="round-spacer"></span><h1>${t('Patients progress')}</h1><span class="round-spacer"></span></header>
     <section class="hero cyan small pro-banner">${proArt('clipboard', 'banner-art')}
-      <h2>How everyone is doing</h2><p>Plan done in the last 7 days, newest first by who needs help.</p></section>
+      <h2>${t('How everyone is doing')}</h2><p>${t('Plan done in the last 7 days, newest first by who needs help.')}</p></section>
     <div class="tiles">
-      ${tile('Patients', users.length, 'green')}
-      ${tile('Active this week', `${active}/${users.length}`, 'cyan')}
-      ${tile('Avg plan done', avgPlan != null ? avgPlan + '%' : '–', 'orange')}
+      ${tile(t('Patients'), users.length, 'green')}
+      ${tile(t('Active this week'), `${active}/${users.length}`, 'cyan')}
+      ${tile(t('Avg plan done'), avgPlan != null ? avgPlan + '%' : '–', 'orange')}
     </div>
     ${users.length ? `<div class="face-strip">${rows.map(({ u }) =>
-      `<button class="photo-link" data-user="${u.id}" aria-label="Open ${esc(u.name)}'s profile">${avatarOf(u, 'lg')}<small>${esc(firstName(u.name))}</small></button>`).join('')}</div>` : ''}
+      `<button class="photo-link" data-user="${u.id}" aria-label="${t("Open {name}'s profile", { name: esc(u.name) })}">${avatarOf(u, 'lg')}<small>${esc(firstName(u.name))}</small></button>`).join('')}</div>` : ''}
     <div class="row between">
-      <h2 class="section-title">Everyone</h2>
-      <div class="seg" role="group" aria-label="Sort">
-        <button data-sort="attention" aria-pressed="${sort === 'attention'}">Needs attention</button>
-        <button data-sort="name" aria-pressed="${sort === 'name'}">A–Z</button>
+      <h2 class="section-title">${t('Everyone')}</h2>
+      <div class="seg" role="group" aria-label="${t('Sort')}">
+        <button data-sort="attention" aria-pressed="${sort === 'attention'}">${t('Needs attention')}</button>
+        <button data-sort="name" aria-pressed="${sort === 'name'}">${t('A–Z')}</button>
       </div>
     </div>
-    <div class="stack">${cards || '<p class="empty">No patients yet. Tap + to add one.</p>'}</div>
+    <div class="stack">${cards || `<p class="empty">${t('No patients yet. Tap + to add one.')}</p>`}</div>
     ${tabbar(PRO_TABS, 'progress')}
   `, () => {
     bindTabs(go);
@@ -886,6 +898,7 @@ function proProgress(p, go, sort = 'attention') {
 function userDetail(pid, uidv, from = 'home', editing = false) {
   const u = store.user(uidv);
   if (!u) return proApp(pid, from);
+  redraw = () => userDetail(pid, uidv, from, editing);
   let draft = structuredClone(u.program);
   const s = userStats(u.id);
   const appts = store.appointmentsOf(u.id);
@@ -893,8 +906,8 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
 
   const history = s.sessions.slice(0, 20).map((x) => listRow(
     'activity',
-    `${esc(exerciseName(x.exerciseId))}${x.completed ? '' : ' <span class="pill warn">Stopped</span>'}`,
-    `${fmtDate(x.date)} · ${x.reps}/${x.targetSets * x.targetReps} reps · ${x.partials} not counted · best ${x.bestAngle != null ? Math.round(x.bestAngle) + '°' : '–'} · ${minutes(x.durationSec)}`,
+    `${esc(t(exerciseName(x.exerciseId)))}${x.completed ? '' : ` <span class="pill warn">${t('Stopped')}</span>`}`,
+    t('{date} · {r}/{t} reps · {p} not counted · best {angle} · {min}', { date: fmtDate(x.date), r: x.reps, t: x.targetSets * x.targetReps, p: x.partials, angle: x.bestAngle != null ? Math.round(x.bestAngle) + '°' : '–', min: minutes(x.durationSec) }),
   )).join('');
 
   // The next two weeks, day by day: planned exercises and check-ups.
@@ -904,78 +917,78 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
     const dayAppts = appts.filter((a) => a.date === ymd(d));
     if (!items.length && !dayAppts.length) return '';
     return `<div class="ahead-row ${i === 0 ? 'today' : ''}">
-      <span class="ahead-day"><b>${i === 0 ? 'Today' : dayName(d)}</b><small>${d.getDate()}</small></span>
-      <span class="ahead-items">${items.map((it, k) => `<span class="pill ${tint(u.program.indexOf(it))}">${exerciseName(it.exerciseId)} ${it.sets}×${it.reps}</span>`).join('')}
-        ${dayAppts.map((a) => `<span class="pill appt">Check-up ${a.time ? esc(a.time) : ''}</span>`).join('')}</span>
+      <span class="ahead-day"><b>${i === 0 ? t('Today') : dayName(d)}</b><small>${d.getDate()}</small></span>
+      <span class="ahead-items">${items.map((it, k) => `<span class="pill ${tint(u.program.indexOf(it))}">${t(exerciseName(it.exerciseId))} ${it.sets}×${it.reps}</span>`).join('')}
+        ${dayAppts.map((a) => `<span class="pill appt">${t('Check-up {time}', { time: a.time ? esc(a.time) : '' })}</span>`).join('')}</span>
     </div>`;
   }).join('');
 
   const profileView = `
     <div class="list details">
-      ${listRow('user', 'Account', u.username ? `Username ${esc(u.username)}${u.pinLogin ? ` · password ${esc(u.code)} (their patient ID)` : ''}` : `No account yet. They can sign up with patient ID ${esc(u.code)}.`)}
-      ${u.passHash || u.pinLogin ? listRow('lock', 'Set a new password', 'If they forgot theirs', 'id="setPw"') : ''}
-      ${listRow('user', 'Age', u.age ? esc(u.age) + ' years old' : 'Not set')}
-      ${listRow('note', 'Phone', esc(u.phone || 'Not set'))}
-      ${listRow('activity', 'Notes', esc(u.notes || 'None'))}
+      ${listRow('user', t('Account'), u.username ? t('Username {u}', { u: esc(u.username) }) + (u.pinLogin ? t(' · password {code} (their patient ID)', { code: esc(u.code) }) : '') : t('No account yet. They can sign up with patient ID {code}.', { code: esc(u.code) }))}
+      ${u.passHash || u.pinLogin ? listRow('lock', t('Set a new password'), t('If they forgot theirs'), 'id="setPw"') : ''}
+      ${listRow('user', t('Age'), u.age ? t('{n} years old', { n: esc(u.age) }) : t('Not set'))}
+      ${listRow('note', t('Phone'), esc(u.phone || t('Not set')))}
+      ${listRow('activity', t('Notes'), esc(u.notes || t('None')))}
     </div>`;
   const profileForm = `
     <form id="profileForm" class="stack sheet">
-      <label>Name<input id="pName" required value="${esc(u.name)}"></label>
-      <label>Age<input id="pAge" type="number" min="1" max="100" inputmode="numeric" value="${esc(u.age ?? '')}"></label>
-      <label>Phone<input id="pPhone" type="tel" value="${esc(u.phone ?? '')}"></label>
-      <label>Notes<textarea id="pNotes" rows="3" placeholder="Health conditions, mobility aids…">${esc(u.notes)}</textarea></label>
-      <div class="row"><button class="btn dark" type="submit">Save details</button><button class="btn ghost" type="button" id="cancelEdit">Cancel</button></div>
+      <label>${t('Name')}<input id="pName" required value="${esc(u.name)}"></label>
+      <label>${t('Age')}<input id="pAge" type="number" min="1" max="100" inputmode="numeric" value="${esc(u.age ?? '')}"></label>
+      <label>${t('Phone')}<input id="pPhone" type="tel" value="${esc(u.phone ?? '')}"></label>
+      <label>${t('Notes')}<textarea id="pNotes" rows="3" placeholder="${t('Health conditions, mobility aids…')}">${esc(u.notes)}</textarea></label>
+      <div class="row"><button class="btn dark" type="submit">${t('Save details')}</button><button class="btn ghost" type="button" id="cancelEdit">${t('Cancel')}</button></div>
     </form>`;
 
   show(`
-    ${backHeader('Patient')}
+    ${backHeader(t('Patient'))}
     <div class="profile-head">
-      <label class="photo-edit" aria-label="Change photo">${avatarOf(u, 'xl')}<span class="cam">${icon('camera', 14)}</span>
+      <label class="photo-edit" aria-label="${t('Change photo')}">${avatarOf(u, 'xl')}<span class="cam">${icon('camera', 14)}</span>
         <input id="photo" type="file" accept="image/*" hidden></label>
-      <div><b>${esc(u.name)}</b><small>${u.age ? esc(u.age) + ' years old' : 'Age not set'}</small></div>
-      <div class="code-chip"><small>Patient ID</small><b>${esc(u.code)}</b></div>
+      <div><b>${esc(u.name)}</b><small>${u.age ? t('{n} years old', { n: esc(u.age) }) : t('Age not set')}</small></div>
+      <div class="code-chip"><small>${t('Patient ID')}</small><b>${esc(u.code)}</b></div>
     </div>
     <div class="tiles">
-      ${tile('Last active', ago(s.last), 'green')}
-      ${tile('Plan, 7 days', s.planPct != null ? s.planPct + '%' : '–', 'cyan')}
-      ${tile('Full range', s.quality != null ? s.quality + '%' : '–', 'orange')}
+      ${tile(t('Last active'), ago(s.last), 'green')}
+      ${tile(t('Plan, 7 days'), s.planPct != null ? s.planPct + '%' : '–', 'cyan')}
+      ${tile(t('Full range'), s.quality != null ? s.quality + '%' : '–', 'orange')}
     </div>
 
-    <div class="row between"><h2 class="section-title">Profile</h2>${editing ? '' : '<button class="btn ghost" id="editProfile">Edit</button>'}</div>
+    <div class="row between"><h2 class="section-title">${t('Profile')}</h2>${editing ? '' : `<button class="btn ghost" id="editProfile">${t('Edit')}</button>`}</div>
     ${editing ? profileForm : profileView}
 
-    <h2 class="section-title">Next 2 weeks</h2>
-    <div class="ahead sheet">${ahead || '<p class="empty">Nothing planned. Add exercises below and choose their days.</p>'}</div>
+    <h2 class="section-title">${t('Next 2 weeks')}</h2>
+    <div class="ahead sheet">${ahead || `<p class="empty">${t('Nothing planned. Add exercises below and choose their days.')}</p>`}</div>
 
-    <div class="row between plan-head"><h2 class="section-title">Plan <span class="count-pill" id="planCount"></span></h2>
+    <div class="row between plan-head"><h2 class="section-title">${t('Plan')} <span class="count-pill" id="planCount"></span></h2>
       <button class="link" id="toggleAll" type="button"></button></div>
-    <p class="hint">Tap an exercise to open its setup. Tap again to fold it away.</p>
+    <p class="hint">${t('Tap an exercise to open its setup. Tap again to fold it away.')}</p>
     <div id="program" class="stack"></div>
     <div class="row">
-      <button class="btn ghost" id="addEx">${icon('plus', 20)} Add exercise</button>
-      <button class="btn dark" id="saveProg">Save plan</button>
+      <button class="btn ghost" id="addEx">${icon('plus', 20)} ${t('Add exercise')}</button>
+      <button class="btn dark" id="saveProg">${t('Save plan')}</button>
     </div>
     <p id="saved" class="ok" role="status"></p>
 
-    ${apptList(upcoming(appts), { canDelete: true, title: 'Check-ups' })}
+    ${apptList(upcoming(appts), { canDelete: true, title: t('Check-ups') })}
     <form id="apptForm" class="sheet stack appt-form">
-      <b>Book a check-up</b>
+      <b>${t('Book a check-up')}</b>
       <div class="grid2">
-        <label>Date<input id="aDate" type="date" min="${ymd()}" required></label>
-        <label>Time<input id="aTime" type="time" required value="10:00"></label>
+        <label>${t('Date')}<input id="aDate" type="date" min="${ymd()}" required></label>
+        <label>${t('Time')}<input id="aTime" type="time" required value="10:00"></label>
       </div>
-      <label>Place<input id="aPlace" placeholder="Clinic, room 2"></label>
-      <label>What it's for<input id="aNote" placeholder="Review progress"></label>
-      <button class="btn dark" type="submit">${icon('plus', 20)} Add check-up</button>
+      <label>${t('Place')}<input id="aPlace" placeholder="${t('Clinic, room 2')}"></label>
+      <label>${t("What it's for")}<input id="aNote" placeholder="${t('Review progress')}"></label>
+      <button class="btn dark" type="submit">${icon('plus', 20)} ${t('Add check-up')}</button>
     </form>
 
-    <h2 class="section-title">Calendar</h2>
+    <h2 class="section-title">${t('Calendar')}</h2>
     <section class="sheet" id="cal"></section>
 
-    <h2 class="section-title">History</h2>
-    <div class="list">${history || '<p class="empty">No sessions yet.</p>'}</div>
+    <h2 class="section-title">${t('History')}</h2>
+    <div class="list">${history || `<p class="empty">${t('No sessions yet.')}</p>`}</div>
 
-    <button class="btn danger" id="del">${icon('trash', 20)} Remove patient</button>
+    <button class="btn danger" id="del">${icon('trash', 20)} ${t('Remove patient')}</button>
   `, () => {
     $('#back').onclick = () => proApp(pid, from);
     $('#photo').onchange = async (e) => {
@@ -1003,20 +1016,20 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
     } else {
       $('#editProfile').onclick = () => reopen(true);
       if (u.passHash || u.pinLogin) $('#setPw').onclick = () => openSheet(`
-        <h2>New password for ${esc(firstName(u.name))}</h2>
+        <h2>${t('New password for {name}', { name: esc(firstName(u.name)) })}</h2>
         <form id="pwForm" class="stack">
-          <label>New password<input id="npw" autocomplete="off" minlength="${MIN_PASSWORD}" required></label>
-          <p class="hint">Tell ${esc(firstName(u.name))} this password. They sign in with username <b>${esc(u.username)}</b>.</p>
+          <label>${t('New password')}<input id="npw" autocomplete="off" minlength="${MIN_PASSWORD}" required></label>
+          <p class="hint">${t('Tell {name} this password. They sign in with username {u}.', { name: esc(firstName(u.name)), u: `<b>${esc(u.username)}</b>` })}</p>
           <p id="pwErr" class="error" role="alert"></p>
-          <button class="btn dark big" type="submit">Save password</button>
+          <button class="btn dark big" type="submit">${t('Save password')}</button>
         </form>`, (sheet) => {
         sheet.querySelector('#pwForm').onsubmit = async (e) => {
           e.preventDefault();
           const pw = sheet.querySelector('#npw').value;
-          if (pw.length < MIN_PASSWORD) return (sheet.querySelector('#pwErr').textContent = `At least ${MIN_PASSWORD} characters.`);
+          if (pw.length < MIN_PASSWORD) return (sheet.querySelector('#pwErr').textContent = t('At least {n} characters.', { n: MIN_PASSWORD }));
           await store.setPassword(u.id, pw);
           closeSheet();
-          $('#saved').textContent = `New password saved for ${u.name}.`;
+          $('#saved').textContent = t('New password saved for {name}.', { name: u.name });
           $('#saved').scrollIntoView({ block: 'center' });
         };
       });
@@ -1038,7 +1051,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
     const open = new Set();
     const planSummary = (item) => {
       const ex = EXERCISES[item.exerciseId];
-      return `${item.sets} × ${item.reps} reps · ${targetText(ex, item.target)} · ${scheduleText(item)}`;
+      return `${t('{s} × {r} reps', { s: item.sets, r: item.reps })} · ${targetText(ex, item.target)} · ${scheduleText(item)}`;
     };
     const refreshHead = (i) => {
       const el = $(`#program [data-i="${i}"] .acc-sum`);
@@ -1053,9 +1066,9 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
       updateToggleAll();
     };
     const updateToggleAll = () => {
-      $('#planCount').textContent = `${draft.length} ${draft.length === 1 ? 'exercise' : 'exercises'}`;
+      $('#planCount').textContent = tn(draft.length, '{n} exercise', '{n} exercises');
       const anyOpen = draft.some((it) => open.has(it.id));
-      $('#toggleAll').textContent = anyOpen ? 'Fold all' : 'Open all';
+      $('#toggleAll').textContent = anyOpen ? t('Fold all') : t('Open all');
       $('#toggleAll').hidden = !draft.length;
     };
     const renderProgram = () => {
@@ -1066,40 +1079,40 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
         return `<div class="card ${tint(i)} prog-item acc ${isOpen ? 'open' : ''}" data-i="${i}">
           <button type="button" class="acc-head" aria-expanded="${isOpen}" aria-controls="acc-${i}">
             <span class="acc-num">${i + 1}</span>${figure(item.exerciseId, 'mini')}
-            <span class="acc-title"><b>${esc(ex.name)}</b><small class="acc-sum">${esc(planSummary(item))}</small></span>
+            <span class="acc-title"><b>${esc(t(ex.name))}</b><small class="acc-sum">${esc(planSummary(item))}</small></span>
             <span class="acc-chev" aria-hidden="true">${icon('right', 22)}</span>
           </button>
           <div class="acc-body" id="acc-${i}"><div class="acc-inner">
           <div class="prog-top">
-            <label>Exercise<select data-f="exerciseId">
-              ${Object.values(EXERCISES).map((e) => `<option value="${e.id}" ${e.id === item.exerciseId ? 'selected' : ''}>${e.name}</option>`).join('')}
+            <label>${t('Exercise')}<select data-f="exerciseId">
+              ${Object.values(EXERCISES).map((e) => `<option value="${e.id}" ${e.id === item.exerciseId ? 'selected' : ''}>${t(e.name)}</option>`).join('')}
             </select></label></div>
-          <small class="ex-about">${esc(ex.about)}</small>
+          <small class="ex-about">${esc(t(ex.about))}</small>
           <div class="grid3">
-            <label>Sets<input type="number" min="1" max="10" data-f="sets" value="${item.sets}"></label>
-            <label>Reps<input type="number" min="1" max="50" data-f="reps" value="${item.reps}"></label>
-            <label>${ex.targetLabel} ${ex.direction < 0 ? '≤' : '≥'}<input type="number" min="${ex.targetRange[0]}" max="${ex.targetRange[1]}" data-f="target" value="${item.target}"></label>
+            <label>${t('Sets')}<input type="number" min="1" max="10" data-f="sets" value="${item.sets}"></label>
+            <label>${t('Reps')}<input type="number" min="1" max="50" data-f="reps" value="${item.reps}"></label>
+            <label>${t(ex.targetLabel)} ${ex.direction < 0 ? '≤' : '≥'}<input type="number" min="${ex.targetRange[0]}" max="${ex.targetRange[1]}" data-f="target" value="${item.target}"></label>
           </div>
-          <label>Counting
+          <label>${t('Counting')}
             <select data-f="level">${Object.entries(STRICTNESS).map(([k, v]) =>
-              `<option value="${k}" ${k === (item.level ?? 'standard') ? 'selected' : ''}>${v.label}: hold ${v.holdMs / 1000}s, at least ${v.minRepMs / 1000}s per rep</option>`).join('')}
-              <option value="custom" ${item.level === 'custom' ? 'selected' : ''}>Custom: set each rule yourself</option></select></label>
+              `<option value="${k}" ${k === (item.level ?? 'standard') ? 'selected' : ''}>${t('{level}: hold {h}s, at least {m}s per rep', { level: t(v.label), h: v.holdMs / 1000, m: v.minRepMs / 1000 })}</option>`).join('')}
+              <option value="custom" ${item.level === 'custom' ? 'selected' : ''}>${t('Custom: set each rule yourself')}</option></select></label>
           ${item.level === 'custom' ? customEditor(ex, item) : ''}
-          <fieldset class="days"><legend>Days</legend>
-            ${ALL_DAYS.map((d) => `<button type="button" class="day-chip" data-day="${d}" aria-pressed="${days.includes(d)}" aria-label="${dayName(new Date(2024, 0, 7 + d), true)}">${WEEKDAY_LETTERS[d]}</button>`).join('')}
+          <fieldset class="days"><legend>${t('Days')}</legend>
+            ${ALL_DAYS.map((d) => `<button type="button" class="day-chip" data-day="${d}" aria-pressed="${days.includes(d)}" aria-label="${dayName(new Date(2024, 0, 7 + d), true)}">${weekdayLetters()[d]}</button>`).join('')}
           </fieldset>
           <div class="grid2">
-            <label>Starts<input type="date" data-f="startDate" value="${esc(item.startDate ?? '')}"></label>
-            <label>Ends<input type="date" data-f="endDate" value="${esc(item.endDate ?? '')}"></label>
+            <label>${t('Starts')}<input type="date" data-f="startDate" value="${esc(item.startDate ?? '')}"></label>
+            <label>${t('Ends')}<input type="date" data-f="endDate" value="${esc(item.endDate ?? '')}"></label>
           </div>
-          <label>Instruction video link <small>(YouTube, Vimeo or .mp4)</small>
+          <label>${t('Instruction video link')} <small>${t('(YouTube, Vimeo or .mp4)')}</small>
             <input type="url" inputmode="url" data-f="video" value="${esc(item.video ?? EXERCISES[item.exerciseId].video ?? '')}" placeholder="https://youtu.be/…"></label>
           <small class="video-err" data-err="${i}"></small>
-          <div class="row between"><small>${ex.jointLabel} target, ${ex.targetRange[0]}–${ex.targetRange[1]}°</small>
-          <button class="link danger-text" data-remove="${i}">Remove</button></div>
+          <div class="row between"><small>${t('{joint} target, {a}–{b}°', { joint: t(ex.jointLabel), a: ex.targetRange[0], b: ex.targetRange[1] })}</small>
+          <button class="link danger-text" data-remove="${i}">${t('Remove')}</button></div>
           </div></div>
         </div>`;
-      }).join('') || '<p class="empty">No exercises assigned.</p>';
+      }).join('') || `<p class="empty">${t('No exercises assigned.')}</p>`;
       updateToggleAll();
       $$('#program .acc-head').forEach((h) => (h.onclick = () => {
         const i = Number(h.closest('[data-i]').dataset.i);
@@ -1119,7 +1132,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
           } else if (f === 'video') {
             const ok = !el.value.trim() || parseVideo(el.value);
             draft[i].video = ok ? el.value.trim() : draft[i].video;
-            $(`[data-err="${i}"]`).textContent = ok ? '' : 'That link does not look like a video. Paste a YouTube, Vimeo or .mp4 link.';
+            $(`[data-err="${i}"]`).textContent = ok ? '' : t('That link does not look like a video. Paste a YouTube, Vimeo or .mp4 link.');
           } else if (f === 'level') {
             // Start custom rules from whatever the item was counting with.
             if (el.value === 'custom' && !draft[i].custom) draft[i].custom = rulesToCustom(ex0(i), draft[i]);
@@ -1182,10 +1195,10 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
     };
     $('#saveProg').onclick = () => {
       const bad = draft.find((it) => it.startDate && it.endDate && it.endDate < it.startDate);
-      if (bad) return ($('#saved').textContent = `${exerciseName(bad.exerciseId)}: the end date is before the start date.`);
+      if (bad) return ($('#saved').textContent = t('{exercise}: the end date is before the start date.', { exercise: t(exerciseName(bad.exerciseId)) }));
       store.updateUser(u.id, { program: structuredClone(draft) });
       reopen(editing);
-      $('#saved').textContent = `Saved. ${u.name} will see this plan next time they open the app.`;
+      $('#saved').textContent = t('Saved. {name} will see this plan next time they open the app.', { name: u.name });
       $('#saved').scrollIntoView({ block: 'center' });
     };
     $('#apptForm').onsubmit = (e) => {
@@ -1201,10 +1214,10 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
       reopen(editing);
     };
     $$('[data-del-appt]').forEach((b) => (b.onclick = () => {
-      if (confirm('Cancel this check-up?')) { store.deleteAppointment(b.dataset.delAppt); reopen(editing); }
+      if (confirm(t('Cancel this check-up?'))) { store.deleteAppointment(b.dataset.delAppt); reopen(editing); }
     }));
     $('#del').onclick = () => {
-      if (confirm(`Remove ${u.name} and all their history?`)) { store.deleteUser(u.id); proApp(pid, from); }
+      if (confirm(t('Remove {name} and all their history?', { name: u.name }))) { store.deleteUser(u.id); proApp(pid, from); }
     };
   });
 }
@@ -1221,7 +1234,8 @@ const USER_TABS = [
 function userApp(uidv, tab = 'home') {
   const u = store.user(uidv);
   if (!u) return roleScreen();
-  const go = (t) => userApp(uidv, t);
+  redraw = () => userApp(uidv, tab);
+  const go = (to) => userApp(uidv, to);
   const s = userStats(u.id);
   const pro = store.practitioner(u.practitionerId);
   const doneToday = (item) => s.sessions.some((x) => x.programItemId === item.id && x.completed && isToday(x.date));
@@ -1230,7 +1244,7 @@ function userApp(uidv, tab = 'home') {
 
   if (tab === 'calendar') {
     return show(`
-      <header class="topbar"><span class="round-spacer"></span><h1>Calendar</h1><span class="round-spacer"></span></header>
+      <header class="topbar"><span class="round-spacer"></span><h1>${t('Calendar')}</h1><span class="round-spacer"></span></header>
       <section class="sheet" id="cal"></section>
       ${tabbar(USER_TABS, 'calendar')}
     `, () => { bindTabs(go); mountCalendar($('#cal'), s.sessions, { appointments: appts, program: u.program }); });
@@ -1239,42 +1253,42 @@ function userApp(uidv, tab = 'home') {
   if (tab === 'progress') {
     const rows = s.sessions.slice(0, 20).map((x) => listRow(
       'activity',
-      `${esc(exerciseName(x.exerciseId))}${x.completed ? '' : ' <span class="pill warn">Stopped</span>'}`,
-      `${fmtDate(x.date)} · ${x.reps} reps · ${minutes(x.durationSec)}`,
+      `${esc(t(exerciseName(x.exerciseId)))}${x.completed ? '' : ` <span class="pill warn">${t('Stopped')}</span>`}`,
+      t('{date} · {n} reps · {min}', { date: fmtDate(x.date), n: x.reps, min: minutes(x.durationSec) }),
     )).join('');
     return show(`
-      <header class="topbar"><span class="round-spacer"></span><h1>Progress</h1><span class="round-spacer"></span></header>
+      <header class="topbar"><span class="round-spacer"></span><h1>${t('Progress')}</h1><span class="round-spacer"></span></header>
       <div class="tiles">
-        ${tile('Workouts this week', s.weekCompleted, 'green')}
-        ${tile('Reps this week', s.weekReps, 'cyan')}
-        ${tile('Full range', s.quality != null ? s.quality + '%' : '–', 'orange')}
+        ${tile(t('Workouts this week'), s.weekCompleted, 'green')}
+        ${tile(t('Reps this week'), s.weekReps, 'cyan')}
+        ${tile(t('Full range'), s.quality != null ? s.quality + '%' : '–', 'orange')}
       </div>
-      <h2 class="section-title">Recent workouts</h2>
-      <div class="list">${rows || '<p class="empty">No workouts yet. Your first one will show here.</p>'}</div>
+      <h2 class="section-title">${t('Recent workouts')}</h2>
+      <div class="list">${rows || `<p class="empty">${t('No workouts yet. Your first one will show here.')}</p>`}</div>
       ${tabbar(USER_TABS, 'progress')}
     `, () => bindTabs(go));
   }
 
   if (tab === 'profile') {
     return show(`
-      <header class="topbar"><span class="round-spacer"></span><h1>Profile</h1><span class="round-spacer"></span></header>
-      <div class="profile-head">${avatarOf(u, 'xl')}<div><b>${esc(u.name)}</b><small>${u.age ? esc(u.age) + ' years old · ' : ''}Patient ID ${esc(u.code)}</small></div></div>
-      <p class="hint">Your practitioner keeps your details up to date. Ask them if anything needs changing.</p>
+      <header class="topbar"><span class="round-spacer"></span><h1>${t('Profile')}</h1><span class="round-spacer"></span></header>
+      <div class="profile-head">${avatarOf(u, 'xl')}<div><b>${esc(u.name)}</b><small>${u.age ? t('{n} years old', { n: esc(u.age) }) + ' · ' : ''}${t('Patient ID {code}', { code: esc(u.code) })}</small></div></div>
+      <p class="hint">${t('Your practitioner keeps your details up to date. Ask them if anything needs changing.')}</p>
       <div class="tiles">
-        ${tile('Workouts', s.sessions.filter((x) => x.completed).length, 'green')}
-        ${tile('Best squat', s.bestSquat != null ? s.bestSquat + '°' : '–', 'cyan')}
-        ${tile('This week', s.weekReps + ' reps', 'orange')}
+        ${tile(t('Workouts'), s.sessions.filter((x) => x.completed).length, 'green')}
+        ${tile(t('Best squat'), s.bestSquat != null ? s.bestSquat + '°' : '–', 'cyan')}
+        ${tile(t('This week'), t('{n} reps', { n: s.weekReps }), 'orange')}
       </div>
       <div class="list">
-        ${listRow('activity', 'Physical activity', ago(s.last), 'id="toCal"')}
-        ${listRow('note', 'Statistics', `This week: ${s.weekReps} reps`, 'id="toProg"')}
-        ${listRow('calendar', 'Next check-up', nextAppt ? fmtAppt(nextAppt) : 'None booked', nextAppt ? 'id="toCal2"' : '')}
+        ${listRow('activity', t('Physical activity'), ago(s.last), 'id="toCal"')}
+        ${listRow('note', t('Statistics'), t('This week: {n} reps', { n: s.weekReps }), 'id="toProg"')}
+        ${listRow('calendar', t('Next check-up'), nextAppt ? fmtAppt(nextAppt) : t('None booked'), nextAppt ? 'id="toCal2"' : '')}
         ${listRow('user', 'Username · ชื่อผู้ใช้', esc(u.username || '–'))}
-        ${listRow('trophy', 'Practitioner', esc(pro?.name ?? `Not linked yet. Give them your patient ID ${u.code}.`))}
+        ${listRow('trophy', t('Practitioner'), esc(pro?.name ?? t('Not linked yet. Give them your patient ID {code}.', { code: u.code })))}
         ${listRow(voice.enabled ? 'volume' : 'mute', 'Sound · เสียงพูด', soundSummary(), 'data-coach')}
         ${listRow(voice.subtitles === 'off' ? 'nocap' : 'caption', 'Subtitles · คำบรรยาย', subSummary(), 'data-coach')}
         ${installRow()}
-        ${listRow('logout', 'Sign out', 'Return to the start screen', 'id="out"')}
+        ${listRow('logout', t('Sign out'), t('Return to the start screen'), 'id="out"')}
       </div>
       ${tabbar(USER_TABS, 'profile')}
     `, () => {
@@ -1299,18 +1313,18 @@ function userApp(uidv, tab = 'home') {
     const ex = EXERCISES[item.exerciseId];
     const done = doneToday(item);
     return `<button class="card ${tint(i)} tall plan-card" data-start="${item.id}">
-      <span class="pill">${done ? 'Done today ✓' : `${item.sets} × ${item.reps}`}</span>
-      <strong>${ex.name}</strong>
-      <small>${item.sets} ${item.sets > 1 ? 'sets' : 'set'} of ${item.reps}</small>
+      <span class="pill">${done ? t('Done today ✓') : `${item.sets} × ${item.reps}`}</span>
+      <strong>${t(ex.name)}</strong>
+      <small>${tn(item.sets, '{n} set of {r}', '{n} sets of {r}', { r: item.reps })}</small>
       <small>${targetText(ex, item.target)}</small>
-      ${parseVideo(item.video ?? ex.video) ? '<small>▶ Video guide</small>' : ''}
+      ${parseVideo(item.video ?? ex.video) ? `<small>${t('▶ Video guide')}</small>` : ''}
       ${figure(item.exerciseId, 'card-figure')}
-      <span class="trainer">${avatarOf(pro, 'sm')}<span><small>Practitioner</small><b>${esc(firstName(pro?.name ?? ''))}</b></span></span>
+      <span class="trainer">${avatarOf(pro, 'sm')}<span><small>${t('Practitioner')}</small><b>${esc(firstName(pro?.name ?? ''))}</b></span></span>
     </button>`;
   });
   if (cards.length % 2) {
-    cards.push(`<div class="card pink tall tip-card"><span class="pill">Tip</span><strong>Stay safe</strong>
-      <small>Keep a sturdy chair within reach. Stop if you feel pain or dizzy.</small></div>`);
+    cards.push(`<div class="card pink tall tip-card"><span class="pill">${t('Tip')}</span><strong>${t('Stay safe')}</strong>
+      <small>${t('Keep a sturdy chair within reach. Stop if you feel pain or dizzy.')}</small></div>`);
   }
 
   // The next 6 days that have exercises or a check-up.
@@ -1319,40 +1333,40 @@ function userApp(uidv, tab = 'home') {
     const dayAppts = appts.filter((a) => a.date === ymd(d));
     if (!items.length && !dayAppts.length) return '';
     return `<div class="ahead-row"><span class="ahead-day"><b>${dayName(d)}</b><small>${d.getDate()}</small></span>
-      <span class="ahead-items">${items.map((it) => `<span class="pill ${tint(u.program.indexOf(it))}">${exerciseName(it.exerciseId)}</span>`).join('')}
-      ${dayAppts.map((a) => `<span class="pill appt">Check-up ${esc(a.time)}</span>`).join('')}</span></div>`;
+      <span class="ahead-items">${items.map((it) => `<span class="pill ${tint(u.program.indexOf(it))}">${t(exerciseName(it.exerciseId))}</span>`).join('')}
+      ${dayAppts.map((a) => `<span class="pill appt">${t('Check-up {time}', { time: esc(a.time) })}</span>`).join('')}</span></div>`;
   }).join('');
   const nextDay = [...Array(30)].map((_, k) => addDays(new Date(), k + 1)).find((d) => itemsOn(u.program, d).length);
 
-  const heroTitle = !pro ? 'Welcome' : !u.program.length ? 'Welcome' : !todays.length ? 'Rest day' : remaining.length ? "Today's plan" : 'All done today';
-  const heroText = !pro ? 'Your practitioner will add you, then your exercises will show here.' : !u.program.length ? 'Your practitioner has not assigned any exercises yet.'
-    : !todays.length ? (nextDay ? `Next exercises on ${dayName(nextDay, true)}.` : 'Nothing planned yet.')
-    : `${todays.length - remaining.length} of ${todays.length} exercise${todays.length === 1 ? '' : 's'} done`;
+  const heroTitle = t(!pro ? 'Welcome' : !u.program.length ? 'Welcome' : !todays.length ? 'Rest day' : remaining.length ? "Today's plan" : 'All done today');
+  const heroText = !pro ? t('Your practitioner will add you, then your exercises will show here.') : !u.program.length ? t('Your practitioner has not assigned any exercises yet.')
+    : !todays.length ? (nextDay ? t('Next exercises on {day}.', { day: dayName(nextDay, true) }) : t('Nothing planned yet.'))
+    : tn(todays.length, '{a} of {n} exercise done', '{a} of {n} exercises done', { a: todays.length - remaining.length });
 
   show(`
     <header class="greet">
       ${avatarOf(u, 'lg')}
-      <div><b>Hello, ${esc(firstName(u.name))}</b><small>${todayLabel()}</small></div>
-      <button class="round" id="toCalTop" aria-label="Calendar">${icon('calendar')}</button>
+      <div><b>${t('Hello, {name}', { name: esc(firstName(u.name)) })}</b><small>${todayLabel()}</small></div>
+      <button class="round" id="toCalTop" aria-label="${t('Calendar')}">${icon('calendar')}</button>
     </header>
     <section class="hero purple">
       <div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
       <h2>${heroTitle}</h2>
       <p>${heroText}</p>
-      ${remaining.length ? `<button class="btn dark" id="startNext">Start ${EXERCISES[remaining[0].exerciseId].name}</button>` : ''}
+      ${remaining.length ? `<button class="btn dark" id="startNext">${t('Start {exercise}', { exercise: t(EXERCISES[remaining[0].exerciseId].name) })}</button>` : ''}
     </section>
     ${pro ? '' : `<div class="card orange id-card">
       <small>Your patient ID · รหัสผู้ป่วยของคุณ</small><b class="big-id">${esc(u.code)}</b>
       <small>Give this number to your practitioner so they can add you. · แจ้งรหัสนี้กับผู้ดูแลของคุณ</small></div>`}
     ${nextAppt ? `<button class="card blue appt-card" id="apptCard">
-      <span class="pill">Next check-up</span>
+      <span class="pill">${t('Next check-up')}</span>
       <strong>${fmtAppt(nextAppt)}</strong>
-      <small>${esc([nextAppt.place, nextAppt.note].filter(Boolean).join(' · ') || 'With your practitioner')}</small>
-      <span class="trainer">${avatarOf(pro, 'sm')}<span><small>With</small><b>${esc(pro?.name ?? '')}</b></span></span>
+      <small>${esc([nextAppt.place, nextAppt.note].filter(Boolean).join(' · ') || t('With your practitioner'))}</small>
+      <span class="trainer">${avatarOf(pro, 'sm')}<span><small>${t('With')}</small><b>${esc(pro?.name ?? '')}</b></span></span>
     </button>` : ''}
     ${weekStrip(s.sessions, u.program)}
-    ${todays.length ? `<h2 class="section-title">Today</h2><div class="grid2">${cards.join('')}</div>` : ''}
-    ${comingUp ? `<h2 class="section-title">Coming up</h2><div class="ahead sheet">${comingUp}</div>` : ''}
+    ${todays.length ? `<h2 class="section-title">${t('Today')}</h2><div class="grid2">${cards.join('')}</div>` : ''}
+    ${comingUp ? `<h2 class="section-title">${t('Coming up')}</h2><div class="ahead sheet">${comingUp}</div>` : ''}
     ${tabbar(USER_TABS, 'home')}
   `, () => {
     bindTabs(go);
@@ -1367,6 +1381,7 @@ function prepScreen(uidv, itemId) {
   const u = store.user(uidv);
   const idx = u?.program.findIndex((i) => i.id === itemId) ?? -1;
   if (idx < 0) return userApp(uidv);
+  redraw = () => prepScreen(uidv, itemId);
   const item = u.program[idx];
   const ex = EXERCISES[item.exerciseId];
   const pro = store.practitioner(u.practitionerId);
@@ -1374,33 +1389,33 @@ function prepScreen(uidv, itemId) {
   show(`
     <div class="detail compact">
       <header class="topbar">
-        <button class="round" id="back" aria-label="Back">${icon('left')}</button>
-        <h1>${ex.name}</h1>
-        <span class="step-pill" aria-label="Exercise ${idx + 1} of ${u.program.length}">${idx + 1}/${u.program.length}</span>
+        <button class="round" id="back" aria-label="${t('Back')}">${icon('left')}</button>
+        <h1>${t(ex.name)}</h1>
+        <span class="step-pill" aria-label="${t('Exercise {i} of {n}', { i: idx + 1, n: u.program.length })}">${idx + 1}/${u.program.length}</span>
       </header>
       <section class="detail-sheet">
         <div class="ex-row">
           <span class="thumb ${tint(idx)}">${figure(item.exerciseId)}</span>
-          <div><b>${item.sets} ${item.sets > 1 ? 'sets' : 'set'} of ${item.reps} reps</b>
-            <div class="pills"><span class="pill orange">${targetText(ex, item.target)}</span><span class="pill purple">${REST_SECONDS}s rest</span></div>
-            ${pro ? `<span class="with-pro">${avatarOf(pro, 'sm')}<small>Set by <b>${esc(pro.name)}</b></small></span>` : ''}</div>
+          <div><b>${tn(item.sets, '{n} set of {r} reps', '{n} sets of {r} reps', { r: item.reps })}</b>
+            <div class="pills"><span class="pill orange">${targetText(ex, item.target)}</span><span class="pill purple">${t('{n}s rest', { n: REST_SECONDS })}</span></div>
+            ${pro ? `<span class="with-pro">${avatarOf(pro, 'sm')}<small>${t('Set by {name}', { name: `<b>${esc(pro.name)}</b>` })}</small></span>` : ''}</div>
         </div>
-        ${parseVideo(item.video ?? ex.video) ? `<h3>Watch how</h3>${videoEmbed(item.video ?? ex.video, `${ex.name} instructions`)}` : ''}
-        <h3>Why this helps</h3>
-        <p class="ex-about">${esc(ex.about)}</p>
-        <h3>Before you start</h3>
-        <ol class="steps">${ex.setup.map((st) => `<li>${esc(st)}</li>`).join('')}${voice.enabled ? '<li>Turn your volume up so you can hear the coach.</li>' : ''}</ol>
-        <div class="legend"><span><i class="g"></i>Green: good position</span><span><i class="r"></i>Red: adjust</span></div>
-        <button class="coach-chips" id="coachChips" aria-label="Sound and subtitles"></button>
-        <button class="btn dark big" id="go">I'm ready</button>
+        ${parseVideo(item.video ?? ex.video) ? `<h3>${t('Watch how')}</h3>${videoEmbed(item.video ?? ex.video, t('{exercise} instructions', { exercise: t(ex.name) }))}` : ''}
+        <h3>${t('Why this helps')}</h3>
+        <p class="ex-about">${esc(t(ex.about))}</p>
+        <h3>${t('Before you start')}</h3>
+        <ol class="steps">${ex.setup.map((st) => `<li>${esc(t(st))}</li>`).join('')}${voice.enabled ? `<li>${t('Turn your volume up so you can hear the coach.')}</li>` : ''}</ol>
+        <div class="legend"><span><i class="g"></i>${t('Green: good position')}</span><span><i class="r"></i>${t('Red: adjust')}</span></div>
+        <button class="coach-chips" id="coachChips" aria-label="${t('Sound and subtitles')}"></button>
+        <button class="btn dark big" id="go">${t("I'm ready")}</button>
       </section>
     </div>
   `, () => {
     $('#back').onclick = () => userApp(uidv);
     const chips = () => ($('#coachChips').innerHTML =
-      `<span>${icon(voice.enabled ? 'volume' : 'mute', 22)} ${esc(voice.enabled ? optionLabel(voice.sound) : 'No sound')}</span>
-       <span>${icon(voice.subtitles === 'off' ? 'nocap' : 'caption', 22)} ${esc(voice.subtitles === 'off' ? 'No subtitles' : optionLabel(voice.subtitles))}</span>
-       <span class="chg">Change</span>`);
+      `<span>${icon(voice.enabled ? 'volume' : 'mute', 22)} ${esc(voice.enabled ? optionLabel(voice.sound) : t('No sound'))}</span>
+       <span>${icon(voice.subtitles === 'off' ? 'nocap' : 'caption', 22)} ${esc(voice.subtitles === 'off' ? t('No subtitles') : optionLabel(voice.subtitles))}</span>
+       <span class="chg">${t('Change')}</span>`);
     chips();
     $('#coachChips').onclick = () => coachSheet(chips);
     $('#go').onclick = () => {
@@ -1423,34 +1438,34 @@ function exerciseScreen(uidv, item) {
         <video id="video" playsinline muted autoplay></video>
         <canvas id="canvas"></canvas>
         <div class="s-top">
-          <button class="round-btn" id="stop" aria-label="Stop exercise">${icon('close', 26)}</button>
-          <div class="ring" aria-label="Reps done">
+          <button class="round-btn" id="stop" aria-label="${t('Stop exercise')}">${icon('close', 26)}</button>
+          <div class="ring" aria-label="${t('Reps done')}">
             <svg viewBox="0 0 100 100" aria-hidden="true">
               <circle cx="50" cy="50" r="44" class="ring-bg"></circle>
               <circle cx="50" cy="50" r="44" class="ring-fg" id="ring" stroke-dasharray="${ringLen}" stroke-dashoffset="${ringLen}"></circle>
             </svg>
             <b id="reps">0</b>
           </div>
-          <div class="s-clock"><b id="clock">00:00</b><small>${ex.name}</small></div>
-          <button class="round-btn" id="mute" aria-label="Sound and subtitles"></button>
+          <div class="s-clock"><b id="clock">00:00</b><small>${t(ex.name)}</small></div>
+          <button class="round-btn" id="mute" aria-label="${t('Sound and subtitles')}"></button>
         </div>
         <div class="s-bottom">
           <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
           <div class="s-stats">
-            <div><b id="setLabel">1/${item.sets}</b><small>Set</small></div>
-            <div><b id="repsOf">0/${item.reps}</b><small>Reps</small></div>
-            <div><b id="form" class="form-ind" aria-hidden="true"></b><small id="formLabel">Form</small></div>
-            <div><b>${ex.direction < 0 ? '≤' : '≥'}${target}°</b><small>Target</small></div>
+            <div><b id="setLabel">1/${item.sets}</b><small>${t('Set')}</small></div>
+            <div><b id="repsOf">0/${item.reps}</b><small>${t('Reps')}</small></div>
+            <div><b id="form" class="form-ind" aria-hidden="true"></b><small id="formLabel">${t('Form')}</small></div>
+            <div><b>${ex.direction < 0 ? '≤' : '≥'}${target}°</b><small>${t('Target')}</small></div>
           </div>
-          <button class="btn ghost on-dark" id="flip">${icon('flip', 22)} Switch camera</button>
+          <button class="btn ghost on-dark" id="flip">${icon('flip', 22)} ${t('Switch camera')}</button>
         </div>
-        <div class="overlay" id="status"><span class="spinner" aria-hidden="true"></span><p>Starting camera…</p></div>
+        <div class="overlay" id="status"><span class="spinner" aria-hidden="true"></span><p>${t('Starting camera…')}</p></div>
         <div class="overlay rest" id="rest" hidden>
-          <p>Set complete. Rest.</p>
+          <p>${t('Set complete. Rest.')}</p>
           <div class="rest-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" class="ring-bg"></circle>
             <circle cx="50" cy="50" r="44" class="ring-fg" id="restRing" stroke-dasharray="${ringLen}" stroke-dashoffset="0"></circle></svg>
             <b id="restLeft">${REST_SECONDS}</b></div>
-          <button class="btn primary big" id="skipRest">Start next set</button>
+          <button class="btn primary big" id="skipRest">${t('Start next set')}</button>
         </div>
         <div class="rep-burst" id="burst" aria-hidden="true"></div>
       </div>
@@ -1550,7 +1565,7 @@ function exerciseScreen(uidv, item) {
     drawPose(canvas, landmarks, { checks, mirrored });
     const formOk = checks.length ? checks.every((c) => c.good) : null;
     $('#form').className = 'form-ind ' + (formOk == null ? '' : formOk ? 'g' : 'r');
-    $('#formLabel').textContent = formOk == null ? 'Form' : formOk ? 'Good' : 'Adjust';
+    $('#formLabel').textContent = t(formOk == null ? 'Form' : formOk ? 'Good' : 'Adjust');
     const m = measure(ex, landmarks, w, h);
     if (!m) {
       lostSince ??= Date.now();
@@ -1654,19 +1669,19 @@ function exerciseScreen(uidv, item) {
 
   const begin = async () => {
     status.hidden = false;
-    status.innerHTML = '<span class="spinner" aria-hidden="true"></span><p>Starting camera…</p>';
+    status.innerHTML = `<span class="spinner" aria-hidden="true"></span><p>${t('Starting camera…')}</p>`;
     try {
       stream = await startCamera(video, facing);
       video.classList.toggle('mirrored', facing === 'user');
-      status.innerHTML = '<span class="spinner" aria-hidden="true"></span><p>Loading movement tracker…</p>';
+      status.innerHTML = `<span class="spinner" aria-hidden="true"></span><p>${t('Loading movement tracker…')}</p>`;
       const landmarker = await loadPoseModel();
       status.hidden = true;
       feedback(cueKey('waiting'), { tone: 'warn' });
       stopDetect = runDetection(landmarker, video, onFrame);
     } catch (err) {
       const denied = err?.name === 'NotAllowedError';
-      status.innerHTML = `<p>${denied ? 'Camera access was blocked. Allow the camera in your browser settings, then try again.' : esc(err?.message || 'Something went wrong.')}</p>
-        <button class="btn primary" id="retry">Try again</button>`;
+      status.innerHTML = `<p>${denied ? t('Camera access was blocked. Allow the camera in your browser settings, then try again.') : esc(err?.message || t('Something went wrong.'))}</p>
+        <button class="btn primary" id="retry">${t('Try again')}</button>`;
       $('#retry').onclick = begin;
     }
   };
@@ -1715,21 +1730,22 @@ function exerciseScreen(uidv, item) {
 }
 
 function summaryScreen(uidv, ex, r) {
+  redraw = () => summaryScreen(uidv, ex, r);
   const quality = r.reps + r.partials ? Math.round((r.reps / (r.reps + r.partials)) * 100) : 0;
   show(`
     <section class="hero ${r.completed ? 'green' : 'orange'} summary-hero">
       <div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="big-emoji pop-in" aria-hidden="true">${r.completed ? '🎉' : '👍'}</div>
-      <h1>${r.completed ? 'Well done!' : 'Good effort!'}</h1>
-      <p>${ex.name}: ${r.reps} reps${r.completed ? ', all sets finished.' : '.'}</p>
+      <h1>${t(r.completed ? 'Well done!' : 'Good effort!')}</h1>
+      <p>${t(r.completed ? '{exercise}: {n} reps, all sets finished.' : '{exercise}: {n} reps.', { exercise: t(ex.name), n: r.reps })}</p>
     </section>
     <div class="tiles four">
-      ${tile('Sets', `${r.setsCompleted}/${r.targetSets}`, 'green')}
-      ${tile('Best ' + ex.jointLabel.toLowerCase(), r.bestAngle != null ? Math.round(r.bestAngle) + '°' : '–', 'cyan')}
-      ${tile('Full-range reps', quality + '%', 'orange')}
-      ${tile('Time', minutes(r.durationSec), 'purple')}
+      ${tile(t('Sets'), `${r.setsCompleted}/${r.targetSets}`, 'green')}
+      ${tile(t('Best {joint}', { joint: lang === 'th' ? t(ex.jointLabel) : ex.jointLabel.toLowerCase() }), r.bestAngle != null ? Math.round(r.bestAngle) + '°' : '–', 'cyan')}
+      ${tile(t('Full-range reps'), quality + '%', 'orange')}
+      ${tile(t('Time'), minutes(r.durationSec), 'purple')}
     </div>
-    <button class="btn dark big wide" id="home">Back to my plan</button>
+    <button class="btn dark big wide" id="home">${t('Back to my plan')}</button>
   `, () => {
     $('#home').onclick = () => userApp(uidv);
     if (r.completed) confetti(document.body);
@@ -1753,6 +1769,64 @@ function countUp(els) {
   });
 }
 
+// ---------- language ----------
+
+// Round flags for the language button. Each call gets its own clip id.
+let flagN = 0;
+function flag(code) {
+  if (code === 'th') {
+    return `<span class="flag-dot" aria-hidden="true"><svg viewBox="0 0 9 6" preserveAspectRatio="xMidYMid slice">
+      <rect width="9" height="6" fill="#a51931"/><rect y="1" width="9" height="4" fill="#f4f5f8"/><rect y="2" width="9" height="2" fill="#2d2a4a"/></svg></span>`;
+  }
+  const id = `uk-${++flagN}`;
+  return `<span class="flag-dot" aria-hidden="true"><svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice">
+    <clipPath id="${id}"><path d="M30 15h30v15zv15H0zH0V0zV0h30z"/></clipPath>
+    <rect width="60" height="30" fill="#012169"/>
+    <path d="M0 0l60 30M60 0L0 30" stroke="#fff" stroke-width="6"/>
+    <path d="M0 0l60 30M60 0L0 30" clip-path="url(#${id})" stroke="#c8102e" stroke-width="4"/>
+    <path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/>
+    <path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></svg></span>`;
+}
+
+const LANG_NAMES = { en: 'English', th: 'ภาษาไทย' };
+
+// The language button at the top right of every screen (hidden while
+// exercising). Tapping it pops out English and ภาษาไทย; choosing one redraws
+// the current screen in that language.
+function mountLangSwitch() {
+  const el = document.createElement('div');
+  el.className = 'lang';
+  document.body.appendChild(el);
+  const draw = () => {
+    el.innerHTML = `
+      <button class="lang-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="${t('Change language')}">
+        ${flag(lang)}<b>${lang.toUpperCase()}</b></button>
+      <div class="lang-menu" role="menu" hidden>${['en', 'th'].map((l) => `
+        <button type="button" role="menuitemradio" aria-checked="${l === lang}" data-lang="${l}" lang="${l}">
+          ${flag(l)}<span>${LANG_NAMES[l]}</span>${l === lang ? icon('check', 20) : ''}</button>`).join('')}
+      </div>`;
+    const btn = el.querySelector('.lang-btn'), menu = el.querySelector('.lang-menu');
+    const open = (on) => { menu.hidden = !on; btn.setAttribute('aria-expanded', on); };
+    btn.onclick = () => open(menu.hidden);
+    menu.querySelectorAll('[data-lang]').forEach((b) => (b.onclick = () => {
+      open(false);
+      if (b.dataset.lang === lang) return;
+      setLang(b.dataset.lang);
+      document.documentElement.lang = lang;
+      draw();
+      navDir = 'tab';
+      redraw?.();
+    }));
+  };
+  draw();
+  document.addEventListener('pointerdown', (e) => {
+    if (!el.contains(e.target)) { const m = el.querySelector('.lang-menu'); if (m && !m.hidden) { m.hidden = true; el.querySelector('.lang-btn').setAttribute('aria-expanded', false); } }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { const m = el.querySelector('.lang-menu'); if (m) m.hidden = true; }
+  });
+}
+
 // ---------- start ----------
 
 // The start screen's logo animates once the launch screen has gone.
@@ -1762,6 +1836,9 @@ const splashSeen = (() => {
 const splashMs = splashSeen ? 700 : 3000;
 document.body.style.setProperty('--intro', `${Math.max(0, splashMs - performance.now()) / 1000}s`);
 setTimeout(() => document.body.style.setProperty('--intro', '0s'), splashMs + 100);
+
+document.documentElement.lang = lang;
+mountLangSwitch();
 
 const who = store.current;
 if (who?.role === 'pro' && store.practitioner(who.id)) proApp(who.id);

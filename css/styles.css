@@ -33,7 +33,8 @@ button, .btn, .card, .list-row { -webkit-user-select: none; user-select: none; -
 .container {
   max-width: 560px;
   margin: 0 auto;
-  padding: max(16px, env(safe-area-inset-top)) 16px calc(120px + env(safe-area-inset-bottom));
+  /* The extra 52px at the top leaves room for the language button. */
+  padding: calc(max(16px, env(safe-area-inset-top)) + 52px) 16px calc(120px + env(safe-area-inset-bottom));
 }
 h1, h2, h3 { font-weight: 500; letter-spacing: -0.01em; }
 h1 { font-size: 1.5rem; margin: 0; }
@@ -720,3 +721,49 @@ img.figure.mini { width: 60px; height: 64px; }
 .with-pro { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .with-pro small { font-size: 0.9rem; }
 .with-pro b { font-size: 0.9rem !important; font-weight: 600; }
+
+/* Thai text: Thai Sans Neue (f0nt.com), scaled so Thai letters look as big as
+   the English ones. Only Thai letters use it; numbers and English words stay
+   in Outfit. In English mode the Thai parts keep Noto Sans Thai as before. */
+@font-face { font-family: 'Thai Sans Neue MW'; src: url('../fonts/ThaiSansNeue-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; unicode-range: U+0E00-0E7F; size-adjust: 140%; }
+@font-face { font-family: 'Thai Sans Neue MW'; src: url('../fonts/ThaiSansNeue-SemiBold.ttf') format('truetype'); font-weight: 500; font-display: swap; unicode-range: U+0E00-0E7F; size-adjust: 140%; }
+@font-face { font-family: 'Thai Sans Neue MW'; src: url('../fonts/ThaiSansNeue-Bold.ttf') format('truetype'); font-weight: 600 700; font-display: swap; unicode-range: U+0E00-0E7F; size-adjust: 140%; }
+html[lang="th"] { --font: 'Outfit', 'Thai Sans Neue MW', 'Noto Sans Thai', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+
+/* Language button, top right */
+.lang {
+  position: fixed; z-index: 40;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(16px, calc((100vw - 560px) / 2 + 16px));
+}
+body.in-session .lang { display: none; }
+.flag-dot {
+  display: inline-block; flex: none; width: 30px; height: 30px; border-radius: 999px; overflow: hidden;
+  box-shadow: 0 0 0 1.5px var(--line);
+}
+.flag-dot svg { display: block; width: 100%; height: 100%; }
+.lang-btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 6px;
+  border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface);
+  font-size: 0.95rem; box-shadow: 0 8px 22px -14px rgba(17, 17, 20, 0.35);
+  transition: transform 0.18s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.lang-btn:active { transform: scale(0.95); }
+.lang-btn b { font-weight: 600; letter-spacing: 0.02em; }
+.lang-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); min-width: 220px; padding: 8px;
+  display: flex; flex-direction: column; gap: 4px;
+  background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--r-md);
+  box-shadow: 0 18px 40px -16px rgba(17, 17, 20, 0.45);
+  transform-origin: top right; animation: lang-pop 0.22s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.lang-menu[hidden] { display: none; }
+.lang-menu button {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px;
+  border: 0; border-radius: 14px; background: transparent; font-size: 1.05rem; font-weight: 500; text-align: left;
+}
+.lang-menu button[aria-checked="true"] { background: #efebfd; }
+.lang-menu button .ic { margin-left: auto; }
+.lang-menu .flag-dot { width: 34px; height: 34px; }
+@keyframes lang-pop { from { opacity: 0; transform: translateY(-6px) scale(0.92); } }
+@media (prefers-reduced-motion: reduce) { .lang-menu { animation: none; } }

@@ -4,8 +4,9 @@
 
 const KEY = 'exerciseApp.v1';
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211u';
-import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211u';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211v';
+import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211v';
+import { t } from './i18n.js?v=20261211v';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -128,13 +129,13 @@ export const store = {
   // Practitioners edit their own profile. Returns an error message or null.
   updatePractitioner(id, changes) {
     const p = this.practitioner(id);
-    if (!p) return 'Account not found.';
+    if (!p) return t('Account not found.');
     const name = (changes.name ?? p.name).trim();
     const pin = changes.pin || p.pin;
-    if (!name) return 'Please enter your name.';
-    if (changes.pin != null && changes.pin !== '' && !/^\d{4,8}$/.test(changes.pin)) return 'The PIN must be 4 to 8 digits.';
+    if (!name) return t('Please enter your name.');
+    if (changes.pin != null && changes.pin !== '' && !/^\d{4,8}$/.test(changes.pin)) return t('The PIN must be 4 to 8 digits.');
     const clash = db.practitioners.some((o) => o.id !== id && o.name.toLowerCase() === name.toLowerCase() && o.pin === pin);
-    if (clash) return 'Another account already uses that name and PIN. Choose a different PIN.';
+    if (clash) return t('Another account already uses that name and PIN. Choose a different PIN.');
     Object.assign(p, changes, { name, pin });
     save();
     return null;
@@ -237,9 +238,9 @@ export const store = {
   // Returns { user } or { error }.
   linkPatient(practitionerId, code) {
     const u = this.userByCode(code);
-    if (!u) return { error: 'No patient has that ID on this phone. Check the number with the patient.' };
-    if (u.practitionerId === practitionerId) return { error: `${u.name} is already one of your patients.` };
-    if (u.practitionerId) return { error: `${u.name} is already with another practitioner.` };
+    if (!u) return { error: t('No patient has that ID on this phone. Check the number with the patient.') };
+    if (u.practitionerId === practitionerId) return { error: t('{name} is already one of your patients.', { name: u.name }) };
+    if (u.practitionerId) return { error: t('{name} is already with another practitioner.', { name: u.name }) };
     u.practitionerId = practitionerId;
     save();
     return { user: u };
@@ -247,7 +248,7 @@ export const store = {
   // Practitioner adds a patient they found online (another phone).
   addOnlinePatient(practitionerId, authUid, profile) {
     const u = this.ensureOnlineUser(authUid, profile);
-    if (u.practitionerId && u.practitionerId !== practitionerId) return { error: `${u.name} is already with another practitioner.` };
+    if (u.practitionerId && u.practitionerId !== practitionerId) return { error: t('{name} is already with another practitioner.', { name: u.name }) };
     u.practitionerId = practitionerId;
     save();
     return { user: u };
