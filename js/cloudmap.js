@@ -101,8 +101,16 @@ export function applyPractitionerDoc(db, uid, data) {
   return p;
 }
 
+// Adds a workout from online, or brings in later changes to one this phone
+// already has (the pain/effort check and "felt unwell" details are added
+// after the workout is saved). Returns true if anything changed here.
 export function applySessionDoc(db, data) {
-  if (db.sessions.some((s) => s.id === data.id)) return false;
-  db.sessions.push(plain(data));
+  const have = db.sessions.find((s) => s.id === data.id);
+  if (!have) {
+    db.sessions.push(plain(data));
+    return true;
+  }
+  if (fingerprint(sessionDoc({ ...have, ...data })) === fingerprint(sessionDoc(have))) return false;
+  Object.assign(have, plain(data));
   return true;
 }

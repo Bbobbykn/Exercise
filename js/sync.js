@@ -7,13 +7,13 @@
 // a patient syncs their own record (owner == their authUid). Accounts kept
 // on this phone only, like the demo ones, are never sent online.
 
-import { online, firebase } from './cloud.js?v=20261211sync';
-import { store } from './store.js?v=20261211sync';
-import { newPatientId } from './accounts.js?v=20261211sync';
+import { online, firebase } from './cloud.js?v=20261211w';
+import { store } from './store.js?v=20261211w';
+import { newPatientId } from './accounts.js?v=20261211w';
 import {
-  patientDoc, practitionerDoc, sessionDoc, fingerprints, changedFields,
+  patientDoc, practitionerDoc, sessionDoc, fingerprint, fingerprints, changedFields,
   applyPatientDoc, applyPractitionerDoc, applySessionDoc,
-} from './cloudmap.js?v=20261211sync';
+} from './cloudmap.js?v=20261211w';
 
 let me = null; // { role: 'pro' | 'user', uid }
 let state = null; // what the server has, saved per account
@@ -30,14 +30,14 @@ const stateKey = (uid) => `movewell.sync.${uid}`;
 function loadState(uid) {
   try {
     const s = JSON.parse(localStorage.getItem(stateKey(uid)));
-    if (s) return { sent: s.sent ?? {}, sessions: new Set(s.sessions ?? []), known: s.known ?? {}, pids: s.pids ?? {} };
+    if (s) return { sent: s.sent ?? {}, sessions: new Set(s.sessions ?? []), sfp: s.sfp ?? {}, known: s.known ?? {}, pids: s.pids ?? {} };
   } catch { /* start fresh */ }
-  return { sent: {}, sessions: new Set(), known: {}, pids: {} };
+  return { sent: {}, sessions: new Set(), sfp: {}, known: {}, pids: {} };
 }
 function saveState() {
   if (!me || !state) return;
   try {
-    localStorage.setItem(stateKey(me.uid), JSON.stringify({ sent: state.sent, sessions: [...state.sessions], known: state.known, pids: state.pids }));
+    localStorage.setItem(stateKey(me.uid), JSON.stringify({ sent: state.sent, sessions: [...state.sessions], sfp: state.sfp, known: state.known, pids: state.pids }));
   } catch { /* storage full */ }
 }
 
@@ -146,10 +146,13 @@ function watchSessions(f, id) {
   sessionSubs.set(id, f.onSnapshot(f.collection(f.db, 'patients', id, 'sessions'), (snap) => {
     let added = false;
     for (const ch of snap.docChanges()) {
-      if (ch.type !== 'added') continue;
+      if (ch.type !== 'added' && ch.type !== 'modified') continue;
       const data = { ...ch.doc.data(), id: ch.doc.id };
       if (applySessionDoc(store.raw(), data)) added = true;
       state?.sessions.add(ch.doc.id);
+      // Remember what the server has, so it is not sent back.
+      const local = store.raw().sessions.find((x) => x.id === ch.doc.id);
+      if (state && local) state.sfp[ch.doc.id] = fingerprint(sessionDoc(local));
     }
     if (added) {
       store.saveQuiet();
@@ -239,13 +242,23 @@ async function push() {
       }
     }
 
-    // New workouts.
+    // New workouts, and later changes to them (pain/effort check, unwell details).
     const myIds = new Set(mine.map((u) => u.id));
     for (const s of db.sessions) {
-      if (!myIds.has(s.userId) || state.sessions.has(s.id)) continue;
+      if (!myIds.has(s.userId)) continue;
+      const doc = sessionDoc(s);
+      const fp = fingerprint(doc);
+      const isNew = !state.sessions.has(s.id);
+      if (!isNew && (state.sfp[s.id] ?? fp) === fp) continue;
+      const before = state.sfp[s.id];
       state.sessions.add(s.id);
-      track(f.setDoc(f.doc(f.db, 'patients', s.userId, 'sessions', s.id), sessionDoc(s)))
-        .catch((e) => { logError(e); state?.sessions.delete(s.id); });
+      state.sfp[s.id] = fp;
+      track(f.setDoc(f.doc(f.db, 'patients', s.userId, 'sessions', s.id), doc, { merge: true }))
+        .catch((e) => {
+          logError(e);
+          if (isNew) state?.sessions.delete(s.id);
+          if (state) { if (before === undefined) delete state.sfp[s.id]; else state.sfp[s.id] = before; }
+        });
     }
     saveState();
   } catch (e) {

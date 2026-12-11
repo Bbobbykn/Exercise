@@ -34,7 +34,7 @@ async function phone(name) {
   return page;
 }
 const store = (page, fn, arg) => page.evaluate(async ([src, a]) => {
-  const { store } = await import('./js/store.js?v=20261211sync');
+  const { store } = await import('./js/store.js?v=20261211w');
   return new Function('store', 'a', `return (${src})(store, a)`)(store, a);
 }, [fn.toString(), arg]);
 async function until(what, fn, ms = 15000) {
@@ -128,6 +128,19 @@ await until('offline workout on phone A', () => store(A, (s) => {
   return s.sessionsOf(u.id).length === 2;
 }), 30000);
 step('workout done offline arrives after reconnecting');
+
+// Pain/effort check added after the workout reaches the practitioner too.
+await store(C, (s) => {
+  const u = s.raw().users.find((x) => x.username === 'somchai.k');
+  const w = s.sessionsOf(u.id).find((x) => x.exerciseId === 'sitToStand');
+  s.updateSession(w.id, { pain: 7, effort: 'tooHard' });
+});
+await until('pain check on phone A', () => store(A, (s) => {
+  const u = s.raw().users.find((x) => x.name === 'Somchai');
+  const w = s.sessionsOf(u.id).find((x) => x.exerciseId === 'sitToStand');
+  return w?.pain === 7 && w.effort === 'tooHard';
+}), 20000);
+step('pain and effort check added after a workout reaches the practitioner');
 assert.ok(await A.isVisible('text=Somchai'));
 
 // Patient signs in on another new phone with username + password.

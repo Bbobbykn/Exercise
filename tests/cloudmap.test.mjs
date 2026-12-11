@@ -67,4 +67,8 @@ test('new records, practitioners and sessions arrive', () => {
   assert.equal(p.pin, undefined);
   assert.equal(applySessionDoc(db, { id: 's1', userId: 'r5' }), true);
   assert.equal(applySessionDoc(db, { id: 's1', userId: 'r5' }), false);
+  // The pain check added later on another phone comes in too.
+  assert.equal(applySessionDoc(db, { id: 's1', userId: 'r5', pain: 3 }), true);
+  assert.equal(db.sessions.find((s) => s.id === 's1').pain, 3);
+  assert.equal(applySessionDoc(db, { id: 's1', userId: 'r5', pain: 3 }), false);
 });

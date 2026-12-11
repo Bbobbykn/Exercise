@@ -1,19 +1,20 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211sync';
-import { mountCalendar } from './calendar.js?v=20261211sync';
-import { parseVideo, videoEmbed } from './video.js?v=20261211sync';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211sync';
-import { store, cleanAge } from './store.js?v=20261211sync';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211sync';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211w';
+import { mountCalendar } from './calendar.js?v=20261211w';
+import { parseVideo, videoEmbed } from './video.js?v=20261211w';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211w';
+import { store, cleanAge } from './store.js?v=20261211w';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211w';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync,
-} from './auth.js?v=20261211sync';
-import { onRemoteChange, syncStatus } from './sync.js?v=20261211sync';
-import { Voice } from './voice.js?v=20261211sync';
-import { phrase } from './phrases.js?v=20261211sync';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211sync';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211sync';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211sync';
+} from './auth.js?v=20261211w';
+import { onRemoteChange, syncStatus } from './sync.js?v=20261211w';
+import { Voice } from './voice.js?v=20261211w';
+import { phrase } from './phrases.js?v=20261211w';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211w';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211w';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211w';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211w';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -160,6 +161,131 @@ async function installApp() {
 const installRow = () => listRow('download', 'Install the app', 'Open MoveWell from your Home Screen', `data-install ${canOfferInstall() ? '' : 'hidden'}`);
 const bindInstall = () => $$('[data-install]').forEach((b) => (b.onclick = installApp));
 
+// ---------- text size (this phone) ----------
+
+const TEXT_KEY = 'movewell.textSize';
+const getTextSize = () => { try { return cleanTextSize(localStorage.getItem(TEXT_KEY)); } catch { return 'normal'; } };
+const applyTextSize = (v = getTextSize()) => { document.documentElement.dataset.text = v; };
+applyTextSize();
+const textSizeLabel = () => { const t = TEXT_SIZES.find((x) => x.id === getTextSize()); return `${t.en} · ${t.th}`; };
+const textRow = () => listRow('text', 'Text size · ขนาดตัวอักษร', textSizeLabel(), 'data-textsize');
+function textSizeSheet(onChange) {
+  const body = () => `
+    <h2>Text size · ขนาดตัวอักษร</h2>
+    <div class="choice3" role="radiogroup">${TEXT_SIZES.map((t) => `
+      <button role="radio" data-v="${t.id}" aria-checked="${getTextSize() === t.id}" class="${getTextSize() === t.id ? 'on' : ''}">
+        <span class="aa" style="font-size:${1.1 * t.scale}rem">Aa</span><b>${t.en}</b><small>${t.th}</small></button>`).join('')}</div>
+    <p class="hint">Makes words and buttons bigger on every screen. · ตัวอักษรใหญ่ขึ้นทุกหน้า</p>
+    <button class="btn dark big wide" data-close>Done</button>`;
+  openSheet('<div id="textBody"></div>', (el) => {
+    const bind = () => {
+      el.querySelector('#textBody').innerHTML = body();
+      el.querySelectorAll('[data-close]').forEach((b) => (b.onclick = closeSheet));
+      el.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => {
+        try { localStorage.setItem(TEXT_KEY, b.dataset.v); } catch { /* private mode */ }
+        applyTextSize();
+        bind();
+        onChange?.();
+      }));
+    };
+    bind();
+  });
+}
+const bindTextSize = () => $$('[data-textsize]').forEach((b) => (b.onclick = () => textSizeSheet(() => {
+  b.querySelector('small').textContent = textSizeLabel();
+})));
+
+// ---------- daily reminders ----------
+
+// Notifications from the app itself go off while MoveWell is open or in the
+// background. The phone's calendar (an .ics file with a daily alarm) is the
+// dependable way when the app is closed, and the only way on an iPhone
+// that has not added MoveWell to the Home Screen.
+let reminderTimer = null;
+const canNotify = () => typeof Notification !== 'undefined' && 'serviceWorker' in navigator;
+const reminderText = (u) => (u.reminder?.on ? `Every day at ${fmtTime(u.reminder.time)}` : 'Off · ปิด');
+const fmtTime = (t) => new Date(`2024-01-01T${cleanTime(t)}`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+function scheduleReminder(u) {
+  clearTimeout(reminderTimer);
+  reminderTimer = null;
+  if (!u?.reminder?.on) return;
+  const ms = nextReminder(u.reminder.time) - Date.now();
+  reminderTimer = setTimeout(async () => {
+    const now = store.user(u.id);
+    scheduleReminder(now);
+    if (!now?.reminder?.on || store.current?.id !== now.id) return;
+    const todays = itemsOn(now.program, new Date());
+    const done = store.sessionsOf(now.id).filter((x) => x.completed && isToday(x.date)).map((x) => x.programItemId);
+    if (!todays.length || todays.every((it) => done.includes(it.id))) return;
+    if (!canNotify() || Notification.permission !== 'granted') return;
+    const reg = await navigator.serviceWorker.ready;
+    reg.showNotification('MoveWell', {
+      body: 'Time for your exercises · ถึงเวลาออกกำลังกายแล้ว',
+      icon: 'icons/icon-192.png', badge: 'icons/favicon-64.png', tag: 'movewell-reminder', data: { url: './' },
+    });
+  }, Math.min(ms, 2 ** 31 - 1));
+}
+function reminderSheet(u, onChange) {
+  let on = u.reminder?.on ?? true;
+  let time = cleanTime(u.reminder?.time ?? DEFAULT_REMINDER);
+  const status = () => {
+    if (!on) return '';
+    if (isIOS() && !isStandalone()) return `<p class="note warn">On iPhone, MoveWell can only send notifications after you add it to your Home Screen. Until then, add the reminder to your calendar below. · บน iPhone ต้องเพิ่มแอปไว้ที่หน้าจอโฮมก่อน</p>`;
+    if (!canNotify()) return '<p class="note warn">This phone cannot show MoveWell notifications. Add the reminder to your calendar below. · ใช้ปฏิทินแทน</p>';
+    if (Notification.permission === 'denied') return '<p class="note warn">Notifications are turned off for MoveWell. Turn them on in your phone settings, or add the reminder to your calendar below.</p>';
+    return '<p class="hint">MoveWell reminds you when the app is open or in the background. For a reminder every day, even when MoveWell is closed, also add it to your calendar.</p>';
+  };
+  const body = () => `
+    <h2>Daily reminder · เตือนทุกวัน</h2>
+    <div class="choice2" role="radiogroup">
+      <button role="radio" data-on="1" aria-checked="${on}" class="${on ? 'on' : ''}">${icon('bell', 26)}<b>On</b><small>เปิด</small></button>
+      <button role="radio" data-on="0" aria-checked="${!on}" class="${on ? '' : 'on'}">${icon('close', 26)}<b>Off</b><small>ปิด</small></button>
+    </div>
+    <label class="time-pick" ${on ? '' : 'hidden'}>Time · เวลา<input id="remTime" type="time" value="${time}"></label>
+    ${status()}
+    <button class="btn dark big wide" id="remSave">Save · บันทึก</button>
+    <div ${on ? '' : 'hidden'}>
+      <h3>${icon('calendar', 22)} Add to my calendar · เพิ่มในปฏิทิน</h3>
+      <p class="hint">Your phone's calendar will alert you every day at this time. · ปฏิทินในมือถือจะเตือนทุกวัน</p>
+      ${isIOS() && !isStandalone() && installPrompt == null ? `<button class="btn ghost wide" data-install>${icon('download', 20)} Add MoveWell to Home Screen</button>` : ''}
+      <button class="btn ghost wide" id="remIcs">${icon('calendar', 20)} Add to calendar</button>
+    </div>
+    <p class="ok" id="remOk" role="status"></p>
+    <button class="btn ghost big wide" data-close>Done</button>`;
+  openSheet('<div id="remBody"></div>', (el) => {
+    const q = (sel) => el.querySelector(sel);
+    const bind = () => {
+      q('#remBody').innerHTML = body();
+      el.querySelectorAll('[data-on]').forEach((b) => (b.onclick = () => { time = cleanTime(q('#remTime').value); on = b.dataset.on === '1'; bind(); }));
+      q('#remTime').onchange = (e) => { time = cleanTime(e.target.value); };
+      el.querySelectorAll('[data-install]').forEach((b) => (b.onclick = installApp));
+      el.querySelectorAll('#remBody [data-close]').forEach((b) => (b.onclick = closeSheet));
+      q('#remIcs').onclick = () => {
+        time = cleanTime(q('#remTime').value);
+        const url = URL.createObjectURL(new Blob([reminderIcs(time)], { type: 'text/calendar' }));
+        const a = Object.assign(document.createElement('a'), { href: url, download: 'movewell-reminder.ics' });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        q('#remOk').textContent = 'Open the file and tap Add to put it in your calendar. · เปิดไฟล์แล้วกดเพิ่ม';
+      };
+      q('#remSave').onclick = async () => {
+        time = cleanTime(q('#remTime').value);
+        store.updateUser(u.id, { reminder: { on, time } });
+        if (on && canNotify() && Notification.permission === 'default') {
+          try { await Notification.requestPermission(); } catch { /* older Safari */ }
+        }
+        scheduleReminder(store.user(u.id));
+        onChange?.();
+        bind();
+        q('#remOk').textContent = on ? `Saved. Reminder every day at ${fmtTime(time)}. · บันทึกแล้ว` : 'Reminder turned off. · ปิดการเตือนแล้ว';
+      };
+    };
+    bind();
+  });
+}
+
 // ---------- visual helpers ----------
 
 const ICONS = {
@@ -187,6 +313,12 @@ const ICONS = {
   cloud: '<path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4.25 4.25 0 0 1-.5 8.5z"/>',
   lock: '<rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  text: '<path d="M3 7V5h11v2M8.5 5v14M6.5 19h4M14 12v-1.5h7V12M17.5 10.5V19M16 19h3"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
+  alert: '<path d="M12 3 2 20h20zM12 10v4M12 17v.5"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>',
+  print: '<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>',
   flip: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M9 13.5a3 3 0 0 1 5.2-2M15 13.5a3 3 0 0 1-5.2 2"/>',
 };
 const icon = (name, size = 24) =>
@@ -761,6 +893,9 @@ function proApp(pid, tab = 'home') {
   const apptsWeek = upcoming(store.appointmentsFor(pid)).filter((a) => a.date <= weekEnd).length;
   // Who needs a nudge: has a plan but no workout for 3+ days, or stopped early last time.
   const attention = stats.map(({ u, s }) => {
+    // Safety first: felt unwell, high pain or "too hard" in the last week.
+    const flag = careFlags(s.sessions, exerciseName)[0];
+    if (flag) return { u, why: flag.why, level: flag.level };
     if (!u.program.length) return null;
     const lastS = s.sessions[0];
     if (!s.last) return { u, why: 'Has a plan but has not started yet' };
@@ -768,7 +903,7 @@ function proApp(pid, tab = 'home') {
     if (days >= 3) return { u, why: `No workout for ${days} days` };
     if (lastS && !lastS.completed) return { u, why: `Stopped ${exerciseName(lastS.exerciseId)} early ${ago(lastS.date).toLowerCase()}` };
     return null;
-  }).filter(Boolean);
+  }).filter(Boolean).sort((a, b) => (b.level ? FLAG_ORDER[b.level] : 0) - (a.level ? FLAG_ORDER[a.level] : 0));
   const cards = stats.map(({ u, s }, i) => {
     const status = !s.last ? ['Not started', 'muted'] : Date.now() - new Date(s.last) < 3 * DAY ? ['Active', 'good'] : ['Check in', 'warn'];
     const program = u.program.map((it) => `${exerciseName(it.exerciseId)} ${it.sets}×${it.reps}`).join(' · ') || 'No plan yet';
@@ -801,8 +936,8 @@ function proApp(pid, tab = 'home') {
       ${tile('Check-ups this week', apptsWeek, 'blue')}
     </div>
     ${attention.length ? `<h2 class="section-title">Needs your attention</h2>
-      <div class="list attention">${attention.map(({ u, why }) =>
-        `<button class="list-row" data-user="${u.id}">${avatarOf(u, 'sm')}<span><b>${esc(u.name)}</b><small>${esc(why)}</small></span>${icon('right', 20)}</button>`).join('')}</div>` : ''}
+      <div class="list attention">${attention.map(({ u, why, level }) =>
+        `<button class="list-row ${level ? 'flag-' + level : ''}" data-user="${u.id}">${avatarOf(u, 'sm')}<span><b>${esc(u.name)}</b><small>${level ? icon(level === 'urgent' ? 'alert' : 'heart', 16) + ' ' : ''}${esc(why)}</small></span>${icon('right', 20)}</button>`).join('')}</div>` : ''}
     ${apptList(upcoming(store.appointmentsFor(pid)).slice(0, 5), { showPatient: true, title: 'Upcoming check-ups' })}
     <h2 class="section-title">Patients</h2>
     ${users.length > 2 ? `<label class="search">${icon('users', 22)}<input id="find" type="search" placeholder="Find a patient by name or ID" aria-label="Find a patient" autocomplete="off"></label>` : ''}
@@ -827,6 +962,8 @@ function proApp(pid, tab = 'home') {
 
 // Check-up appointments as list rows. showPatient adds the patient's photo
 // and name (and makes the row open their profile); canDelete adds a remove button.
+const FLAG_ORDER = { urgent: 3, high: 2, medium: 1 };
+
 function apptList(appts, { showPatient = false, canDelete = false, title = '' } = {}) {
   if (!appts.length) return title && !showPatient ? `<h2 class="section-title">${title}</h2><p class="empty">No check-ups booked.</p>` : '';
   return `${title ? `<h2 class="section-title">${title}</h2>` : ''}<div class="list">${appts.map((a) => {
@@ -943,6 +1080,7 @@ function proProfile(p, go, editing = false) {
     <div class="list">
       ${listRow('users', 'Your patients', `${users.length} ${users.length === 1 ? 'person' : 'people'}`, 'id="toUsers"')}
       ${listRow('chart', 'Patients progress', 'Everyone on one page', 'id="toProgress"')}
+      ${textRow()}
       ${syncRow(p.online)}
       ${p.online && store.movablePractitioners().length ? listRow('upload', 'Move patients online', 'Patients saved under a name and PIN on this phone', 'id="move"') : ''}
       ${listRow('logout', 'Sign out', 'Return to the start screen', 'id="out"')}
@@ -952,6 +1090,7 @@ function proProfile(p, go, editing = false) {
     bindTabs(go);
     $('#toUsers').onclick = () => go('home');
     $('#toProgress').onclick = () => go('progress');
+    bindTextSize();
     $('#out').onclick = roleScreen;
     if ($('#move')) $('#move').onclick = () => proMoveScreen(p.id, true);
     $('#proPhoto').onchange = async (e) => {
@@ -1053,9 +1192,12 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
 
   const history = s.sessions.slice(0, 20).map((x) => listRow(
     'activity',
-    `${esc(exerciseName(x.exerciseId))}${x.completed ? '' : ' <span class="pill warn">Stopped</span>'}`,
-    `${fmtDate(x.date)} · ${x.reps}/${x.targetSets * x.targetReps} reps · ${x.partials} not counted · best ${x.bestAngle != null ? Math.round(x.bestAngle) + '°' : '–'} · ${minutes(x.durationSec)}`,
+    `${esc(exerciseName(x.exerciseId))}${x.unwell ? ' <span class="pill danger">Felt unwell</span>' : x.completed ? '' : ' <span class="pill warn">Stopped</span>'}`,
+    `${fmtDate(x.date)} · ${x.reps}/${x.targetSets * x.targetReps} reps · ${x.partials} not counted · best ${x.bestAngle != null ? Math.round(x.bestAngle) + '°' : '–'} · ${minutes(x.durationSec)}${checkText(x)}`,
   )).join('');
+  const flags = careFlags(s.sessions, exerciseName);
+  const checks = s.sessions.filter((x) => x.pain != null).slice(0, 14).reverse();
+  const lastCheck = s.sessions.find((x) => x.pain != null || x.effort);
 
   // The next two weeks, day by day: planned exercises and check-ups.
   const ahead = [...Array(14)].map((_, i) => {
@@ -1076,6 +1218,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
       ${u.passHash || u.pinLogin ? listRow('lock', 'Set a new password', 'If they forgot theirs', 'id="setPw"') : ''}
       ${listRow('user', 'Age', u.age ? esc(u.age) + ' years old' : 'Not set')}
       ${listRow('note', 'Phone', esc(u.phone || 'Not set'))}
+      ${listRow('bell', 'Daily reminder', u.reminder?.on ? `Every day at ${fmtTime(u.reminder.time)} (set by the patient)` : 'Off (the patient can turn it on in their Profile)')}
       ${listRow('activity', 'Notes', esc(u.notes || 'None'))}
     </div>`;
   const profileForm = `
@@ -1100,6 +1243,14 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
       ${tile('Plan, 7 days', s.planPct != null ? s.planPct + '%' : '–', 'cyan')}
       ${tile('Full range', s.quality != null ? s.quality + '%' : '–', 'orange')}
     </div>
+    <button class="btn dark wide report-btn" id="report">${icon('print', 22)} Progress report (print or PDF)</button>
+
+    <h2 class="section-title">How they feel</h2>
+    <section class="sheet feel">
+      ${flags.length ? `<div class="list">${flags.map((f) => `<div class="list-row flag-${f.level}">${icon(f.level === 'urgent' ? 'alert' : 'heart')}<span><b>${esc(f.why)}</b><small>${f.kind === 'unwell' ? 'They pressed “Stop, I feel unwell”.' : f.kind === 'effort' ? 'Consider easing the plan.' : 'Check in before their next workout.'}</small></span></div>`).join('')}</div>` : ''}
+      ${checks.length ? `<h3>Pain after each workout <small>(last ${checks.length})</small></h3>${painChart(checks)}` : '<p class="empty">No pain checks yet. Patients rate pain and effort after each workout.</p>'}
+      ${lastCheck ? `<p class="hint">Last check, ${fmtDate(lastCheck.date).toLowerCase()}: ${lastCheck.pain != null ? `pain ${lastCheck.pain}/10 (${painWord(lastCheck.pain).en.toLowerCase()})` : 'no pain rating'}${lastCheck.effort ? ` · felt ${effortLabel(lastCheck.effort).toLowerCase()}` : ''}</p>` : ''}
+    </section>
 
     <div class="row between"><h2 class="section-title">Profile</h2>${editing ? '' : '<button class="btn ghost" id="editProfile">Edit</button>'}</div>
     ${editing ? profileForm : profileView}
@@ -1138,6 +1289,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
     <button class="btn danger" id="del">${icon('trash', 20)} Remove patient</button>
   `, () => {
     $('#back').onclick = () => proApp(pid, from);
+    $('#report').onclick = () => reportScreen(pid, u.id, () => reopen(false));
     $('#photo').onchange = async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -1369,6 +1521,111 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
   });
 }
 
+// Pain and effort shown on history rows.
+const checkText = (x) => [
+  x.pain != null ? ` · pain ${x.pain}/10` : '',
+  x.effort ? ` · ${effortLabel(x.effort).toLowerCase()}` : '',
+  x.unwell && x.unwellReasons?.length ? ` · ${reasonText(x.unwellReasons)}` : '',
+].join('');
+
+// Pain 0-10 after each workout, oldest on the left. One bar per check;
+// bars at the "high" line or above are red, and the line is labelled.
+function painChart(points, { w = 320, h = 150 } = {}) {
+  const left = 22, right = 32, top = 12, bottom = 22;
+  const pw = w - left - right, ph = h - top - bottom;
+  const slot = pw / Math.max(points.length, 7);
+  const bw = Math.min(26, slot - 4);
+  const y = (v) => top + ph - (v / 10) * ph;
+  const day = (p) => new Date(p.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const bar = (p, i) => {
+    const x = left + i * slot + (slot - bw) / 2;
+    const v = Math.max(p.pain, 0.15);
+    const y0 = y(0), y1 = y(v), r = Math.min(4, (y0 - y1) / 2, bw / 2);
+    const d = `M${x},${y0}V${y1 + r}Q${x},${y1} ${x + r},${y1}H${x + bw - r}Q${x + bw},${y1} ${x + bw},${y1 + r}V${y0}Z`;
+    const label = `${day(p)} · ${exerciseName(p.exerciseId)} · pain ${p.pain}/10`;
+    return `<g class="pc-bar"><rect x="${left + i * slot}" y="${top}" width="${slot}" height="${ph}" fill="transparent"><title>${esc(label)}</title></rect>
+      <path d="${d}" class="${p.pain >= PAIN_HIGH ? 'hi' : ''}"><title>${esc(label)}</title></path></g>`;
+  };
+  const last = points[points.length - 1];
+  const lastX = left + (points.length - 1) * slot + slot / 2;
+  return `<figure class="pain-chart"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Pain after each workout: ${points.map((p) => p.pain).join(', ')} out of 10">
+    ${[0, 5, 10].map((v) => `<line x1="${left}" x2="${w - right}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}
+    <line x1="${left}" x2="${w - right}" y1="${y(PAIN_HIGH)}" y2="${y(PAIN_HIGH)}" class="hi-line"/>
+    <text x="${w - 2}" y="${y(PAIN_HIGH) + 4}" text-anchor="end" class="hi-text">High</text>
+    ${points.map(bar).join('')}
+    <text x="${lastX}" y="${y(last.pain) - 5}" text-anchor="middle" class="val">${last.pain}</text>
+    <text x="${left}" y="${h - 5}" class="axis">${day(points[0])}</text>
+    ${points.length > 1 ? `<text x="${w - right}" y="${h - 5}" text-anchor="end" class="axis">${day(last)}</text>` : ''}
+  </svg></figure>`;
+}
+
+// One-page progress report for a patient, made to print or save as a PDF.
+function reportScreen(pid, uidv, onBack, days = 30) {
+  const u = store.user(uidv);
+  if (!u) return onBack();
+  const pro = store.practitioner(u.practitionerId ?? pid);
+  const all = store.sessionsOf(u.id);
+  const r = reportData(u, all, days);
+  const fmt = (d) => new Date(d + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const exRows = r.exercises.map((e) => {
+    const ex = EXERCISES[e.exerciseId];
+    const better = e.first != null && e.last != null && e.first !== e.last ? (ex.direction < 0 ? e.last < e.first : e.last > e.first) : null;
+    return `<tr><td>${esc(ex?.name ?? e.exerciseId)}</td><td>${e.completed}/${e.sessions}</td><td>${e.reps}</td>
+      <td>${e.reps + e.partials ? Math.round((e.reps / (e.reps + e.partials)) * 100) + '%' : '–'}</td>
+      <td>${e.target != null ? (ex?.direction < 0 ? '≤' : '≥') + e.target + '°' : '–'}</td>
+      <td>${e.avg != null ? e.avg + '°' : '–'}</td>
+      <td>${e.first != null ? `${e.first}° → ${e.last}°${better == null ? '' : better ? ' <span class="pill good">better</span>' : ' <span class="pill warn">less</span>'}` : '–'}</td></tr>`;
+  }).join('');
+  const effortTotal = Object.values(r.effort).reduce((a, b) => a + b, 0);
+  show(`
+    <header class="topbar no-print">
+      <button class="round" id="back" aria-label="Back">${icon('left')}</button>
+      <h1>Progress report</h1>
+      <button class="round" id="print" aria-label="Print or save as PDF">${icon('print')}</button>
+    </header>
+    <div class="seg no-print report-range" aria-label="Period">
+      ${[30, 90].map((d) => `<button data-days="${d}" aria-pressed="${d === days}">Last ${d} days</button>`).join('')}
+    </div>
+    <article class="report">
+      <header class="rp-head">
+        <img src="logo/wordmark.png" alt="MoveWell" class="rp-logo">
+        <div><h1>Progress report</h1><small>${fmt(r.from)} – ${fmt(r.to)} (${days} days)</small></div>
+      </header>
+      <section class="rp-who">
+        <div><small>Patient</small><b>${esc(u.name)}</b><span>${u.age ? esc(u.age) + ' years · ' : ''}Patient ID ${esc(u.code)}</span></div>
+        <div><small>Practitioner</small><b>${esc(pro?.name ?? '–')}</b><span>${esc([pro?.role, pro?.clinic].filter(Boolean).join(' · ') || ' ')}</span></div>
+      </section>
+      <section class="rp-tiles">
+        ${[['Workouts done', r.workouts], ['Plan followed', r.plan != null ? r.plan + '%' : '–'], ['Active days', `${r.activeDays}/${days}`],
+          ['Reps', r.reps], ['Full-range reps', r.quality != null ? r.quality + '%' : '–'], ['Streak now / best', `${r.streak.current} / ${r.streak.best} days`]]
+          .map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}
+      </section>
+      <h2>Exercises</h2>
+      ${exRows ? `<table class="rp-table"><thead><tr><th>Exercise</th><th>Finished</th><th>Reps</th><th>Full range</th><th>Target</th><th>Avg best</th><th>First → last</th></tr></thead><tbody>${exRows}</tbody></table>`
+        : '<p class="empty">No workouts in this period.</p>'}
+      <div class="rp-cols">
+        <section><h2>Pain after workouts</h2>
+          ${r.pain.length ? painChart(r.pain.slice(-30), { w: 360, h: 150 }) + `<p class="hint">Average ${r.painAvg}/10 over ${r.pain.length} check${r.pain.length === 1 ? '' : 's'}. 0 = no pain, 10 = worst pain.</p>` : '<p class="empty">No pain checks in this period.</p>'}
+        </section>
+        <section><h2>How hard it felt</h2>
+          ${effortTotal ? `<div class="rp-effort">${EFFORT.map((e) => `<div><span>${e.en}</span><i style="--w:${Math.round((r.effort[e.id] / effortTotal) * 100)}%"></i><b>${r.effort[e.id]}</b></div>`).join('')}</div>` : '<p class="empty">No effort ratings in this period.</p>'}
+        </section>
+      </div>
+      <h2>Safety</h2>
+      ${r.unwell.length ? `<ul class="rp-list">${r.unwell.map((x) => `<li><b>${new Date(x.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</b> Felt unwell during ${esc(exerciseName(x.exerciseId))}${x.unwellReasons?.length ? ` (${esc(reasonText(x.unwellReasons))})` : ''}</li>`).join('')}</ul>`
+        : '<p>No “I feel unwell” stops.</p>'}
+      <p class="hint">${r.stopped} workout${r.stopped === 1 ? '' : 's'} stopped early.</p>
+      ${u.notes ? `<h2>Notes</h2><p>${esc(u.notes)}</p>` : ''}
+      <footer class="rp-foot">Made with MoveWell on ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}. Angles are measured by the phone camera and are a guide, not a clinical measurement.</footer>
+    </article>
+    <button class="btn dark big wide no-print" id="print2">${icon('print', 22)} Print or save as PDF</button>
+  `, () => {
+    $('#back').onclick = onBack;
+    $('#print').onclick = $('#print2').onclick = () => window.print();
+    $$('[data-days]').forEach((b) => (b.onclick = () => reportScreen(pid, uidv, onBack, Number(b.dataset.days))));
+  });
+}
+
 // ---------- user ----------
 
 const USER_TABS = [
@@ -1388,6 +1645,7 @@ function userApp(uidv, tab = 'home') {
   const doneToday = (item) => s.sessions.some((x) => x.programItemId === item.id && x.completed && isToday(x.date));
   const appts = store.appointmentsOf(u.id);
   const nextAppt = upcoming(appts)[0];
+  scheduleReminder(u);
 
   if (tab === 'calendar') {
     return show(`
@@ -1401,7 +1659,7 @@ function userApp(uidv, tab = 'home') {
     const rows = s.sessions.slice(0, 20).map((x) => listRow(
       'activity',
       `${esc(exerciseName(x.exerciseId))}${x.completed ? '' : ' <span class="pill warn">Stopped</span>'}`,
-      `${fmtDate(x.date)} · ${x.reps} reps · ${minutes(x.durationSec)}`,
+      `${fmtDate(x.date)} · ${x.reps} reps · ${minutes(x.durationSec)}${x.pain != null ? ` · pain ${x.pain}/10` : ''}${x.unwell ? ' · felt unwell' : ''}`,
     )).join('');
     return show(`
       <header class="topbar"><span class="round-spacer"></span><h1>Progress</h1><span class="round-spacer"></span></header>
@@ -1434,6 +1692,8 @@ function userApp(uidv, tab = 'home') {
         ${listRow('trophy', 'Practitioner', esc(pro?.name ?? `Not linked yet. Give them your patient ID ${u.code}.`))}
         ${listRow(voice.enabled ? 'volume' : 'mute', 'Sound · เสียงพูด', soundSummary(), 'data-coach')}
         ${listRow(voice.subtitles === 'off' ? 'nocap' : 'caption', 'Subtitles · คำบรรยาย', subSummary(), 'data-coach')}
+        ${listRow('bell', 'Daily reminder · เตือนทุกวัน', reminderText(u), 'id="remRow"')}
+        ${textRow()}
         ${installRow()}
         ${syncRow(Boolean(u.authUid))}
         ${authOnline && !u.authUid && u.username ? listRow('upload', 'Use on any phone · ใช้ได้ทุกเครื่อง', 'Save your account online · บันทึกบัญชีออนไลน์', 'id="moveOnline"') : ''}
@@ -1451,8 +1711,10 @@ function userApp(uidv, tab = 'home') {
         rows[1].querySelector('small').textContent = subSummary();
       })));
       bindInstall();
+      bindTextSize();
+      $('#remRow').onclick = () => reminderSheet(u, () => ($('#remRow small').textContent = reminderText(store.user(u.id))));
       if ($('#moveOnline')) $('#moveOnline').onclick = () => moveOnlineScreen(u, '', true);
-      $('#out').onclick = roleScreen;
+      $('#out').onclick = () => { scheduleReminder(null); roleScreen(); };
     });
   }
 
@@ -1474,7 +1736,7 @@ function userApp(uidv, tab = 'home') {
   });
   if (cards.length % 2) {
     cards.push(`<div class="card pink tall tip-card"><span class="pill">Tip</span><strong>Stay safe</strong>
-      <small>Keep a sturdy chair within reach. Stop if you feel pain or dizzy.</small></div>`);
+      <small>Keep a sturdy chair within reach. Stop if you feel pain or dizzy: tap the red “I feel unwell” button.</small></div>`);
   }
 
   // The next 6 days that have exercises or a check-up.
@@ -1606,15 +1868,22 @@ function exerciseScreen(uidv, item) {
             <div><b id="form" class="form-ind" aria-hidden="true"></b><small id="formLabel">Form</small></div>
             <div><b>${ex.direction < 0 ? '≤' : '≥'}${target}°</b><small>Target</small></div>
           </div>
-          <button class="btn ghost on-dark" id="flip">${icon('flip', 22)} Switch camera</button>
+          <div class="s-actions">
+            <button class="round-btn" id="flip" aria-label="Switch camera">${icon('flip', 26)}</button>
+            <button class="btn unwell" data-unwell>${icon('alert', 24)}<span>Stop, I feel unwell<small>หยุด ไม่สบาย</small></span></button>
+          </div>
         </div>
         <div class="overlay" id="status"><span class="spinner" aria-hidden="true"></span><p>Starting camera…</p></div>
         <div class="overlay rest" id="rest" hidden>
-          <p>Set complete. Rest.</p>
+          <p>Set complete. Rest. · พักก่อน</p>
           <div class="rest-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" class="ring-bg"></circle>
             <circle cx="50" cy="50" r="44" class="ring-fg" id="restRing" stroke-dasharray="${ringLen}" stroke-dashoffset="0"></circle></svg>
             <b id="restLeft">${REST_SECONDS}</b></div>
-          <button class="btn primary big" id="skipRest">Start next set</button>
+          <p class="rest-tip">Sit down if you need to. Breathe slowly. Have a sip of water.<small>นั่งพักได้ หายใจช้าๆ จิบน้ำ</small></p>
+          <div class="rest-btns">
+            <button class="btn ghost on-dark" id="moreRest">${icon('plus', 20)} 30 s more rest</button>
+            <button class="btn primary big" id="skipRest">Start next set</button>
+          </div>
         </div>
         <div class="rep-burst" id="burst" aria-hidden="true"></div>
       </div>
@@ -1755,25 +2024,36 @@ function exerciseScreen(uidv, item) {
   const completeSet = () => {
     if (set >= item.sets) return finish(true);
     resting = true;
+    $('.session').classList.add('resting');
     haptic([60, 80, 60]);
     if (voice.enabled) chime('set');
     say('setDone', { n: set }, { urgent: true });
-    let left = REST_SECONDS;
+    restLeft = REST_SECONDS;
+    restTotal = REST_SECONDS;
     $('#rest').hidden = false;
-    $('#restLeft').textContent = left;
+    $('#restLeft').textContent = restLeft;
     $('#restRing').style.strokeDashoffset = 0;
     restTimer = setInterval(() => {
-      left--;
-      $('#restLeft').textContent = left;
-      $('#restRing').style.strokeDashoffset = ringLen * (1 - left / REST_SECONDS);
-      if (left === 5) say('getReady', {}, { urgent: true });
-      if (left <= 0) nextSet();
+      restLeft--;
+      $('#restLeft').textContent = restLeft;
+      $('#restRing').style.strokeDashoffset = ringLen * (1 - restLeft / restTotal);
+      if (restTotal - restLeft === 4) say('restBreathe');
+      if (restLeft === 5) say('getReady', {}, { urgent: true });
+      if (restLeft <= 0) nextSet();
     }, 1000);
+  };
+  let restLeft = 0, restTotal = REST_SECONDS;
+  const moreRest = () => {
+    restLeft += 30;
+    restTotal = Math.max(restTotal, restLeft);
+    $('#restLeft').textContent = restLeft;
+    $('#restRing').style.strokeDashoffset = ringLen * (1 - restLeft / restTotal);
   };
 
   const nextSet = () => {
     clearInterval(restTimer);
     $('#rest').hidden = true;
+    $('.session').classList.remove('resting');
     set++;
     counter = RepCounter.forExercise(ex, target, item.level, item.custom);
     showReps();
@@ -1782,7 +2062,7 @@ function exerciseScreen(uidv, item) {
     say('setStart', (lang) => ({ n: set, cue: phrase(lang, cueKey('waiting')) }), { urgent: true });
   };
 
-  const finish = (completed) => {
+  const finish = (completed, { unwell = false } = {}) => {
     if (finished) return;
     finished = true;
     const best = extremes.length ? (ex.direction < 0 ? Math.min(...extremes) : Math.max(...extremes)) : null;
@@ -1802,18 +2082,25 @@ function exerciseScreen(uidv, item) {
       durationSec: Math.round((Date.now() - t0) / 1000),
       completed,
     };
-    if (completed || totalReps > 0) store.addSession(result);
+    if (unwell) Object.assign(result, { unwell: true, unwellReasons: [] });
+    // Unwell stops are always saved so the practitioner sees them.
+    const saved = completed || totalReps > 0 || unwell ? store.addSession(result) : null;
     // Stop the camera but let the closing words play.
     stopAll();
     clearInterval(restTimer);
     clearInterval(clockTimer);
     cleanup = null;
+    if (unwell) {
+      haptic([200]);
+      sayLines(['unwell']);
+      return unwellScreen(uidv, ex, saved);
+    }
     if (completed) {
       haptic([80, 60, 80, 60, 160]);
       if (voice.enabled) chime('done');
-      say('finished', {}, { urgent: true });
     }
-    summaryScreen(uidv, ex, result);
+    if (saved) sayLines(completed ? ['finished', 'painAsk'] : ['painAsk']);
+    summaryScreen(uidv, ex, saved ?? result);
   };
 
   const begin = async () => {
@@ -1868,6 +2155,8 @@ function exerciseScreen(uidv, item) {
     finish(false);
   };
   $('#skipRest').onclick = nextSet;
+  $('#moreRest').onclick = moreRest;
+  $$('[data-unwell]').forEach((b) => (b.onclick = () => finish(false, { unwell: true })));
   $('#mute').onclick = () => coachSheet(refreshCoach);
   $('#flip').onclick = () => {
     stopAll();
@@ -1878,8 +2167,52 @@ function exerciseScreen(uidv, item) {
   begin();
 }
 
+// Speaks several phrases one after another, cutting off anything playing.
+function sayLines(keys) {
+  const lang = voice.speakLang?.();
+  if (!lang) return;
+  voice.say(keys.map((k) => phrase(lang, k)), { urgent: true }, lang);
+}
+
+// The quick check after each workout: pain 0-10 and how hard it felt.
+// Saved on the session so the practitioner sees it.
+function painCheck(r) {
+  return `<section class="sheet check" id="check">
+    <h2>How do you feel now?<small>ตอนนี้รู้สึกอย่างไร</small></h2>
+    <h3>Pain · ความเจ็บปวด</h3>
+    <div class="pain-scale" role="radiogroup" aria-label="Pain from 0, no pain, to 10, worst pain">${[...Array(11)].map((_, n) =>
+      `<button role="radio" data-pain="${n}" style="--h:${130 - n * 13}" aria-checked="${r.pain === n}" class="${r.pain === n ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="pain-ends"><small>No pain<br>ไม่เจ็บ</small><small>Worst pain<br>เจ็บมากที่สุด</small></div>
+    <p class="pain-word" id="painWord">${r.pain != null ? `${r.pain}: ${painWord(r.pain).en} · ${painWord(r.pain).th}` : ''}</p>
+    <p class="note warn" id="painAdvice" ${r.pain >= PAIN_HIGH ? '' : 'hidden'}>That is a lot of pain. Rest now, and talk to your practitioner before your next workout. · พักก่อน แล้วแจ้งผู้ดูแลก่อนออกกำลังกายครั้งต่อไป</p>
+    <h3>How hard was it? · หนักแค่ไหน</h3>
+    <div class="choice4" role="radiogroup">${EFFORT.map((e) =>
+      `<button role="radio" data-effort="${e.id}" aria-checked="${r.effort === e.id}" class="${r.effort === e.id ? 'on' : ''}"><b>${e.en}</b><small>${e.th}</small></button>`).join('')}</div>
+    <p class="ok" id="checkOk" role="status">${r.pain != null || r.effort ? 'Saved. Your practitioner will see this. · บันทึกแล้ว' : ''}</p>
+  </section>`;
+}
+function bindPainCheck(r) {
+  const saved = () => ($('#checkOk').textContent = 'Saved. Your practitioner will see this. · บันทึกแล้ว');
+  $$('[data-pain]').forEach((b) => (b.onclick = () => {
+    const n = Number(b.dataset.pain);
+    store.updateSession(r.id, { pain: n });
+    $$('[data-pain]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+    $('#painWord').textContent = `${n}: ${painWord(n).en} · ${painWord(n).th}`;
+    $('#painAdvice').hidden = n < PAIN_HIGH;
+    saved();
+  }));
+  $$('[data-effort]').forEach((b) => (b.onclick = () => {
+    store.updateSession(r.id, { effort: b.dataset.effort });
+    $$('[data-effort]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+    saved();
+  }));
+}
+
 function summaryScreen(uidv, ex, r) {
   const quality = r.reps + r.partials ? Math.round((r.reps / (r.reps + r.partials)) * 100) : 0;
+  const u = store.user(uidv);
+  const doneIds = store.sessionsOf(uidv).filter((x) => x.completed && isToday(x.date)).map((x) => x.programItemId);
+  const more = itemsOn(u?.program ?? [], new Date()).some((it) => !doneIds.includes(it.id));
   show(`
     <section class="hero ${r.completed ? 'green' : 'orange'} summary-hero">
       <div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -1893,11 +2226,54 @@ function summaryScreen(uidv, ex, r) {
       ${tile('Full-range reps', quality + '%', 'orange')}
       ${tile('Time', minutes(r.durationSec), 'purple')}
     </div>
+    ${r.id ? painCheck(r) : ''}
+    ${more ? `<p class="note">${icon('heart', 22)} <span>Rest for a minute before your next exercise. · พักสักครู่ก่อนท่าต่อไป</span></p>` : ''}
     <button class="btn dark big wide" id="home">Back to my plan</button>
   `, () => {
     $('#home').onclick = () => userApp(uidv);
+    if (r.id) bindPainCheck(r);
     if (r.completed) confetti(document.body);
     countUp($$('.tiles b'));
+  });
+}
+
+// After "Stop, I feel unwell": calm instructions, emergency number,
+// a quick "what do you feel" and a note that the practitioner will see it.
+function unwellScreen(uidv, ex, saved) {
+  const u = store.user(uidv);
+  const pro = store.practitioner(u?.practitionerId);
+  const reasons = new Set(saved?.unwellReasons ?? []);
+  show(`
+    <section class="hero orange unwell-hero">
+      <h1>Stop and rest<small>หยุดพักก่อน</small></h1>
+      <p>You did the right thing by stopping. · หยุดถูกแล้วครับ</p>
+    </section>
+    <ol class="steps calm">
+      <li><b>Sit down</b> on a chair or bed. · นั่งลงบนเก้าอี้หรือเตียง</li>
+      <li><b>Breathe slowly</b> and rest for a few minutes. · หายใจช้าๆ พักสักครู่</li>
+      <li><b>No more exercise today.</b> · วันนี้ไม่ต้องออกกำลังกายต่อ</li>
+    </ol>
+    <section class="card emergency">
+      <strong>${icon('alert', 26)} Chest pain, hard to breathe, or feel faint?</strong>
+      <small>เจ็บหน้าอก หายใจลำบาก หรือจะเป็นลม โทรเรียกรถพยาบาลทันที</small>
+      <a class="btn sos big wide" href="tel:${EMERGENCY_NUMBER}">${icon('phone', 24)} Call ${EMERGENCY_NUMBER} now · โทร ${EMERGENCY_NUMBER}</a>
+    </section>
+    ${pro?.phone ? `<a class="btn ghost big wide" href="tel:${esc(pro.phone.replace(/[^\d+]/g, ''))}">${icon('phone', 22)} Call ${esc(firstName(pro.name))}, your practitioner</a>` : ''}
+    ${saved ? `<section class="sheet check">
+      <h3>What do you feel? · รู้สึกอย่างไร</h3>
+      <div class="chips">${UNWELL_REASONS.map((r) => `<button class="chip ${reasons.has(r.id) ? 'on' : ''}" aria-pressed="${reasons.has(r.id)}" data-reason="${r.id}">${r.en}<small>${r.th}</small></button>`).join('')}</div>
+      <p class="hint">${pro ? `${esc(firstName(pro.name))} will see this on their dashboard.` : 'Your practitioner will see this.'} · ผู้ดูแลจะเห็นข้อมูลนี้</p>
+    </section>` : ''}
+    <button class="btn dark big wide" id="home">I'm resting now · กลับหน้าหลัก</button>
+  `, () => {
+    $('#home').onclick = () => userApp(uidv);
+    $$('[data-reason]').forEach((b) => (b.onclick = () => {
+      const id = b.dataset.reason;
+      reasons.has(id) ? reasons.delete(id) : reasons.add(id);
+      b.classList.toggle('on', reasons.has(id));
+      b.setAttribute('aria-pressed', reasons.has(id));
+      store.updateSession(saved.id, { unwellReasons: [...reasons] });
+    }));
   });
 }
 
