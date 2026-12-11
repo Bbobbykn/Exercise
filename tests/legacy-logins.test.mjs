@@ -20,7 +20,7 @@ mem.set(KEY, JSON.stringify({
   ],
   sessions: [],
 }));
-const { store } = await import('../js/store.js?v=20261211z');
+const { store } = await import('../js/store.js?v=20261211k2');
 const { signIn } = await import('../js/auth.js?legacy');
 
 test('username rule', () => {
@@ -54,4 +54,14 @@ test('a new password replaces the ID password', async () => {
   await store.setPassword('a', 'newpass1');
   assert.ok((await signIn('bobby@gmail.com', '2222')).error);
   assert.equal((await signIn('bobby@gmail.com', 'newpass1')).user.id, 'a');
+});
+
+test('sign-in forgives capitals, spaces and surnames for ID logins', async () => {
+  const u = store.addUser('p1', { name: 'Keinna Somchai ' });
+  assert.equal(u.username, 'keinnasomchai@gmail.com');
+  for (const typed of ['keinna@gmail.com', ' Keinna ', 'KEINNA SOMCHAI@gmail.com', 'keinnasomchai@gmail.com']) {
+    assert.equal((await signIn(typed, ` ${u.code} `)).user?.id, u.id, typed);
+  }
+  assert.ok((await signIn('keinna@gmail.com', '0000')).error);
+  assert.ok((await signIn('bobby@gmail.com', u.code)).error);
 });

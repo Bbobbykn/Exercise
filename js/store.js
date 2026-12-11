@@ -5,8 +5,8 @@
 
 const KEY = 'exerciseApp.v1';
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211z';
-import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211z';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211k2';
+import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211k2';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -268,10 +268,23 @@ export const store = {
   },
   // Accounts on this phone only. Returns the patient, or null.
   async checkPassword(username, password) {
-    const u = this.userByUsername(username);
+    giveIdLogins(db.users); // in case a patient was added since the app opened
+    const u = this.userByUsername(username) ?? this.idLoginMatch(username, password);
     if (!u) return null;
     if (!u.passHash) return u.pinLogin && String(password).trim() === u.code ? u : null;
     return (await hashPassword(password, u.salt)) === u.passHash ? u : null;
+  },
+  // Patients with an ID login: also accept the first name or full name, with or
+  // without @gmail.com, in any case and with spaces ("Kein", "kein somchai@gmail.com").
+  idLoginMatch(typed, password) {
+    const code = String(password ?? '').trim();
+    const t = String(typed ?? '').trim().toLowerCase().replace(/@gmail\.com$/, '').replace(/[^a-z0-9]/g, '');
+    if (!t || !/^\d{4}$/.test(code)) return null;
+    const keys = (u) => {
+      const words = String(u.name ?? '').toLowerCase().replace(/\(.*?\)/g, '').split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, '')).filter(Boolean);
+      return [words.join(''), words[0], String(u.username).toLowerCase().replace(/@gmail\.com$/, '').replace(/[^a-z0-9]/g, '')];
+    };
+    return db.users.find((u) => u.pinLogin && !u.passHash && !u.authUid && u.code === code && keys(u).includes(t)) ?? null;
   },
   // Practitioner sets a new password for a patient whose account is on this phone.
   async setPassword(userId, password) {
