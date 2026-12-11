@@ -9,8 +9,8 @@
 // it; whoever knows a name and the ID can read the doc and sign in, the same
 // as the ID login itself.
 
-import { online, firebase, FIREBASE_CONFIG } from './cloud.js?v=20261211lang2';
-import { hashPassword, newSalt } from './accounts.js?v=20261211lang2';
+import { online, firebase, FIREBASE_CONFIG } from './cloud.js?v=20261211email';
+import { hashPassword, newSalt } from './accounts.js?v=20261211email';
 
 const KEY_SALT = 'movewell-id-login';
 
@@ -100,6 +100,36 @@ export async function createIdLogin(u) {
       await f.setDoc(f.doc(db2, 'pinLogins', await loginKey(k, u.code)), { uid, email, secret });
     }
     return uid;
+  } finally {
+    f.deleteApp(app2).catch(() => {});
+  }
+}
+
+// A patient with an online ID login changes their username (sign-in email).
+// Moves their name + ID keys to the new username and saves it on the record.
+// Uses a second Firebase app, so whoever is signed in on this phone stays.
+// Returns false if the ID login is not online.
+export async function renameIdLogin(u, newUsername) {
+  const f = await firebase();
+  const { app2, auth2, db2 } = secondApp(f, `rename-${u.id}`);
+  try {
+    const oldKeys = nameKeys(u.name, u.username);
+    const newKeys = nameKeys(u.name, newUsername);
+    let login = null;
+    for (const k of oldKeys) {
+      const snap = await f.getDoc(f.doc(db2, 'pinLogins', await loginKey(k, u.code)));
+      if (snap.exists()) { login = snap.data(); break; }
+    }
+    if (!login) return false;
+    await f.signInWithEmailAndPassword(auth2, login.email, login.secret);
+    for (const k of newKeys) {
+      if (!oldKeys.includes(k)) await f.setDoc(f.doc(db2, 'pinLogins', await loginKey(k, u.code)), login);
+    }
+    await f.updateDoc(f.doc(db2, 'patients', u.id), { username: newUsername, email: newUsername });
+    for (const k of oldKeys) {
+      if (!newKeys.includes(k)) await f.deleteDoc(f.doc(db2, 'pinLogins', await loginKey(k, u.code))).catch(() => {});
+    }
+    return true;
   } finally {
     f.deleteApp(app2).catch(() => {});
   }

@@ -34,7 +34,7 @@ async function phone(name) {
   return page;
 }
 const store = (page, fn, arg) => page.evaluate(async ([src, a]) => {
-  const { store } = await import('./js/store.js?v=20261211lang2');
+  const { store } = await import('./js/store.js?v=20261211email');
   return new Function('store', 'a', `return (${src})(store, a)`)(store, a);
 }, [fn.toString(), arg]);
 async function until(what, fn, ms = 15000) {
@@ -231,6 +231,65 @@ await store(A, (s) => {
 });
 await F.waitForSelector('text=Marching', { timeout: 15000 });
 step('patient home screen updates by itself when the plan changes');
+
+// Patients change the email they sign in with.
+// 1. Name + patient ID login (Kein, on phone G): the new email works on any phone.
+await G.fill('#un', 'Kein');
+await G.fill('#pw', keinCode);
+await G.click('#go');
+await G.waitForSelector('.tabbar', { timeout: 15000 });
+await G.click('[data-tab=profile]');
+await G.click('#changeEmail');
+await G.fill('#em', 'kein.real@mail.test');
+await G.fill('#pw', keinCode);
+await G.click('#go');
+await G.waitForSelector('text=kein.real@mail.test', { timeout: 15000 });
+await until('new username on practitioner phone A', () => store(A, (s) => s.raw().users.find((u) => u.name === 'Kein Test')?.username === 'kein.real@mail.test'));
+const H = await phone('H');
+await H.click('[data-role=user]');
+await H.fill('#un', 'kein.real@mail.test');
+await H.fill('#pw', keinCode);
+await H.click('#go');
+await H.waitForSelector('.tabbar', { timeout: 15000 });
+step('ID-login patient changes their sign-in email; it works on a new phone and the practitioner sees it');
+
+// 2. Own online account (Somchai, phone D): confirmed by a link sent to the new email.
+await D.click('[data-tab=profile]');
+await D.click('#changeEmail');
+await D.fill('#em', 'somchai.new@mail.test');
+await D.fill('#pw', 'wrongpass');
+await D.click('#go');
+await D.waitForSelector('#err:not(:empty)');
+await D.fill('#pw', 'secret2');
+await D.click('#go');
+await D.waitForSelector('text=Check your email', { timeout: 15000 });
+const codes = await (await fetch('http://127.0.0.1:9099/emulator/v1/projects/demo-movewell/oobCodes')).json();
+const link = codes.oobCodes.find((c) => c.email === 'somchai.new@mail.test' || c.newEmail === 'somchai.new@mail.test');
+assert.ok(link, 'email change link sent');
+await fetch(link.oobLink);
+const I = await phone('I');
+await I.click('[data-role=user]');
+await I.fill('#un', 'somchai.new@mail.test');
+await I.fill('#pw', 'secret2');
+await I.click('#go');
+await I.waitForSelector('.tabbar', { timeout: 15000 });
+assert.equal(await store(I, (s) => s.raw().users.find((u) => u.name === 'Somchai')?.username), 'somchai.new@mail.test');
+await until('new email on practitioner phone A', () => store(A, (s) => s.raw().users.find((u) => u.name === 'Somchai')?.email === 'somchai.new@mail.test'));
+step('online patient changes their email after opening the link; signs in with it and the practitioner sees it');
+
+// 3. Account on this phone only.
+const J = await phone('J');
+const local = await J.evaluate(async () => {
+  globalThis.MOVEWELL_PHONE_ONLY = true;
+  const { store } = await import('./js/store.js?v=20261211email');
+  const { changeSignInEmail } = await import('./js/auth.js?v=20261211email');
+  const u = (await store.createAccount({ name: 'Ploy', username: 'ploy', email: 'ploy@mail.test', password: 'secret5' })).user;
+  const bad = await changeSignInEmail(u.id, 'ploy.new@mail.test', 'nope12');
+  const ok = await changeSignInEmail(u.id, 'ploy.new@mail.test', 'secret5');
+  return { bad: Boolean(bad.error), ok: ok.user?.username, again: Boolean(await store.checkPassword('ploy.new@mail.test', 'secret5')) };
+});
+assert.deepEqual(local, { bad: true, ok: 'ploy.new@mail.test', again: true });
+step('phone-only patient changes their sign-in email');
 
 const real = errors.filter((e) => !/Service Worker registration blocked|ERR_INTERNET_DISCONNECTED|transport errored/.test(e));
 console.log(real.length ? 'Console warnings:\n' + real.join('\n') : 'No console errors');

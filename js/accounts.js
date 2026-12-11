@@ -25,6 +25,8 @@ export const MSG = {
   wrong: 'Username or password is not right. · ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง',
   // Name + patient ID login not found online: usually the practitioner hasn't moved their patients online yet.
   idNotOnline: 'Name or patient ID is not right, or your practitioner has not put your account online yet. Ask them to sign in to MoveWell and tap "Bring your patients online". · ชื่อหรือรหัสผู้ป่วยไม่ถูกต้อง หรือผู้ดูแลยังไม่ได้นำบัญชีของคุณขึ้นออนไลน์',
+  sameEmail: 'That is already your sign-in email. · นี่คืออีเมลที่คุณใช้อยู่แล้ว',
+  relogin: 'Please sign out and sign in again, then try once more. · กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่ แล้วลองอีกครั้ง',
   offline: 'Could not reach the internet. Please try again. · ไม่สามารถเชื่อมต่ออินเทอร์เน็ต',
 };
 

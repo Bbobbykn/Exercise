@@ -8,12 +8,12 @@
 //   patients, plans, check-ups and workouts the same on every phone.
 //   Accounts kept on this phone only (such as the demo ones) still work.
 
-import { online, firebase, currentAuthUser } from './cloud.js?v=20261211lang2';
-import { store } from './store.js?v=20261211lang2';
-import { t, half } from './i18n.js?v=20261211lang2';
-import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail } from './accounts.js?v=20261211lang2';
-import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211lang2';
-import { signInWithId, handOverIdLogin } from './idlogin.js?v=20261211lang2';
+import { online, firebase, currentAuthUser } from './cloud.js?v=20261211email';
+import { store } from './store.js?v=20261211email';
+import { t, half } from './i18n.js?v=20261211email';
+import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail, hashPassword } from './accounts.js?v=20261211email';
+import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211email';
+import { signInWithId, handOverIdLogin, renameIdLogin } from './idlogin.js?v=20261211email';
 
 export { online };
 
@@ -46,6 +46,15 @@ async function ownRecord(f, uid) {
   return snap.empty ? null : { id: snap.docs[0].id, data: snap.docs[0].data() };
 }
 
+// An online patient whose sign-in email was changed (they opened the link we
+// emailed): keep the username and email on their record the same.
+function followAuthEmail(userId, authEmail) {
+  const u = store.user(userId);
+  const e = cleanEmail(authEmail);
+  if (!u || u.pinLogin || !e || e.endsWith('.invalid') || !u.email) return;
+  if (u.email !== e) store.setSignInEmail(u.id, e);
+}
+
 async function startPatient(f, uid, rec) {
   await startSync('user', uid);
   if (rec.data.pro) {
@@ -54,6 +63,7 @@ async function startPatient(f, uid, rec) {
     if (p?.exists()) store.ensureOnlinePractitioner(rec.data.pro, p.data());
   }
   acceptRecord(rec.id, rec.data);
+  followAuthEmail(rec.id, f.auth.currentUser?.email);
   return store.user(rec.id);
 }
 
@@ -184,6 +194,49 @@ export async function moveAccountOnline(userId, { username, email, password }) {
   }
 }
 
+// A patient changes the email they sign in with. `password` is their
+// password, or their patient ID if they sign in with it.
+// Returns { user }, { user, pending: email } when an online account must
+// confirm the new email from a link we sent there first, or { error }.
+export async function changeSignInEmail(userId, newEmail, password) {
+  const u = store.user(userId);
+  if (!u) return { error: GENERIC };
+  const email = cleanEmail(newEmail);
+  if (!isEmail(email)) return { error: MSG.email };
+  if (email === u.username) return { error: MSG.sameEmail };
+  if (store.emailInUse(email, u.id)) return { error: MSG.emailTaken };
+  const pw = String(password ?? '');
+  const idLogin = u.pinLogin && !u.passHash;
+
+  // Accounts on this phone, and name + patient ID logins.
+  if (!u.authUid || idLogin) {
+    if (idLogin ? pw.trim() !== u.code : !u.passHash || (await hashPassword(pw, u.salt)) !== u.passHash) return { error: MSG.wrong };
+    if (u.authUid && online) {
+      try {
+        if (!(await renameIdLogin(u, email))) return { error: MSG.relogin };
+      } catch (err) {
+        return { error: fbError(err) };
+      }
+    }
+    store.setSignInEmail(u.id, email);
+    return { user: store.user(u.id) };
+  }
+
+  // Online accounts: Firebase sends a link to the new email; the change
+  // happens when they open it, so nobody can move an account to a wrong address.
+  if (!online) return { error: MSG.offline };
+  try {
+    const f = await firebase();
+    const me = await currentAuthUser();
+    if (me?.uid !== u.authUid) return { error: MSG.relogin };
+    await f.reauthenticateWithCredential(me, f.EmailAuthProvider.credential(me.email, pw));
+    await f.verifyBeforeUpdateEmail(me, email);
+    return { user: u, pending: email };
+  } catch (err) {
+    return { error: fbError(err) };
+  }
+}
+
 // Sends the password-reset email. Returns { email } (where it went) or { error }.
 export async function sendReset(who) {
   if (!online) {
@@ -303,6 +356,7 @@ export async function resumeSync(who) {
     const user = await currentAuthUser();
     const uid = who.role === 'pro' ? who.id : store.user(who.id).authUid;
     if (user?.uid !== uid) return false;
+    if (who.role !== 'pro') followAuthEmail(who.id, user.email);
     await startSync(who.role, uid);
     return true;
   } catch {
