@@ -522,7 +522,7 @@ const companyCard = () => {
       <div class="kkb-head"><img class="kkb-logo" src="logo/kkb-mark.webp" alt="KKB Corporation logo">
         <div><small class="kkb-eyebrow">${t('MoveWell is made by')}</small><strong>${COMPANY.name}</strong>
           <small>${t('Co-founders {names}', { names: esc(COMPANY.founders) })}</small></div></div>
-      ${row('pin', 'blue', COMPANY.map, t(COMPANY.place), t(COMPANY.city), true)}
+      ${row('pin', 'blue', COMPANY.map, COMPANY.place, COMPANY.city, true)}
       ${row('phone', 'green', `tel:${COMPANY.tel}`, COMPANY.telShow, t('Tap to call'))}
       ${row('mail', 'cyan', `mailto:${COMPANY.mail}`, COMPANY.mail, t('Tap to email'))}
     </section>`;
