@@ -1,15 +1,15 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211i';
-import { mountCalendar } from './calendar.js?v=20261211i';
-import { parseVideo, videoEmbed } from './video.js?v=20261211i';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211i';
-import { store, cleanAge } from './store.js?v=20261211i';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211i';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211i';
-import { Voice } from './voice.js?v=20261211i';
-import { phrase } from './phrases.js?v=20261211i';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211i';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211i';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211i';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211t';
+import { mountCalendar } from './calendar.js?v=20261211t';
+import { parseVideo, videoEmbed } from './video.js?v=20261211t';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211t';
+import { store, cleanAge } from './store.js?v=20261211t';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211t';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211t';
+import { Voice } from './voice.js?v=20261211t';
+import { phrase } from './phrases.js?v=20261211t';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211t';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211t';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211t';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -1434,6 +1434,7 @@ function prepScreen(uidv, itemId) {
     $('#go').onclick = () => {
       voice.unlock();
       unlockAudio();
+      voice.preload();
       exerciseScreen(uidv, item);
     };
   });
