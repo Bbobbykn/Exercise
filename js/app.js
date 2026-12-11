@@ -1,15 +1,15 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211g';
-import { mountCalendar } from './calendar.js?v=20261211g';
-import { parseVideo, videoEmbed } from './video.js?v=20261211g';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211g';
-import { store, cleanAge } from './store.js?v=20261211g';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211g';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211g';
-import { Voice } from './voice.js?v=20261211g';
-import { phrase } from './phrases.js?v=20261211g';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211g';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211g';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211g';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211h';
+import { mountCalendar } from './calendar.js?v=20261211h';
+import { parseVideo, videoEmbed } from './video.js?v=20261211h';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211h';
+import { store, cleanAge } from './store.js?v=20261211h';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211h';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211h';
+import { Voice } from './voice.js?v=20261211h';
+import { phrase } from './phrases.js?v=20261211h';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211h';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211h';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211h';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -1387,7 +1387,7 @@ function userApp(uidv, tab = 'home') {
     if (nextAppt) $('#apptCard').onclick = () => go('calendar');
     if (remaining.length) $('#startNext').onclick = () => prepScreen(u.id, remaining[0].id);
     $$('[data-start]').forEach((b) => (b.onclick = () =>
-      flyFrom(b.querySelector('.card-figure'), '.hero-figure', () => prepScreen(u.id, b.dataset.start))));
+      flyFrom(b.querySelector('.card-figure'), '.thumb .figure', () => prepScreen(u.id, b.dataset.start))));
   });
 }
 
@@ -1400,18 +1400,18 @@ function prepScreen(uidv, itemId) {
   const pro = store.practitioner(u.practitionerId);
   loadPoseModel().catch(() => {}); // start downloading the model while they read
   show(`
-    <div class="detail">
-      <section class="detail-hero ${tint(idx)}">
-        <button class="round light" id="back" aria-label="Back">${icon('left')}</button>
-        ${figure(item.exerciseId, 'hero-figure')}
-        <div class="detail-title"><h1>${ex.name}</h1><p>Practitioner: ${esc(pro?.name ?? '')}</p></div>
-      </section>
+    <div class="detail compact">
+      <header class="topbar">
+        <button class="round" id="back" aria-label="Back">${icon('left')}</button>
+        <h1>${ex.name}</h1>
+        <span class="step-pill" aria-label="Exercise ${idx + 1} of ${u.program.length}">${idx + 1}/${u.program.length}</span>
+      </header>
       <section class="detail-sheet">
-        <div class="row between"><b>Next exercise</b><small><b>${idx + 1}</b> of ${u.program.length}</small></div>
         <div class="ex-row">
           <span class="thumb ${tint(idx)}">${figure(item.exerciseId)}</span>
-          <div><b>${ex.name}</b><small>${item.sets} ${item.sets > 1 ? 'sets' : 'set'} of ${item.reps} reps</small>
-            <div class="pills"><span class="pill orange">${targetText(ex, item.target)}</span><span class="pill purple">${REST_SECONDS}s rest</span></div></div>
+          <div><b>${item.sets} ${item.sets > 1 ? 'sets' : 'set'} of ${item.reps} reps</b>
+            <div class="pills"><span class="pill orange">${targetText(ex, item.target)}</span><span class="pill purple">${REST_SECONDS}s rest</span></div>
+            ${pro ? `<span class="with-pro">${avatarOf(pro, 'sm')}<small>Set by <b>${esc(pro.name)}</b></small></span>` : ''}</div>
         </div>
         ${parseVideo(item.video ?? ex.video) ? `<h3>Watch how</h3>${videoEmbed(item.video ?? ex.video, `${ex.name} instructions`)}` : ''}
         <h3>Why this helps</h3>

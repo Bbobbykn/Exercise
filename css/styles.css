@@ -708,3 +708,15 @@ img.hero-figure { position: absolute; right: 5%; bottom: 10%; height: 76%; max-h
 .detail-title { z-index: 1; }
 .thumb img.figure { width: 84px; height: 84px; }
 img.figure.mini { width: 60px; height: 64px; }
+
+/* Exercise page: compact header instead of the big picture block */
+.detail.compact { margin: 0; }
+.detail.compact .detail-sheet { margin-top: 0; border-radius: var(--r-lg); box-shadow: 0 12px 30px -22px rgba(30, 64, 175, 0.5); padding-top: 18px; }
+.detail.compact .detail-sheet::before { display: none; }
+.step-pill { display: grid; place-items: center; min-width: 54px; height: 40px; padding: 0 12px; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 600; font-size: 0.95rem; flex: none; }
+.detail.compact .thumb { width: 116px; height: 116px; border-radius: 24px; }
+.detail.compact .thumb img.figure { width: 104px; height: 104px; }
+.detail.compact .ex-row b { font-size: 1.2rem; }
+.with-pro { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.with-pro small { font-size: 0.9rem; }
+.with-pro b { font-size: 0.9rem !important; font-weight: 600; }
