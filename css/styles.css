@@ -148,7 +148,7 @@ button { font: inherit; cursor: pointer; color: inherit; }
 img.figure, img.card-figure { object-fit: contain; object-position: 50% 100%; }
 .choice img.card-figure { width: 96px; height: 150px; right: 4px; bottom: 6px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.15)); }
 .trainer { margin-top: auto; display: flex; align-items: center; gap: 8px; position: relative; }
-.trainer span { display: flex; flex-direction: column; line-height: 1.15; }
+.trainer span:not(.avatar) { display: flex; flex-direction: column; line-height: 1.15; }
 .trainer small { font-size: 0.8rem; }
 
 .pill {
