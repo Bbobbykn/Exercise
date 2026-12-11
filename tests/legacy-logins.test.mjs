@@ -20,7 +20,7 @@ mem.set(KEY, JSON.stringify({
   ],
   sessions: [],
 }));
-const { store } = await import('../js/store.js?v=20261211x');
+const { store } = await import('../js/store.js?v=20261211z');
 const { signIn } = await import('../js/auth.js?legacy');
 
 test('username rule', () => {
@@ -42,11 +42,12 @@ test('old patients get name@gmail.com and their ID as password', async () => {
   assert.ok((await signIn('mary', 'mary1234')).error);
 });
 
-test('it runs once: later patients are not changed', () => {
-  const saved = JSON.parse(mem.get(KEY));
-  assert.equal(saved.pinLoginsGiven, true);
-  const u = store.addUser('p1', { name: 'New Person' });
-  assert.equal(u.username, undefined);
+test('patients the practitioner adds later get the same login', async () => {
+  const u = store.addUser('p1', { name: 'Kein' });
+  assert.equal(u.username, 'kein@gmail.com');
+  assert.equal((await signIn('kein@gmail.com', u.code)).user.id, u.id);
+  const u2 = store.addUser('p1', { name: 'Kein' });
+  assert.equal(u2.username, `kein${u2.code}@gmail.com`);
 });
 
 test('a new password replaces the ID password', async () => {

@@ -5,8 +5,8 @@
 
 const KEY = 'exerciseApp.v1';
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211x';
-import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211x';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211z';
+import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211z';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -66,20 +66,25 @@ function migrate(data) {
       it.custom ??= null;
     }
   }
-  // Once: every patient made before username sign-in gets a login of
-  // <name>@gmail.com with their 4-digit patient ID as the password.
-  if (!data.pinLoginsGiven) {
-    const taken = new Set(data.users.map((u) => u.username).filter(Boolean));
-    for (const u of data.users) {
-      if (u.username || !u.code) continue;
+  // Every patient gets a login of <name>@gmail.com with their 4-digit patient
+  // ID as the password, unless they chose their own (Bobby's rule). This also
+  // fills in patients added before the rule, and patients that arrive from
+  // another phone without a password here.
+  giveIdLogins(data.users);
+  return data;
+}
+
+function giveIdLogins(users) {
+  const taken = new Set(users.map((u) => u.username).filter(Boolean));
+  for (const u of users) {
+    if (u.authUid || u.passHash || !u.code) continue;
+    if (!u.username) {
       u.username = legacyUsername(u.name, u.code, taken);
       taken.add(u.username);
       if (!u.email) u.email = u.username;
-      u.pinLogin = true;
     }
-    data.pinLoginsGiven = true;
+    u.pinLogin = true;
   }
-  return data;
 }
 
 const byWhen = (a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`);
@@ -206,6 +211,7 @@ export const store = {
     const code = newPatientId(db.users.map((u) => u.code));
     const u = { id: uid(), practitionerId, name: name.trim(), age: cleanAge(age), phone: phone ?? '', notes: notes ?? '', code, program: [] };
     db.users.push(u);
+    giveIdLogins(db.users);
     save();
     return u;
   },
@@ -222,9 +228,13 @@ export const store = {
   // Local check before creating an account. Returns an error message or null.
   // A patient ID from the practitioner must exist here and not have an account yet.
   signupProblem({ username, email, patientId }) {
-    if (this.userByUsername(username)) return MSG.taken;
+    // The record being claimed (practitioner-made, with an ID login) doesn't count.
+    const claimed = patientId ? this.userByCode(patientId) : null;
+    const other = (u) => u !== claimed;
+    const byName = this.userByUsername(username);
+    if (byName && other(byName)) return MSG.taken;
     const e = cleanEmail(email);
-    if (e && db.users.some((u) => u.email === e)) return MSG.emailTaken;
+    if (e && db.users.some((u) => u.email === e && other(u))) return MSG.emailTaken;
     if (patientId) {
       const u = this.userByCode(patientId);
       if (!u) return MSG.idUnknown;
