@@ -28,6 +28,7 @@ A mobile-first web app that helps older adults exercise safely. The phone camera
 - Home: greeting, a "Today's plan" card with a start button, this week's day strip (dots on workout days) and pastel plan cards.
 - Tab bar: Home, Calendar (finished and stopped-early days, tap for details), Progress (weekly stats and recent workouts) and Profile (Sound: None / English / Thai, Subtitles: None / English / Thai, install the app, sign out).
 - Exercise pages play the practitioner's instruction video under "Watch how" before the user starts.
+- Every exercise comes with a default instruction video (short NHS physio demos: Nottingham University Hospitals' Spine School for squats and sit to stand, The Rotherham NHS Foundation Trust for most others, MU Health for marching). Practitioners can swap it for their own link, or clear the box to show no video.
 - Full-screen camera with the skeleton drawn on top. The checked body parts turn green when in a proper position (standing tall, seated, or at the target angle) and red when outside it (part-way, too deep, or leaning too far forward on squats). No angle numbers are shown on the body.
 - A rep ring and timer at the top. Set, reps, a green/red form dot and the target along the bottom.
 - 30-second rest between sets, then a summary screen. Results are saved to the practitioner's history.

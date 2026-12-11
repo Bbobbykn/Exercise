@@ -22,6 +22,7 @@ export function lmIndex(side, name) {
 export const EXERCISES = {
   squat: {
     id: 'squat',
+    video: 'https://youtu.be/A8_Zwr3SIac', // NUH NHS Trust, Spine School: The Squats
     name: 'Squats',
     // Knee angle: hip - knee - ankle. ~175° standing, smaller as you bend.
     points: ['hip', 'knee', 'ankle'],
@@ -57,6 +58,7 @@ export const EXERCISES = {
   },
   sitToStand: {
     id: 'sitToStand',
+    video: 'https://youtu.be/xeKgx4BYkDo', // NUH NHS Trust, Spine School: Sit Stands
     name: 'Sit to stand',
     // Hip angle: shoulder - hip - knee. ~90-110° seated, ~170° standing.
     points: ['shoulder', 'hip', 'knee'],
@@ -95,6 +97,7 @@ export const EXERCISES = {
   // marching for balance and arm raises for shoulder movement.
   kneeExtension: {
     id: 'kneeExtension',
+    video: 'https://youtu.be/HB0hHrXwImI', // Rotherham NHS FT: Seated knee extension
     name: 'Seated knee extension',
     // Knee angle: hip - knee - ankle. ~90° seated, ~175° with the leg straight.
     points: ['hip', 'knee', 'ankle'],
@@ -131,6 +134,7 @@ export const EXERCISES = {
   },
   kneeCurl: {
     id: 'kneeCurl',
+    video: 'https://youtu.be/BXWQn6HPWt8', // Rotherham NHS FT: Standing knee flexion
     name: 'Standing knee bend',
     // Knee angle: hip - knee - ankle. ~175° standing, smaller as the heel lifts behind.
     points: ['hip', 'knee', 'ankle'],
@@ -168,6 +172,7 @@ export const EXERCISES = {
   },
   hipAbduction: {
     id: 'hipAbduction',
+    video: 'https://youtu.be/m6lQ1A_CV90', // Rotherham NHS FT: Standing hip abduction
     name: 'Side leg raise',
     // How far the thigh moves out to the side, measured against the pelvis
     // (knee - hip - other hip, minus 90°): ~0° standing, ~25° lifted.
@@ -207,6 +212,7 @@ export const EXERCISES = {
   },
   heelRaise: {
     id: 'heelRaise',
+    video: 'https://youtu.be/9AMv4gMGxUk', // Rotherham NHS FT: Heel raise from floor
     name: 'Heel raises',
     // Foot angle: knee - ankle - toe, minus 90°. ~15° flat, bigger on tiptoe.
     points: ['knee', 'ankle', 'toe'],
@@ -245,6 +251,7 @@ export const EXERCISES = {
   },
   marching: {
     id: 'marching',
+    video: 'https://youtu.be/xom-st-GwW4', // MU Health: Standing March
     name: 'Marching on the spot',
     // Hip angle: shoulder - hip - knee. ~175° standing, smaller as the knee lifts.
     points: ['shoulder', 'hip', 'knee'],
@@ -282,6 +289,7 @@ export const EXERCISES = {
   },
   armRaise: {
     id: 'armRaise',
+    video: 'https://youtu.be/REeAfDBuVvw', // Rotherham NHS FT: Shoulder flexion
     name: 'Arm raises',
     // Shoulder angle: hip - shoulder - elbow. ~15° arms down, ~170° overhead.
     points: ['hip', 'shoulder', 'elbow'],
