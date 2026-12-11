@@ -1,15 +1,15 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211f';
-import { mountCalendar } from './calendar.js?v=20261211f';
-import { parseVideo, videoEmbed } from './video.js?v=20261211f';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211f';
-import { store, cleanAge } from './store.js?v=20261211f';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211f';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211f';
-import { Voice } from './voice.js?v=20261211f';
-import { phrase } from './phrases.js?v=20261211f';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211f';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211f';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211f';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211g';
+import { mountCalendar } from './calendar.js?v=20261211g';
+import { parseVideo, videoEmbed } from './video.js?v=20261211g';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211g';
+import { store, cleanAge } from './store.js?v=20261211g';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211g';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211g';
+import { Voice } from './voice.js?v=20261211g';
+import { phrase } from './phrases.js?v=20261211g';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211g';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211g';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211g';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -1120,7 +1120,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
             <label>Ends<input type="date" data-f="endDate" value="${esc(item.endDate ?? '')}"></label>
           </div>
           <label>Instruction video link <small>(YouTube, Vimeo or .mp4)</small>
-            <input type="url" inputmode="url" data-f="video" value="${esc(item.video ?? '')}" placeholder="https://youtu.be/…"></label>
+            <input type="url" inputmode="url" data-f="video" value="${esc(item.video ?? EXERCISES[item.exerciseId].video ?? '')}" placeholder="https://youtu.be/…"></label>
           <small class="video-err" data-err="${i}"></small>
           <div class="row between"><small>${ex.jointLabel} target, ${ex.targetRange[0]}–${ex.targetRange[1]}°</small>
           <button class="link danger-text" data-remove="${i}">Remove</button></div>
@@ -1137,6 +1137,8 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
           const i = Number(el.closest('[data-i]').dataset.i);
           const f = el.dataset.f;
           if (f === 'exerciseId') {
+            // Swap in the new exercise's default video unless a custom link was set.
+            if (draft[i].video == null || draft[i].video === EXERCISES[draft[i].exerciseId].video) draft[i].video = undefined;
             draft[i].exerciseId = el.value;
             draft[i].target = EXERCISES[el.value].defaultTarget;
             draft[i].custom = draft[i].level === 'custom' ? rulesToCustom(EXERCISES[el.value], { ...draft[i], level: 'standard' }) : null;
@@ -1328,7 +1330,7 @@ function userApp(uidv, tab = 'home') {
       <strong>${ex.name}</strong>
       <small>${item.sets} ${item.sets > 1 ? 'sets' : 'set'} of ${item.reps}</small>
       <small>${targetText(ex, item.target)}</small>
-      ${parseVideo(item.video) ? '<small>▶ Video guide</small>' : ''}
+      ${parseVideo(item.video ?? ex.video) ? '<small>▶ Video guide</small>' : ''}
       ${figure(item.exerciseId, 'card-figure')}
       <span class="trainer">${avatarOf(pro, 'sm')}<span><small>Practitioner</small><b>${esc(firstName(pro?.name ?? ''))}</b></span></span>
     </button>`;
@@ -1411,7 +1413,7 @@ function prepScreen(uidv, itemId) {
           <div><b>${ex.name}</b><small>${item.sets} ${item.sets > 1 ? 'sets' : 'set'} of ${item.reps} reps</small>
             <div class="pills"><span class="pill orange">${targetText(ex, item.target)}</span><span class="pill purple">${REST_SECONDS}s rest</span></div></div>
         </div>
-        ${parseVideo(item.video) ? `<h3>Watch how</h3>${videoEmbed(item.video, `${ex.name} instructions`)}` : ''}
+        ${parseVideo(item.video ?? ex.video) ? `<h3>Watch how</h3>${videoEmbed(item.video ?? ex.video, `${ex.name} instructions`)}` : ''}
         <h3>Why this helps</h3>
         <p class="ex-about">${esc(ex.about)}</p>
         <h3>Before you start</h3>
