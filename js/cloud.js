@@ -3,7 +3,7 @@
 // the phone (IndexedDB), so changes made offline are sent when the internet
 // comes back.
 
-import { FIREBASE_CONFIG } from './firebase-config.js?v=20261211z';
+import { FIREBASE_CONFIG } from './firebase-config.js?v=20261211k2';
 
 export const SDK = 'https://www.gstatic.com/firebasejs/13.5.0/';
 export const online = Boolean(FIREBASE_CONFIG?.apiKey);
