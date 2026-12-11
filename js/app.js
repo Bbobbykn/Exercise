@@ -1,15 +1,15 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211h';
-import { mountCalendar } from './calendar.js?v=20261211h';
-import { parseVideo, videoEmbed } from './video.js?v=20261211h';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211h';
-import { store, cleanAge } from './store.js?v=20261211h';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211h';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211h';
-import { Voice } from './voice.js?v=20261211h';
-import { phrase } from './phrases.js?v=20261211h';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211h';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211h';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211h';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211i';
+import { mountCalendar } from './calendar.js?v=20261211i';
+import { parseVideo, videoEmbed } from './video.js?v=20261211i';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211i';
+import { store, cleanAge } from './store.js?v=20261211i';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211i';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211i';
+import { Voice } from './voice.js?v=20261211i';
+import { phrase } from './phrases.js?v=20261211i';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211i';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211i';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211i';
 
 const app = document.getElementById('app');
 const voice = new Voice();
