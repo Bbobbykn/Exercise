@@ -3,7 +3,7 @@
 // the phone (IndexedDB), so changes made offline are sent when the internet
 // comes back.
 
-import { FIREBASE_CONFIG } from './firebase-config.js?v=20261211email2';
+import { FIREBASE_CONFIG } from './firebase-config.js?v=20261211user';
 
 export const SDK = 'https://www.gstatic.com/firebasejs/13.5.0/';
 // Tests of the phone-only mode set globalThis.MOVEWELL_PHONE_ONLY (tests/phone-only.mjs).

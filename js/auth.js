@@ -8,12 +8,12 @@
 //   patients, plans, check-ups and workouts the same on every phone.
 //   Accounts kept on this phone only (such as the demo ones) still work.
 
-import { online, firebase, currentAuthUser } from './cloud.js?v=20261211email2';
-import { store } from './store.js?v=20261211email2';
-import { t, half } from './i18n.js?v=20261211email2';
-import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail, hashPassword } from './accounts.js?v=20261211email2';
-import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211email2';
-import { signInWithId, handOverIdLogin, renameIdLogin } from './idlogin.js?v=20261211email2';
+import { online, firebase, currentAuthUser } from './cloud.js?v=20261211user';
+import { store } from './store.js?v=20261211user';
+import { t, half } from './i18n.js?v=20261211user';
+import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail, hashPassword } from './accounts.js?v=20261211user';
+import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211user';
+import { signInWithId, handOverIdLogin, renameIdLogin } from './idlogin.js?v=20261211user';
 
 export { online };
 
@@ -203,7 +203,8 @@ export async function changeSignInEmail(userId, newEmail, password) {
   if (!u) return { error: GENERIC };
   const email = cleanEmail(newEmail);
   if (!isEmail(email)) return { error: MSG.email };
-  if (email === u.username) return { error: MSG.sameEmail };
+  if (email === u.email && email === u.username) return { error: MSG.sameEmail };
+  const fields = store.signInFields(u, email);
   if (store.emailInUse(email, u.id)) return { error: MSG.emailTaken };
   const pw = String(password ?? '');
   const idLogin = u.pinLogin && !u.passHash;
@@ -213,7 +214,7 @@ export async function changeSignInEmail(userId, newEmail, password) {
     if (idLogin ? pw.trim() !== u.code : !u.passHash || (await hashPassword(pw, u.salt)) !== u.passHash) return { error: MSG.wrong };
     if (u.authUid && online) {
       try {
-        if (!(await renameIdLogin(u, email))) return { error: MSG.relogin };
+        if (!(await renameIdLogin(u, fields))) return { error: MSG.relogin };
       } catch (err) {
         return { error: fbError(err) };
       }
@@ -238,11 +239,53 @@ export async function changeSignInEmail(userId, newEmail, password) {
       await f.verifyBeforeUpdateEmail(me, email);
       return { user: u, pending: email };
     }
+    // A plain username signs in through usernames/, which holds the email.
+    if (!u.username.includes('@')) {
+      await f.setDoc(f.doc(f.db, 'usernames', u.username), { uid: me.uid, email }).catch(() => {});
+    }
     store.setSignInEmail(u.id, email);
     return { user: store.user(u.id) };
   } catch (err) {
     return { error: fbError(err) };
   }
+}
+
+// A patient sets up or changes their username (3-20 of a-z 0-9 . _). They
+// can then sign in with the username or their email.
+// Returns { user } or { error }.
+export async function changeUsername(userId, newName) {
+  const u = store.user(userId);
+  if (!u) return { error: GENERIC };
+  const name = cleanUsername(newName);
+  if (!USERNAME_RULE.test(name)) return { error: MSG.username };
+  if (name === u.username) return { user: u };
+  const other = store.userByUsername(name);
+  if (other && other.id !== u.id) return { error: MSG.taken };
+  const idLogin = u.pinLogin && !u.passHash;
+  const old = u.username;
+
+  if (u.authUid && online) {
+    try {
+      if (idLogin) {
+        const r = await renameIdLogin(u, { username: name });
+        if (r === 'taken') return { error: MSG.taken };
+        if (!r) return { error: MSG.relogin };
+      } else {
+        const f = await firebase();
+        const me = await currentAuthUser();
+        if (me?.uid !== u.authUid) return { error: MSG.relogin };
+        const ref = f.doc(f.db, 'usernames', name);
+        const snap = await f.getDoc(ref);
+        if (snap.exists() && snap.data().uid !== me.uid) return { error: MSG.taken };
+        await f.setDoc(ref, { uid: me.uid, email: me.email });
+        if (old && !old.includes('@')) await f.deleteDoc(f.doc(f.db, 'usernames', old)).catch(() => {});
+      }
+    } catch (err) {
+      return { error: fbError(err) };
+    }
+  }
+  store.setUsername(u.id, name);
+  return { user: store.user(u.id) };
 }
 
 // Sends the password-reset email. Returns { email } (where it went) or { error }.

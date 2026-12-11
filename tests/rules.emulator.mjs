@@ -94,7 +94,11 @@ test('own record and patient ID in one batch; practitioner deletes both', async 
 test('usernames, practitioner profiles', async () => {
   const pat = as('pat1');
   await assertSucceeds(setDoc(doc(pat, 'usernames', 'mary.k'), { uid: 'pat1', email: 'm@x.com' }));
-  await assertFails(setDoc(doc(pat, 'usernames', 'mary.k'), { uid: 'pat1', email: 'other@x.com' }));
+  // Its owner can change the email or free the name; nobody else can.
+  await assertSucceeds(setDoc(doc(pat, 'usernames', 'mary.k'), { uid: 'pat1', email: 'other@x.com' }));
+  await assertFails(setDoc(doc(as('pat2'), 'usernames', 'mary.k'), { uid: 'pat2', email: 'x@x.com' }));
+  await assertFails(setDoc(doc(pat, 'usernames', 'mary.k'), { uid: 'pat2', email: 'x@x.com' }));
+  await assertFails(deleteDoc(doc(as('pat2'), 'usernames', 'mary.k')));
   await assertFails(setDoc(doc(as('pat2'), 'usernames', 'bob'), { uid: 'pat1', email: 'b@x.com' }));
   await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'usernames', 'mary.k')));
   await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(), 'usernames')));

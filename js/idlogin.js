@@ -9,8 +9,8 @@
 // it; whoever knows a name and the ID can read the doc and sign in, the same
 // as the ID login itself.
 
-import { online, firebase, FIREBASE_CONFIG } from './cloud.js?v=20261211email2';
-import { hashPassword, newSalt } from './accounts.js?v=20261211email2';
+import { online, firebase, FIREBASE_CONFIG } from './cloud.js?v=20261211user';
+import { hashPassword, newSalt } from './accounts.js?v=20261211user';
 
 const KEY_SALT = 'movewell-id-login';
 
@@ -105,14 +105,17 @@ export async function createIdLogin(u) {
   }
 }
 
-// A patient with an online ID login changes their username (sign-in email).
-// Moves their name + ID keys to the new username and saves it on the record.
+// A patient with an online ID login changes their username or sign-in email
+// (fields: { username, email }). Moves their name + ID keys to the new
+// username, claims a plain username in usernames/, and saves the record.
 // Uses a second Firebase app, so whoever is signed in on this phone stays.
-// Returns false if the ID login is not online.
-export async function renameIdLogin(u, newUsername) {
+// Returns true, 'taken' if another account has that username, or false if
+// the ID login is not online.
+export async function renameIdLogin(u, fields) {
   const f = await firebase();
   const { app2, auth2, db2 } = secondApp(f, `rename-${u.id}`);
   try {
+    const newUsername = fields.username ?? u.username;
     const oldKeys = nameKeys(u.name, u.username);
     const newKeys = nameKeys(u.name, newUsername);
     let login = null;
@@ -122,10 +125,20 @@ export async function renameIdLogin(u, newUsername) {
     }
     if (!login) return false;
     await f.signInWithEmailAndPassword(auth2, login.email, login.secret);
+    const plain = (n) => n && !n.includes('@');
+    if (plain(newUsername) && newUsername !== u.username) {
+      const ref = f.doc(db2, 'usernames', newUsername);
+      const snap = await f.getDoc(ref);
+      if (snap.exists() && snap.data().uid !== login.uid) return 'taken';
+      await f.setDoc(ref, { uid: login.uid, email: login.email });
+    }
+    if (plain(u.username) && newUsername !== u.username) {
+      await f.deleteDoc(f.doc(db2, 'usernames', u.username)).catch(() => {});
+    }
     for (const k of newKeys) {
       if (!oldKeys.includes(k)) await f.setDoc(f.doc(db2, 'pinLogins', await loginKey(k, u.code)), login);
     }
-    await f.updateDoc(f.doc(db2, 'patients', u.id), { username: newUsername, email: newUsername });
+    await f.updateDoc(f.doc(db2, 'patients', u.id), fields);
     for (const k of oldKeys) {
       if (!newKeys.includes(k)) await f.deleteDoc(f.doc(db2, 'pinLogins', await loginKey(k, u.code))).catch(() => {});
     }
