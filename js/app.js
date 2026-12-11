@@ -1,20 +1,20 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211k2';
-import { mountCalendar } from './calendar.js?v=20261211k2';
-import { parseVideo, videoEmbed } from './video.js?v=20261211k2';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211k2';
-import { store, cleanAge } from './store.js?v=20261211k2';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211k2';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211sync2';
+import { mountCalendar } from './calendar.js?v=20261211sync2';
+import { parseVideo, videoEmbed } from './video.js?v=20261211sync2';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211sync2';
+import { store, cleanAge } from './store.js?v=20261211sync2';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211sync2';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync,
-} from './auth.js?v=20261211k2';
-import { onRemoteChange, syncStatus } from './sync.js?v=20261211k2';
-import { Voice } from './voice.js?v=20261211k2';
-import { phrase } from './phrases.js?v=20261211k2';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211k2';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211k2';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211k2';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211k2';
+} from './auth.js?v=20261211sync2';
+import { onRemoteChange, syncStatus } from './sync.js?v=20261211sync2';
+import { Voice } from './voice.js?v=20261211sync2';
+import { phrase } from './phrases.js?v=20261211sync2';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211sync2';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211sync2';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211sync2';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211sync2';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -1238,7 +1238,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
   const profileView = `
     <div class="list details">
       ${listRow('user', 'Account', u.username ? `Username ${esc(u.username)}${u.pinLogin ? ` · password ${esc(u.code)} (their patient ID)` : ''}` : `No account yet. They can sign up with patient ID ${esc(u.code)}.`)}
-      ${u.passHash || u.pinLogin ? listRow('lock', 'Set a new password', 'If they forgot theirs', 'id="setPw"') : ''}
+      ${(u.passHash || u.pinLogin) && !u.authUid ? listRow('lock', 'Set a new password', 'If they forgot theirs', 'id="setPw"') : ''}
       ${listRow('user', 'Age', u.age ? esc(u.age) + ' years old' : 'Not set')}
       ${listRow('note', 'Phone', esc(u.phone || 'Not set'))}
       ${listRow('bell', 'Daily reminder', u.reminder?.on ? `Every day at ${fmtTime(u.reminder.time)} (set by the patient)` : 'Off (the patient can turn it on in their Profile)')}
@@ -1337,7 +1337,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
       };
     } else {
       $('#editProfile').onclick = () => reopen(true);
-      if (u.passHash || u.pinLogin) $('#setPw').onclick = () => openSheet(`
+      if ((u.passHash || u.pinLogin) && !u.authUid) $('#setPw').onclick = () => openSheet(`
         <h2>New password for ${esc(firstName(u.name))}</h2>
         <form id="pwForm" class="stack">
           <label>New password<input id="npw" autocomplete="off" minlength="${MIN_PASSWORD}" required></label>

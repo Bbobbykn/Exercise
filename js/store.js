@@ -5,8 +5,8 @@
 
 const KEY = 'exerciseApp.v1';
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211k2';
-import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211k2';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211sync2';
+import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211sync2';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -284,7 +284,7 @@ export const store = {
       const words = String(u.name ?? '').toLowerCase().replace(/\(.*?\)/g, '').split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, '')).filter(Boolean);
       return [words.join(''), words[0], String(u.username).toLowerCase().replace(/@gmail\.com$/, '').replace(/[^a-z0-9]/g, '')];
     };
-    return db.users.find((u) => u.pinLogin && !u.passHash && !u.authUid && u.code === code && keys(u).includes(t)) ?? null;
+    return db.users.find((u) => u.pinLogin && !u.passHash && u.code === code && keys(u).includes(t)) ?? null;
   },
   // Practitioner sets a new password for a patient whose account is on this phone.
   async setPassword(userId, password) {

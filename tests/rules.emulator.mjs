@@ -102,3 +102,28 @@ test('usernames, practitioner profiles', async () => {
   await assertFails(setDoc(doc(as('proB'), 'practitioners', 'proA'), { name: 'Evil' }));
   await assertSucceeds(getDoc(doc(pat, 'practitioners', 'proA')));
 });
+
+test('name + patient ID logins: readable by key, only the account itself writes', async () => {
+  const pat = as('pat1');
+  await assertSucceeds(setDoc(doc(pat, 'pinLogins', 'k1'), { uid: 'pat1', email: 'id-r1@x.invalid', secret: 's' }));
+  await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'pinLogins', 'k1')));
+  await assertFails(getDocs(collection(env.unauthenticatedContext().firestore(), 'pinLogins')));
+  await assertFails(setDoc(doc(as('evil'), 'pinLogins', 'k1'), { uid: 'evil', email: 'e', secret: 's' }));
+  await assertFails(setDoc(doc(as('evil'), 'pinLogins', 'k2'), { uid: 'pat1', email: 'e', secret: 's' }));
+  await assertSucceeds(setDoc(doc(pat, 'pinLogins', 'k1'), { uid: 'pat1', email: 'id-r1@x.invalid', secret: 's2' }));
+});
+
+test('an ID login account hands its record to the patient\'s own new account', async () => {
+  await seed((db) => setDoc(doc(db, 'patients', 'r1'), { name: 'Kein', pro: 'proA', owner: 'idacct', idLogin: true }));
+  await assertFails(updateDoc(doc(as('idacct'), 'patients', 'r1'), { owner: 'real', pro: 'proB', idLogin: false }));
+  await assertFails(updateDoc(doc(as('proA'), 'patients', 'r1'), { owner: 'real', idLogin: false }));
+  await assertSucceeds(updateDoc(doc(as('idacct'), 'patients', 'r1'), { owner: 'real', idLogin: false, username: 'kein.k' }));
+  await assertSucceeds(getDoc(doc(as('real'), 'patients', 'r1')));
+  await assertFails(updateDoc(doc(as('real'), 'patients', 'r1'), { owner: 'other' }));
+});
+
+test('an ID login account removes its own login docs', async () => {
+  await seed((db) => setDoc(doc(db, 'pinLogins', 'k9'), { uid: 'idacct', email: 'e', secret: 's' }));
+  await assertFails(deleteDoc(doc(as('evil'), 'pinLogins', 'k9')));
+  await assertSucceeds(deleteDoc(doc(as('idacct'), 'pinLogins', 'k9')));
+});
