@@ -1,21 +1,21 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211lang';
-import { mountCalendar } from './calendar.js?v=20261211lang';
-import { parseVideo, videoEmbed } from './video.js?v=20261211lang';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211lang';
-import { store, cleanAge } from './store.js?v=20261211lang';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211lang';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211email';
+import { mountCalendar } from './calendar.js?v=20261211email';
+import { parseVideo, videoEmbed } from './video.js?v=20261211email';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211email';
+import { store, cleanAge } from './store.js?v=20261211email';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211email';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
-  proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync,
-} from './auth.js?v=20261211lang';
-import { onRemoteChange, syncStatus } from './sync.js?v=20261211lang';
-import { Voice } from './voice.js?v=20261211lang';
-import { phrase } from './phrases.js?v=20261211lang';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211lang';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211lang';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211lang';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261211lang';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211lang';
+  proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
+} from './auth.js?v=20261211email';
+import { onRemoteChange, syncStatus } from './sync.js?v=20261211email';
+import { Voice } from './voice.js?v=20261211email';
+import { phrase } from './phrases.js?v=20261211email';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211email';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211email';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211email';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261211email';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211email';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -597,7 +597,6 @@ function userLogin(notice = '') {
       <small>Create your own username and password. · สร้างบัญชีของคุณเอง</small>
       <button class="btn dark" id="signup">Create account · สมัครสมาชิก</button>
     </div>
-    <p class="hint center">${t('Demo: username {u}, password {p}', { u: '<strong>mary@gmail.com</strong>', p: '<strong>1111</strong>' })}</p>
   `, () => {
     $('#back').onclick = roleScreen;
     bindPeek();
@@ -756,6 +755,53 @@ function moveOnlineScreen(u, typedPassword = '', fromProfile = false) {
   });
 }
 
+// A patient changes the email they sign in with (their username).
+function changeEmailScreen(userId, sentTo = '') {
+  const u = store.user(userId);
+  const idLogin = u.pinLogin && !u.passHash;
+  const linkFirst = Boolean(u.authUid) && !idLogin && authOnline;
+  redraw = () => changeEmailScreen(userId, sentTo);
+  const leave = () => { navDir = 'back'; userApp(userId, 'profile'); };
+  if (sentTo) {
+    return show(`
+      ${backHeader(t('Sign-in email'))}
+      <section class="hero green small">
+        <h2>${t('Check your email')}</h2>
+        <p>${t('We sent a link to {email}. Open it to finish. Until then, keep signing in with {old}.', { email: `<b>${esc(sentTo)}</b>`, old: `<b>${esc(u.username)}</b>` })}</p>
+      </section>
+      <p class="hint">${t('After you open the link, sign in again with your new email.')}</p>
+      <button class="btn dark big" id="done">${t('Done')}</button>
+    `, () => { $('#back').onclick = leave; $('#done').onclick = leave; });
+  }
+  show(`
+    ${backHeader(t('Sign-in email'))}
+    <section class="hero blue small">
+      <h2>${t('Change your sign-in email')}</h2>
+      <p>${t('You sign in with {email} now.', { email: `<b>${esc(u.username)}</b>` })}</p>
+    </section>
+    <form id="f" class="stack">
+      <label>${t('New email')}<input id="em" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="name@gmail.com"></label>
+      <label>${idLogin ? t('Your patient ID') : t('Your password')}<span class="pw"><input id="pw" type="password" ${idLogin ? 'inputmode="numeric"' : 'autocomplete="current-password"'} required>
+        <button type="button" class="link" data-peek="pw">${t('Show')}</button></span>
+        <small class="hint">${idLogin ? t('Your password stays your patient ID.') : t('Your password stays the same.')}</small></label>
+      ${linkFirst ? `<p class="hint">${t('We will email a link to the new address. The change happens when you open it.')}</p>` : ''}
+      <p id="err" class="error" role="alert"></p>
+      <button class="btn dark big" type="submit" id="go">${t('Change email')}</button>
+    </form>
+  `, () => {
+    bindPeek();
+    $('#back').onclick = leave;
+    $('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await busy($('#go'), () => changeSignInEmail(userId, $('#em').value, $('#pw').value));
+      if (r.error) return ($('#err').textContent = r.error);
+      haptic();
+      if (r.pending) return changeEmailScreen(userId, r.pending);
+      leave();
+    };
+  });
+}
+
 function forgotPassword(prefill = '') {
   redraw = () => forgotPassword(prefill);
   show(`
@@ -815,8 +861,6 @@ function proLogin(creating, notice = '') {
     </form>
     ${cloud && !creating ? `<button class="link center-link" id="forgot">${t('Forgot password?')}</button>` : ''}
     <button class="link" id="toggle">${t(creating ? 'I already have an account' : 'Create a new account')}</button>
-    ${creating ? '' : `<p class="hint center">${t(cloud ? 'Demo: {name}, password {pin}' : 'Demo: {name}, PIN {pin}', { name: '<strong>Demo Practitioner</strong>', pin: '<strong>1234</strong>' })}${
-      cloud ? '<br>' + t('Accounts made on this phone before still sign in with name and PIN.') : ''}</p>`}
   `, () => {
     $('#back').onclick = roleScreen;
     $('#toggle').onclick = () => proLogin(!creating);
@@ -1729,7 +1773,7 @@ function userApp(uidv, tab = 'home') {
         ${listRow('activity', t('Physical activity'), ago(s.last), 'id="toCal"')}
         ${listRow('note', t('Statistics'), t('This week: {n} reps', { n: s.weekReps }), 'id="toProg"')}
         ${listRow('calendar', t('Next check-up'), nextAppt ? fmtAppt(nextAppt) : t('None booked'), nextAppt ? 'id="toCal2"' : '')}
-        ${listRow('user', 'Username · ชื่อผู้ใช้', esc(u.username || '–'))}
+        ${u.username ? listRow('user', t('Sign-in email'), esc(u.username), 'id="changeEmail"') : listRow('user', 'Username · ชื่อผู้ใช้', '–')}
         ${listRow('trophy', t('Practitioner'), esc(pro?.name ?? t('Not linked yet. Give them your patient ID {code}.', { code: u.code })))}
         ${listRow(voice.enabled ? 'volume' : 'mute', 'Sound · เสียงพูด', soundSummary(), 'data-coach')}
         ${listRow(voice.subtitles === 'off' ? 'nocap' : 'caption', 'Subtitles · คำบรรยาย', subSummary(), 'data-coach')}
@@ -1755,6 +1799,7 @@ function userApp(uidv, tab = 'home') {
       bindTextSize();
       $('#remRow').onclick = () => reminderSheet(u, () => ($('#remRow small').textContent = reminderText(store.user(u.id))));
       if ($('#moveOnline')) $('#moveOnline').onclick = () => moveOnlineScreen(u, '', true);
+      if ($('#changeEmail')) $('#changeEmail').onclick = () => changeEmailScreen(u.id);
       $('#out').onclick = () => { scheduleReminder(null); roleScreen(); };
     });
   }

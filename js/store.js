@@ -5,9 +5,9 @@
 
 const KEY = 'exerciseApp.v1';
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211lang';
-import { t } from './i18n.js?v=20261211lang';
-import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211lang';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261211email';
+import { t } from './i18n.js?v=20261211email';
+import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261211email';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -161,8 +161,9 @@ export const store = {
     const users = db.users.filter((u) => u.practitionerId === from.id);
     for (const u of users) {
       u.practitionerId = toId;
-      // The demo patient has the same id on every phone; give it its own one online.
-      if (u.id.startsWith('u-demo')) {
+      // The demo patient has the same id on every phone; give it its own one
+      // online, unless it is already online under this id (its own account).
+      if (u.id.startsWith('u-demo') && !u.authUid) {
         const id = uid() + uid();
         for (const x of [...db.sessions, ...db.appointments]) if (x.userId === u.id) x.userId = id;
         u.id = id;
@@ -286,6 +287,16 @@ export const store = {
       return [words.join(''), words[0], String(u.username).toLowerCase().replace(/@gmail\.com$/, '').replace(/[^a-z0-9]/g, '')];
     };
     return db.users.find((u) => u.pinLogin && !u.passHash && u.code === code && keys(u).includes(t)) ?? null;
+  },
+  // True if another patient already signs in with this email or uses it.
+  emailInUse(email, exceptId) {
+    const e = cleanEmail(email);
+    return db.users.some((u) => u.id !== exceptId && (u.username === e || u.email === e));
+  },
+  // A patient changes the email they sign in with (their username).
+  setSignInEmail(userId, email) {
+    const e = cleanEmail(email);
+    this.updateUser(userId, { username: e, email: e });
   },
   // Practitioner sets a new password for a patient whose account is on this phone.
   async setPassword(userId, password) {
