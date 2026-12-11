@@ -23,6 +23,8 @@ export const MSG = {
   idUnknown: 'That patient ID was not found. Check it with your practitioner. · ไม่พบรหัสผู้ป่วยนี้',
   idClaimed: 'That patient ID already has an account. Please sign in. · รหัสผู้ป่วยนี้มีบัญชีแล้ว',
   wrong: 'Username or password is not right. · ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง',
+  // Name + patient ID login not found online: usually the practitioner hasn't moved their patients online yet.
+  idNotOnline: 'Name or patient ID is not right, or your practitioner has not put your account online yet. Ask them to sign in to MoveWell and tap "Bring your patients online". · ชื่อหรือรหัสผู้ป่วยไม่ถูกต้อง หรือผู้ดูแลยังไม่ได้นำบัญชีของคุณขึ้นออนไลน์',
   offline: 'Could not reach the internet. Please try again. · ไม่สามารถเชื่อมต่ออินเทอร์เน็ต',
 };
 

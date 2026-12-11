@@ -8,11 +8,11 @@
 //   patients, plans, check-ups and workouts the same on every phone.
 //   Accounts kept on this phone only (such as the demo ones) still work.
 
-import { online, firebase, currentAuthUser } from './cloud.js?v=20261211sync2';
-import { store } from './store.js?v=20261211sync2';
-import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail } from './accounts.js?v=20261211sync2';
-import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211sync2';
-import { signInWithId, handOverIdLogin } from './idlogin.js?v=20261211sync2';
+import { online, firebase, currentAuthUser } from './cloud.js?v=20261211sync3';
+import { store } from './store.js?v=20261211sync3';
+import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail } from './accounts.js?v=20261211sync3';
+import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211sync3';
+import { signInWithId, handOverIdLogin } from './idlogin.js?v=20261211sync3';
 
 export { online };
 
@@ -123,7 +123,7 @@ export async function signIn(who, password) {
     let cred = await signInWithId(who, password);
     if (!cred) {
       const email = await emailFor(f, who.trim());
-      if (!email) return localUser ? { user: localUser } : { error: MSG.wrong };
+      if (!email) return localUser ? { user: localUser } : { error: /^\d{4}$/.test(String(password).trim()) ? MSG.idNotOnline : MSG.wrong };
       cred = await f.signInWithEmailAndPassword(f.auth, email, password);
     }
     const rec = await ownRecord(f, cred.user.uid);
@@ -135,7 +135,8 @@ export async function signIn(who, password) {
     return { user: await startPatient(f, cred.user.uid, rec) };
   } catch (err) {
     if (localUser) return { user: localUser };
-    return { error: fbError(err) };
+    const msg = fbError(err);
+    return { error: msg === MSG.wrong && /^\d{4}$/.test(String(password).trim()) ? MSG.idNotOnline : msg };
   }
 }
 

@@ -1,20 +1,20 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211sync2';
-import { mountCalendar } from './calendar.js?v=20261211sync2';
-import { parseVideo, videoEmbed } from './video.js?v=20261211sync2';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211sync2';
-import { store, cleanAge } from './store.js?v=20261211sync2';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211sync2';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211sync3';
+import { mountCalendar } from './calendar.js?v=20261211sync3';
+import { parseVideo, videoEmbed } from './video.js?v=20261211sync3';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211sync3';
+import { store, cleanAge } from './store.js?v=20261211sync3';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211sync3';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync,
-} from './auth.js?v=20261211sync2';
-import { onRemoteChange, syncStatus } from './sync.js?v=20261211sync2';
-import { Voice } from './voice.js?v=20261211sync2';
-import { phrase } from './phrases.js?v=20261211sync2';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211sync2';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211sync2';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211sync2';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211sync2';
+} from './auth.js?v=20261211sync3';
+import { onRemoteChange, syncStatus } from './sync.js?v=20261211sync3';
+import { Voice } from './voice.js?v=20261211sync3';
+import { phrase } from './phrases.js?v=20261211sync3';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211sync3';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211sync3';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211sync3';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211sync3';
 
 const app = document.getElementById('app');
 const voice = new Voice();
