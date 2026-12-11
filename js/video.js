@@ -1,5 +1,6 @@
 // Turns an instruction-video link into something the page can play.
 // Supports YouTube, Vimeo and direct video files (.mp4, .webm, .mov).
+import { t } from './i18n.js?v=20261211lang2';
 
 export function parseVideo(url) {
   const raw = String(url ?? '').trim();
@@ -29,7 +30,7 @@ export function parseVideo(url) {
   return { kind: 'link', src: u.href };
 }
 
-export function videoEmbed(url, title = 'Instruction video') {
+export function videoEmbed(url, title = t('Instruction video')) {
   const v = parseVideo(url);
   if (!v) return '';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -41,5 +42,5 @@ export function videoEmbed(url, title = 'Instruction video') {
   if (v.kind === 'file') {
     return `<div class="video"><video src="${esc(v.src)}" controls playsinline preload="metadata"></video></div>`;
   }
-  return `<a class="btn ghost" href="${esc(v.src)}" target="_blank" rel="noopener">Open instruction video</a>`;
+  return `<a class="btn ghost" href="${esc(v.src)}" target="_blank" rel="noopener">${t('Open instruction video')}</a>`;
 }

@@ -8,11 +8,12 @@
 //   patients, plans, check-ups and workouts the same on every phone.
 //   Accounts kept on this phone only (such as the demo ones) still work.
 
-import { online, firebase, currentAuthUser } from './cloud.js?v=20261211sync3';
-import { store } from './store.js?v=20261211sync3';
-import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail } from './accounts.js?v=20261211sync3';
-import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211sync3';
-import { signInWithId, handOverIdLogin } from './idlogin.js?v=20261211sync3';
+import { online, firebase, currentAuthUser } from './cloud.js?v=20261211lang2';
+import { store } from './store.js?v=20261211lang2';
+import { t, half } from './i18n.js?v=20261211lang2';
+import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail } from './accounts.js?v=20261211lang2';
+import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211lang2';
+import { signInWithId, handOverIdLogin } from './idlogin.js?v=20261211lang2';
 
 export { online };
 
@@ -212,9 +213,9 @@ export async function signOut() {
 export async function proSignUp({ name, email, password }) {
   name = String(name ?? '').trim();
   email = cleanEmail(email);
-  if (!name) return { error: 'Please enter your name.' };
-  if (!isEmail(email)) return { error: 'Please enter a valid email.' };
-  if (String(password).length < MIN_PASSWORD) return { error: `The password needs at least ${MIN_PASSWORD} characters.` };
+  if (!name) return { error: t('Please enter your name.') };
+  if (!isEmail(email)) return { error: t('Please enter a valid email.') };
+  if (String(password).length < MIN_PASSWORD) return { error: t('The password needs at least {n} characters.', { n: MIN_PASSWORD }) };
   let cred = null;
   try {
     const f = await firebase();
@@ -227,7 +228,7 @@ export async function proSignUp({ name, email, password }) {
   } catch (err) {
     if (cred) await cred.user.delete().catch(() => {});
     const msg = fbError(err);
-    return { error: msg === MSG.emailTaken ? 'That email already has an account. Sign in instead.' : msg.split(' · ')[0] };
+    return { error: msg === MSG.emailTaken ? t('That email already has an account. Sign in instead.') : half(msg) };
   }
 }
 
@@ -236,32 +237,32 @@ export async function proSignUp({ name, email, password }) {
 export async function proSignIn(who, secret) {
   const local = store.findPractitioner(who, secret);
   if (local) return { pro: local };
-  if (!online || !who.includes('@')) return { error: 'Name or PIN is not right.' };
+  if (!online || !who.includes('@')) return { error: t('Name or PIN is not right.') };
   try {
     const f = await firebase();
     const cred = await f.signInWithEmailAndPassword(f.auth, cleanEmail(who), secret);
     const snap = await f.getDoc(f.doc(f.db, 'practitioners', cred.user.uid));
     if (!snap.exists()) {
       await f.signOut(f.auth);
-      return { error: NOT_PRO.split(' · ')[0] };
+      return { error: half(NOT_PRO) };
     }
     const pro = store.ensureOnlinePractitioner(cred.user.uid, snap.data());
     await startSync('pro', pro.id);
     return { pro };
   } catch (err) {
     const msg = fbError(err);
-    return { error: msg === MSG.wrong ? 'Email or password is not right.' : msg.split(' · ')[0] };
+    return { error: msg === MSG.wrong ? t('Email or password is not right.') : half(msg) };
   }
 }
 
 export async function proSendReset(email) {
-  if (!isEmail(email)) return { error: 'Please enter your email.' };
+  if (!isEmail(email)) return { error: t('Please enter your email.') };
   try {
     const f = await firebase();
     await f.sendPasswordResetEmail(f.auth, cleanEmail(email));
     return { email: cleanEmail(email) };
   } catch (err) {
-    return { error: fbError(err).split(' · ')[0] };
+    return { error: half(fbError(err)) };
   }
 }
 
@@ -280,13 +281,13 @@ export async function linkOnlinePatient(proId, code) {
     } catch {
       // Already ours, or with another practitioner.
       const mine = await f.getDoc(ref).catch(() => null);
-      if (mine?.exists() && mine.data().pro === proId) return { error: `${name} is already one of your patients.` };
-      return { error: `${name || 'This patient'} is already with another practitioner.` };
+      if (mine?.exists() && mine.data().pro === proId) return { error: t('{name} is already one of your patients.', { name }) };
+      return { error: name ? t('{name} is already with another practitioner.', { name }) : t('This patient is already with another practitioner.') };
     }
     acceptRecord(rec, (await f.getDoc(ref)).data());
     return { user: store.user(rec) };
   } catch (err) {
-    return { error: fbError(err).split(' · ')[0] };
+    return { error: half(fbError(err)) };
   }
 }
 

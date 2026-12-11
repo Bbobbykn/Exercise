@@ -1,5 +1,6 @@
 // Planning helpers: which exercises are scheduled on which day.
 // A plan item can have weekdays (0 = Sunday), a start date and an end date.
+import { t, lang } from './i18n.js?v=20261211lang2';
 
 export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -27,12 +28,13 @@ export const itemsOn = (program, date) => (program ?? []).filter((it) => isSched
 
 // Short description of when an item happens, e.g. "Mon, Wed, Fri · from 14 Oct".
 export function scheduleText(item) {
+  const locale = lang === 'th' ? 'th-TH' : undefined;
   const days = item.days?.length ? item.days : ALL_DAYS;
-  const names = days.length === 7 ? 'Every day'
-    : days.slice().sort().map((d) => new Date(2024, 0, 7 + d).toLocaleDateString(undefined, { weekday: 'short' })).join(', ');
-  const fmt = (s) => new Date(s + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const names = days.length === 7 ? t('Every day')
+    : days.slice().sort().map((d) => new Date(2024, 0, 7 + d).toLocaleDateString(locale, { weekday: 'short' })).join(', ');
+  const fmt = (s) => new Date(s + 'T00:00').toLocaleDateString(locale, { day: 'numeric', month: 'short' });
   const parts = [names];
-  if (item.startDate && item.startDate > ymd()) parts.push(`from ${fmt(item.startDate)}`);
-  if (item.endDate) parts.push(`until ${fmt(item.endDate)}`);
+  if (item.startDate && item.startDate > ymd()) parts.push(t('from {date}', { date: fmt(item.startDate) }));
+  if (item.endDate) parts.push(t('until {date}', { date: fmt(item.endDate) }));
   return parts.join(' · ');
 }
