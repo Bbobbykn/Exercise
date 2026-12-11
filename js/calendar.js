@@ -1,8 +1,9 @@
 // Month calendar of workouts, planned exercises and check-ups.
 // Filled day: finished workout. Outlined: stopped early. Small dot: exercises
 // planned (today onwards). Purple ring: check-up. Tap a day for details.
-import { exerciseName } from './exercises.js?v=20261211sync2';
-import { itemsOn, ymd } from './schedule.js?v=20261211sync2';
+import { exerciseName } from './exercises.js?v=20261211lang';
+import { itemsOn, ymd } from './schedule.js?v=20261211lang';
+import { t, tn, locale } from './i18n.js?v=20261211lang';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -24,7 +25,7 @@ export function mountCalendar(el, sessions, { appointments = [], program = [] } 
     const first = new Date(y, m, 1).getDay();
     const days = new Date(y, m + 1, 0).getDate();
     const weekdays = [...Array(7)].map((_, i) =>
-      new Date(2024, 0, 7 + i).toLocaleDateString(undefined, { weekday: 'narrow' }));
+      new Date(2024, 0, 7 + i).toLocaleDateString(locale(), { weekday: 'narrow' }));
     let active = 0, done = 0;
     let cells = '<span></span>'.repeat(first);
     for (let d = 1; d <= days; d++) {
@@ -43,11 +44,11 @@ export function mountCalendar(el, sessions, { appointments = [], program = [] } 
         k === selected ? 'sel' : '',
       ].filter(Boolean).join(' ');
       const bits = [
-        list.length && `${list.length} workout${list.length > 1 ? 's' : ''}`,
-        planned && `${planned} planned`,
-        appts.length && 'check-up',
+        list.length && tn(list.length, '{n} workout', '{n} workouts'),
+        planned && t('{n} planned', { n: planned }),
+        appts.length && t('Check-up').toLowerCase(),
       ].filter(Boolean).join(', ');
-      const label = date.toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) + (bits ? `, ${bits}` : '');
+      const label = date.toLocaleDateString(locale(), { day: 'numeric', month: 'long' }) + (bits ? `, ${bits}` : '');
       cells += `<button class="cal-day ${cls}" data-k="${k}" aria-label="${esc(label)}">${d}</button>`;
     }
 
@@ -56,32 +57,32 @@ export function mountCalendar(el, sessions, { appointments = [], program = [] } 
     const dayPlan = selected >= todayKey ? itemsOn(program, selDate) : [];
     const dayAppts = apptsOn(selected);
     const rows = [
-      ...dayAppts.map((a) => `<li class="appt-li"><span><b>Check-up${a.time ? ' · ' + esc(a.time) : ''}</b>
-        <small>${esc([a.place, a.note].filter(Boolean).join(' · ') || 'With your practitioner')}</small></span></li>`),
+      ...dayAppts.map((a) => `<li class="appt-li"><span><b>${t('Check-up')}${a.time ? ' · ' + esc(a.time) : ''}</b>
+        <small>${esc([a.place, a.note].filter(Boolean).join(' · ') || t('With your practitioner'))}</small></span></li>`),
       ...daySessions.map((s) => `
-        <li><span><b>${esc(exerciseName(s.exerciseId))}</b>
-          <small>${new Date(s.date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
-          · ${Math.max(1, Math.round(s.durationSec / 60))} min</small></span>
-          <span class="cal-right">${s.reps}/${s.targetSets * s.targetReps} reps
-          <small>${s.bestAngle != null ? 'best ' + Math.round(s.bestAngle) + '°' : ''}${s.completed ? '' : ' · stopped'}</small></span></li>`),
+        <li><span><b>${esc(t(exerciseName(s.exerciseId)))}</b>
+          <small>${new Date(s.date).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })}
+          · ${t('{n} min', { n: Math.max(1, Math.round(s.durationSec / 60)) })}</small></span>
+          <span class="cal-right">${t('{r}/{t} reps', { r: s.reps, t: s.targetSets * s.targetReps })}
+          <small>${s.bestAngle != null ? t('best {angle}', { angle: Math.round(s.bestAngle) + '°' }) : ''}${s.completed ? '' : t(' · stopped')}</small></span></li>`),
       ...dayPlan.filter((it) => !daySessions.some((s) => s.programItemId === it.id && s.completed)).map((it) => `
-        <li class="plan-li"><span><b>${esc(exerciseName(it.exerciseId))}</b><small>Planned</small></span>
+        <li class="plan-li"><span><b>${esc(t(exerciseName(it.exerciseId)))}</b><small>${t('Planned')}</small></span>
           <span class="cal-right">${it.sets} × ${it.reps}</span></li>`),
     ];
-    const detail = `<h3>${selDate.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
-      ${rows.length ? `<ul class="cal-list">${rows.join('')}</ul>` : '<p class="hint">Nothing on this day.</p>'}`;
+    const detail = `<h3>${selDate.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+      ${rows.length ? `<ul class="cal-list">${rows.join('')}</ul>` : `<p class="hint">${t('Nothing on this day.')}</p>`}`;
 
     el.innerHTML = `
       <div class="cal-head">
-        <button class="round" data-nav="-1" aria-label="Previous month">‹</button>
-        <strong>${month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</strong>
-        <button class="round" data-nav="1" aria-label="Next month">›</button>
+        <button class="round" data-nav="-1" aria-label="${t('Previous month')}">‹</button>
+        <strong>${month.toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}</strong>
+        <button class="round" data-nav="1" aria-label="${t('Next month')}">›</button>
       </div>
-      <p class="cal-sum">${done} day${done === 1 ? '' : 's'} completed${active > done ? `, ${active - done} partly done` : ''}</p>
+      <p class="cal-sum">${tn(done, '{n} day completed', '{n} days completed')}${active > done ? t(', {n} partly done', { n: active - done }) : ''}</p>
       <div class="cal-grid">${weekdays.map((w) => `<span class="cal-wd">${w}</span>`).join('')}${cells}</div>
       <div class="cal-legend">
-        <span><i class="done"></i>Finished</span><span><i class="some"></i>Stopped early</span>
-        <span><i class="planned"></i>Planned</span><span><i class="appt"></i>Check-up</span>
+        <span><i class="done"></i>${t('Finished')}</span><span><i class="some"></i>${t('Stopped early')}</span>
+        <span><i class="planned"></i>${t('Planned')}</span><span><i class="appt"></i>${t('Check-up')}</span>
       </div>
       <div class="cal-detail">${detail}</div>`;
 

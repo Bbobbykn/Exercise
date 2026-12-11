@@ -2,7 +2,8 @@
 // unwell" stops, daily reminders, streaks and the numbers for the progress
 // report. Pure functions with no DOM access, so they can be unit tested.
 
-import { ymd, addDays, itemsOn } from './schedule.js?v=20261211sync2';
+import { ymd, addDays, itemsOn } from './schedule.js?v=20261211lang';
+import { t, tn, lang } from './i18n.js?v=20261211lang';
 
 const DAY = 86400000;
 
@@ -24,7 +25,7 @@ export const EFFORT = [
   { id: 'hard', en: 'Hard', th: 'หนัก' },
   { id: 'tooHard', en: 'Too hard', th: 'หนักเกินไป' },
 ];
-export const effortLabel = (id) => EFFORT.find((e) => e.id === id)?.en ?? '';
+export const effortLabel = (id) => EFFORT.find((e) => e.id === id)?.[lang === 'th' ? 'th' : 'en'] ?? '';
 
 // What the patient felt when they pressed "Stop, I feel unwell".
 export const UNWELL_REASONS = [
@@ -35,14 +36,14 @@ export const UNWELL_REASONS = [
   { id: 'tired', en: 'Very tired', th: 'เหนื่อยมาก' },
   { id: 'other', en: 'Something else', th: 'อื่นๆ' },
 ];
-export const reasonText = (ids = []) => ids.map((id) => UNWELL_REASONS.find((r) => r.id === id)?.en.toLowerCase()).filter(Boolean).join(', ');
+export const reasonText = (ids = []) => ids.map((id) => { const r = UNWELL_REASONS.find((x) => x.id === id); return r && (lang === 'th' ? r.th : r.en.toLowerCase()); }).filter(Boolean).join(', ');
 
 // Emergency medical number (Thailand).
 export const EMERGENCY_NUMBER = '1669';
 
 const dayWord = (iso, now) => {
   const d = Math.round((new Date(ymd(now)) - new Date(ymd(new Date(iso)))) / DAY);
-  return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
+  return d <= 0 ? t('today') : d === 1 ? t('yesterday') : tn(d, '{n} day ago', '{n} days ago');
 };
 
 // Safety and wellbeing flags for the practitioner, most urgent first.
@@ -53,18 +54,18 @@ export function careFlags(sessions, nameOf = (id) => id, now = new Date()) {
   const unwell = recent.find((s) => s.unwell);
   if (unwell) {
     const why = reasonText(unwell.unwellReasons);
-    flags.push({ level: 'urgent', kind: 'unwell', session: unwell, why: `Felt unwell during ${nameOf(unwell.exerciseId)} ${dayWord(unwell.date, now)}${why ? ` (${why})` : ''}` });
+    flags.push({ level: 'urgent', kind: 'unwell', session: unwell, why: t('Felt unwell during {ex} {when}', { ex: t(nameOf(unwell.exerciseId)), when: dayWord(unwell.date, now) }) + (why ? ` (${why})` : '') });
   }
   const checked = recent.filter((s) => s.pain != null);
   const latest = checked[0];
   if (latest && latest.pain >= PAIN_HIGH) {
-    flags.push({ level: 'high', kind: 'pain', session: latest, why: `Pain ${latest.pain}/10 after ${nameOf(latest.exerciseId)} ${dayWord(latest.date, now)}` });
+    flags.push({ level: 'high', kind: 'pain', session: latest, why: t('Pain {n}/10 after {ex} {when}', { n: latest.pain, ex: t(nameOf(latest.exerciseId)), when: dayWord(latest.date, now) }) });
   } else if (checked.length >= 3 && checked.slice(0, 3).every((s, i, a) => i === 0 || a[i - 1].pain > s.pain) && latest.pain >= 4) {
-    flags.push({ level: 'high', kind: 'painRising', session: latest, why: `Pain going up: ${checked.slice(0, 3).reverse().map((s) => s.pain).join(' → ')} out of 10` });
+    flags.push({ level: 'high', kind: 'painRising', session: latest, why: t('Pain going up: {list} out of 10', { list: checked.slice(0, 3).reverse().map((s) => s.pain).join(' → ') }) });
   }
   const tooHard = recent.find((s) => s.effort === 'tooHard');
   if (tooHard && tooHard === recent.find((s) => s.effort)) {
-    flags.push({ level: 'medium', kind: 'effort', session: tooHard, why: `Found ${nameOf(tooHard.exerciseId)} too hard ${dayWord(tooHard.date, now)}` });
+    flags.push({ level: 'medium', kind: 'effort', session: tooHard, why: t('Found {ex} too hard {when}', { ex: t(nameOf(tooHard.exerciseId)), when: dayWord(tooHard.date, now) }) });
   }
   return flags;
 }
