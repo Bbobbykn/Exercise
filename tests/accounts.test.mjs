@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkSignup, MSG, cleanUsername, newPatientId, hashPassword, isPatientId } from '../js/accounts.js';
-import { store } from '../js/store.js?v=20261211d';
-import { signUp, signIn, sendReset, online } from '../js/auth.js?v=20261211d';
+import { store } from '../js/store.js?v=20261211e';
+import { signUp, signIn, sendReset, online } from '../js/auth.js?v=20261211e';
 
 const good = { name: 'Somchai K', username: 'Somchai.K', email: 'somchai@gmail.com', password: 'secret1', confirm: 'secret1' };
 

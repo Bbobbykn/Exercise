@@ -1,15 +1,15 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211d';
-import { mountCalendar } from './calendar.js?v=20261211d';
-import { parseVideo, videoEmbed } from './video.js?v=20261211d';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211d';
-import { store, cleanAge } from './store.js?v=20261211d';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211d';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211d';
-import { Voice } from './voice.js?v=20261211d';
-import { phrase } from './phrases.js?v=20261211d';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211d';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211d';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211d';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211e';
+import { mountCalendar } from './calendar.js?v=20261211e';
+import { parseVideo, videoEmbed } from './video.js?v=20261211e';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211e';
+import { store, cleanAge } from './store.js?v=20261211e';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211e';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211e';
+import { Voice } from './voice.js?v=20261211e';
+import { phrase } from './phrases.js?v=20261211e';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211e';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211e';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211e';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -974,7 +974,9 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
     <h2 class="section-title">Next 2 weeks</h2>
     <div class="ahead sheet">${ahead || '<p class="empty">Nothing planned. Add exercises below and choose their days.</p>'}</div>
 
-    <h2 class="section-title">Plan</h2>
+    <div class="row between plan-head"><h2 class="section-title">Plan <span class="count-pill" id="planCount"></span></h2>
+      <button class="link" id="toggleAll" type="button"></button></div>
+    <p class="hint">Tap an exercise to open its setup. Tap again to fold it away.</p>
     <div id="program" class="stack"></div>
     <div class="row">
       <button class="btn ghost" id="addEx">${icon('plus', 20)} Add exercise</button>
@@ -1059,12 +1061,43 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
         if (input) input.value = draft[i].custom[f.key] / (f.scale ?? 1);
       }
     };
+    // Each exercise folds down to one row; open rows show the full setup.
+    const open = new Set();
+    const planSummary = (item) => {
+      const ex = EXERCISES[item.exerciseId];
+      return `${item.sets} × ${item.reps} reps · ${targetText(ex, item.target)} · ${scheduleText(item)}`;
+    };
+    const refreshHead = (i) => {
+      const el = $(`#program [data-i="${i}"] .acc-sum`);
+      if (el) el.textContent = planSummary(draft[i]);
+    };
+    const setOpen = (i, on) => {
+      const card = $(`#program [data-i="${i}"]`);
+      if (!card) return;
+      on ? open.add(draft[i].id) : open.delete(draft[i].id);
+      card.classList.toggle('open', on);
+      card.querySelector('.acc-head').setAttribute('aria-expanded', on);
+      updateToggleAll();
+    };
+    const updateToggleAll = () => {
+      $('#planCount').textContent = `${draft.length} ${draft.length === 1 ? 'exercise' : 'exercises'}`;
+      const anyOpen = draft.some((it) => open.has(it.id));
+      $('#toggleAll').textContent = anyOpen ? 'Fold all' : 'Open all';
+      $('#toggleAll').hidden = !draft.length;
+    };
     const renderProgram = () => {
       $('#program').innerHTML = draft.map((item, i) => {
         const ex = EXERCISES[item.exerciseId];
         const days = item.days?.length ? item.days : ALL_DAYS;
-        return `<div class="card ${tint(i)} prog-item" data-i="${i}">
-          <div class="prog-top">${figure(item.exerciseId, 'mini')}
+        const isOpen = open.has(item.id);
+        return `<div class="card ${tint(i)} prog-item acc ${isOpen ? 'open' : ''}" data-i="${i}">
+          <button type="button" class="acc-head" aria-expanded="${isOpen}" aria-controls="acc-${i}">
+            <span class="acc-num">${i + 1}</span>${figure(item.exerciseId, 'mini')}
+            <span class="acc-title"><b>${esc(ex.name)}</b><small class="acc-sum">${esc(planSummary(item))}</small></span>
+            <span class="acc-chev" aria-hidden="true">${icon('right', 22)}</span>
+          </button>
+          <div class="acc-body" id="acc-${i}"><div class="acc-inner">
+          <div class="prog-top">
             <label>Exercise<select data-f="exerciseId">
               ${Object.values(EXERCISES).map((e) => `<option value="${e.id}" ${e.id === item.exerciseId ? 'selected' : ''}>${e.name}</option>`).join('')}
             </select></label></div>
@@ -1091,8 +1124,14 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
           <small class="video-err" data-err="${i}"></small>
           <div class="row between"><small>${ex.jointLabel} target, ${ex.targetRange[0]}–${ex.targetRange[1]}°</small>
           <button class="link danger-text" data-remove="${i}">Remove</button></div>
+          </div></div>
         </div>`;
       }).join('') || '<p class="empty">No exercises assigned.</p>';
+      updateToggleAll();
+      $$('#program .acc-head').forEach((h) => (h.onclick = () => {
+        const i = Number(h.closest('[data-i]').dataset.i);
+        setOpen(i, !open.has(draft[i].id));
+      }));
       $$('#program [data-f]').forEach((el) => {
         el.onchange = () => {
           const i = Number(el.closest('[data-i]').dataset.i);
@@ -1121,6 +1160,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
             el.value = v;
             if (f === 'target') syncCustom(i);
           }
+          refreshHead(i);
           $('#saved').textContent = '';
         };
       });
@@ -1147,13 +1187,24 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
         } else days.add(d);
         draft[i].days = [...days].sort();
         b.setAttribute('aria-pressed', days.has(d));
+        refreshHead(i);
         $('#saved').textContent = '';
       }));
       $$('#program [data-remove]').forEach((b) => (b.onclick = () => { draft.splice(Number(b.dataset.remove), 1); renderProgram(); }));
     };
     renderProgram();
 
-    $('#addEx').onclick = () => { draft.push(store.newProgramItem('squat', EXERCISES.squat.defaultTarget)); renderProgram(); };
+    $('#addEx').onclick = () => {
+      const item = store.newProgramItem('squat', EXERCISES.squat.defaultTarget);
+      draft.push(item);
+      open.add(item.id);
+      renderProgram();
+      $(`#program [data-i="${draft.length - 1}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    $('#toggleAll').onclick = () => {
+      const anyOpen = draft.some((it) => open.has(it.id));
+      draft.forEach((_, i) => setOpen(i, !anyOpen));
+    };
     $('#saveProg').onclick = () => {
       const bad = draft.find((it) => it.startDate && it.endDate && it.endDate < it.startDate);
       if (bad) return ($('#saved').textContent = `${exerciseName(bad.exerciseId)}: the end date is before the start date.`);
