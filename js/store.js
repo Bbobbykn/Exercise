@@ -67,20 +67,25 @@ function migrate(data) {
       it.custom ??= null;
     }
   }
-  // Once: every patient made before username sign-in gets a login of
-  // <name>@gmail.com with their 4-digit patient ID as the password.
-  if (!data.pinLoginsGiven) {
-    const taken = new Set(data.users.map((u) => u.username).filter(Boolean));
-    for (const u of data.users) {
-      if (u.username || !u.code) continue;
+  // Every patient gets a login of <name>@gmail.com with their 4-digit patient
+  // ID as the password, unless they chose their own (Bobby's rule). This also
+  // fills in patients added before the rule, and patients that arrive from
+  // another phone without a password here.
+  giveIdLogins(data.users);
+  return data;
+}
+
+function giveIdLogins(users) {
+  const taken = new Set(users.map((u) => u.username).filter(Boolean));
+  for (const u of users) {
+    if (u.authUid || u.passHash || !u.code) continue;
+    if (!u.username) {
       u.username = legacyUsername(u.name, u.code, taken);
       taken.add(u.username);
       if (!u.email) u.email = u.username;
-      u.pinLogin = true;
     }
-    data.pinLoginsGiven = true;
+    u.pinLogin = true;
   }
-  return data;
 }
 
 const byWhen = (a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`);
@@ -207,6 +212,7 @@ export const store = {
     const code = newPatientId(db.users.map((u) => u.code));
     const u = { id: uid(), practitionerId, name: name.trim(), age: cleanAge(age), phone: phone ?? '', notes: notes ?? '', code, program: [] };
     db.users.push(u);
+    giveIdLogins(db.users);
     save();
     return u;
   },
@@ -223,9 +229,13 @@ export const store = {
   // Local check before creating an account. Returns an error message or null.
   // A patient ID from the practitioner must exist here and not have an account yet.
   signupProblem({ username, email, patientId }) {
-    if (this.userByUsername(username)) return MSG.taken;
+    // The record being claimed (practitioner-made, with an ID login) doesn't count.
+    const claimed = patientId ? this.userByCode(patientId) : null;
+    const other = (u) => u !== claimed;
+    const byName = this.userByUsername(username);
+    if (byName && other(byName)) return MSG.taken;
     const e = cleanEmail(email);
-    if (e && db.users.some((u) => u.email === e)) return MSG.emailTaken;
+    if (e && db.users.some((u) => u.email === e && other(u))) return MSG.emailTaken;
     if (patientId) {
       const u = this.userByCode(patientId);
       if (!u) return MSG.idUnknown;
@@ -259,10 +269,23 @@ export const store = {
   },
   // Accounts on this phone only. Returns the patient, or null.
   async checkPassword(username, password) {
-    const u = this.userByUsername(username);
+    giveIdLogins(db.users); // in case a patient was added since the app opened
+    const u = this.userByUsername(username) ?? this.idLoginMatch(username, password);
     if (!u) return null;
     if (!u.passHash) return u.pinLogin && String(password).trim() === u.code ? u : null;
     return (await hashPassword(password, u.salt)) === u.passHash ? u : null;
+  },
+  // Patients with an ID login: also accept the first name or full name, with or
+  // without @gmail.com, in any case and with spaces ("Kein", "kein somchai@gmail.com").
+  idLoginMatch(typed, password) {
+    const code = String(password ?? '').trim();
+    const t = String(typed ?? '').trim().toLowerCase().replace(/@gmail\.com$/, '').replace(/[^a-z0-9]/g, '');
+    if (!t || !/^\d{4}$/.test(code)) return null;
+    const keys = (u) => {
+      const words = String(u.name ?? '').toLowerCase().replace(/\(.*?\)/g, '').split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, '')).filter(Boolean);
+      return [words.join(''), words[0], String(u.username).toLowerCase().replace(/@gmail\.com$/, '').replace(/[^a-z0-9]/g, '')];
+    };
+    return db.users.find((u) => u.pinLogin && !u.passHash && !u.authUid && u.code === code && keys(u).includes(t)) ?? null;
   },
   // Practitioner sets a new password for a patient whose account is on this phone.
   async setPassword(userId, password) {

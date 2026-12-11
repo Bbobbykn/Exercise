@@ -42,15 +42,26 @@ test('old patients get name@gmail.com and their ID as password', async () => {
   assert.ok((await signIn('mary', 'mary1234')).error);
 });
 
-test('it runs once: later patients are not changed', () => {
-  const saved = JSON.parse(mem.get(KEY));
-  assert.equal(saved.pinLoginsGiven, true);
-  const u = store.addUser('p1', { name: 'New Person' });
-  assert.equal(u.username, undefined);
+test('patients the practitioner adds later get the same login', async () => {
+  const u = store.addUser('p1', { name: 'Kein' });
+  assert.equal(u.username, 'kein@gmail.com');
+  assert.equal((await signIn('kein@gmail.com', u.code)).user.id, u.id);
+  const u2 = store.addUser('p1', { name: 'Kein' });
+  assert.equal(u2.username, `kein${u2.code}@gmail.com`);
 });
 
 test('a new password replaces the ID password', async () => {
   await store.setPassword('a', 'newpass1');
   assert.ok((await signIn('bobby@gmail.com', '2222')).error);
   assert.equal((await signIn('bobby@gmail.com', 'newpass1')).user.id, 'a');
+});
+
+test('sign-in forgives capitals, spaces and surnames for ID logins', async () => {
+  const u = store.addUser('p1', { name: 'Keinna Somchai ' });
+  assert.equal(u.username, 'keinnasomchai@gmail.com');
+  for (const typed of ['keinna@gmail.com', ' Keinna ', 'KEINNA SOMCHAI@gmail.com', 'keinnasomchai@gmail.com']) {
+    assert.equal((await signIn(typed, ` ${u.code} `)).user?.id, u.id, typed);
+  }
+  assert.ok((await signIn('keinna@gmail.com', '0000')).error);
+  assert.ok((await signIn('bobby@gmail.com', u.code)).error);
 });

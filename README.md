@@ -8,7 +8,7 @@ A mobile-first web app that helps older adults exercise safely. The phone camera
 - Practitioners sign in with name + PIN (or create an account).
 - Patients sign up with their own username, password and email, and sign in with username + password. Each patient has a 4-digit patient ID that practitioners use to add them (Add patient > Add by patient ID).
 - Demo logins: practitioner `Demo Practitioner` / PIN `1234`; patient `mary@gmail.com` / password `1111` (her patient ID).
-- Patients who existed before username sign-in were given `<name>@gmail.com` as username and their 4-digit patient ID as password (once, when the app loads; name letters other than a-z/0-9 are dropped, and the ID is added if two names clash). They can still sign up with their patient ID to choose their own username and password, and practitioners can set a new password for them.
+- Every patient without their own login gets `<name>@gmail.com` as username and their 4-digit patient ID as password: patients added by a practitioner (straight away) and older patients (when the app loads). Name letters other than a-z/0-9 are dropped, and the ID is added if two names clash. They can still sign up with their patient ID to choose their own username and password, and practitioners can set a new password for them.
 
 **Practitioner dashboard**
 - Patients progress page: every patient on one page with their photo, plan done in the last 7 days (progress bar), which days they exercised, reps, full-range % and best squat. Sort by "Needs attention" or A–Z. Tapping a photo or name opens that patient's profile.
