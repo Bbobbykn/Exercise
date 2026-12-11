@@ -8,10 +8,10 @@
 //   patients, plans, check-ups and workouts the same on every phone.
 //   Accounts kept on this phone only (such as the demo ones) still work.
 
-import { online, firebase, currentAuthUser } from './cloud.js?v=20261211w';
-import { store } from './store.js?v=20261211w';
-import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail } from './accounts.js?v=20261211w';
-import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211w';
+import { online, firebase, currentAuthUser } from './cloud.js?v=20261211x';
+import { store } from './store.js?v=20261211x';
+import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail } from './accounts.js?v=20261211x';
+import { startSync, stopSync, acceptRecord } from './sync.js?v=20261211x';
 
 export { online };
 
