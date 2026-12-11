@@ -3,10 +3,10 @@
 // the saved copy offline); the movement tracker and fonts, which never
 // change for a given address, are served from the saved copy.
 
-const VERSION = '20261211w';
+const VERSION = '20261211y';
 const APP_CACHE = `movewell-app-${VERSION}`;
 const CDN_CACHE = 'movewell-cdn-v1';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'logo/mark.png', 'logo/mark-body.png', 'logo/mark-head.png', 'logo/wordmark.png', 'art/band.webp', 'art/march.webp', 'art/balance.webp', 'art/lunge.webp', 'art/pro-tablet.webp'];
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'logo/mark.png', 'logo/mark-body.png', 'logo/mark-head.png', 'logo/wordmark.png', 'logo/kkb-mark.webp', 'art/band.webp', 'art/march.webp', 'art/balance.webp', 'art/lunge.webp', 'art/pro-tablet.webp'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(APP_CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -19,7 +19,7 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
-const LONG_LIVED = /cdn\.jsdelivr\.net|storage\.googleapis\.com|fonts\.(googleapis|gstatic)\.com/;
+const LONG_LIVED = /cdn\.jsdelivr\.net|www\.gstatic\.com|storage\.googleapis\.com|fonts\.(googleapis|gstatic)\.com/;
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -45,5 +45,16 @@ self.addEventListener('fetch', (e) => {
     } catch {
       return (await c.match(req)) ?? (req.mode === 'navigate' ? c.match('index.html') : Response.error());
     }
+  })());
+});
+
+// Tapping a daily reminder opens MoveWell (or brings it to the front).
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const open = all.find((c) => c.url.startsWith(self.registration.scope));
+    if (open) return open.focus();
+    return self.clients.openWindow(self.registration.scope);
   })());
 });

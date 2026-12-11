@@ -40,6 +40,13 @@ export function t(key, vars) {
   return fill(text, vars);
 }
 
+// Messages written as "English · ไทย": the half for the chosen language.
+export const half = (msg) => {
+  const i = msg.indexOf(' · ');
+  if (i < 0) return msg;
+  return lang === 'th' ? msg.slice(i + 3) : msg.slice(0, i);
+};
+
 // English singular/plural; Thai has one form.
 export const tn = (n, one, many, vars = {}) => t(n === 1 ? one : many, { n, ...vars });
 

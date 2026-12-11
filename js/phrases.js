@@ -127,6 +127,9 @@ const EN = {
   setLabel: ({ n }) => `Set ${n}.`,
   setStart: ({ n, cue }) => `Set ${n}. ${cue}`,
   finished: 'Great work! You finished your exercise.',
+  restBreathe: 'Sit down if you need to. Breathe slowly.',
+  unwell: 'Stop now. Sit down and rest.',
+  painAsk: 'How do you feel? Tap your pain level.',
   sample: 'Your coach will speak English.',
   subSample: 'Coaching words will show here, like this.',
 };
@@ -248,6 +251,9 @@ const TH = {
   setLabel: ({ n }) => `เซต ${n}`,
   setStart: ({ n, cue }) => `เซต ${n} ${cue}`,
   finished: 'เยี่ยมครับ เสร็จแล้ว',
+  restBreathe: 'นั่งพัก หายใจช้าๆ',
+  unwell: 'หยุดก่อน นั่งพักครับ',
+  painAsk: 'เจ็บไหมครับ กดบอกหน่อย',
   sample: 'สวัสดีครับ',
   subSample: 'คำแนะนำจะขึ้นตรงนี้',
 };

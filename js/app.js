@@ -1,16 +1,21 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211w';
-import { mountCalendar } from './calendar.js?v=20261211w';
-import { parseVideo, videoEmbed } from './video.js?v=20261211w';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211w';
-import { store, cleanAge } from './store.js?v=20261211w';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211w';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211w';
-import { Voice } from './voice.js?v=20261211w';
-import { phrase } from './phrases.js?v=20261211w';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211w';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211w';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211w';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261211w';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211y';
+import { mountCalendar } from './calendar.js?v=20261211y';
+import { parseVideo, videoEmbed } from './video.js?v=20261211y';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211y';
+import { store, cleanAge } from './store.js?v=20261211y';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211y';
+import {
+  online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
+  proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync,
+} from './auth.js?v=20261211y';
+import { onRemoteChange, syncStatus } from './sync.js?v=20261211y';
+import { Voice } from './voice.js?v=20261211y';
+import { phrase } from './phrases.js?v=20261211y';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211y';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211y';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211y';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261211y';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261211y';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -36,7 +41,13 @@ document.addEventListener('pointerdown', (e) => {
   if (e.target.closest?.('button, .btn, a, [role=button]')) haptic(8);
 }, { passive: true });
 
+// Screens that only show information can be redrawn when changes arrive
+// from another phone. They set nextRefresh before calling show().
+let nextRefresh = null;
+let refreshView = null;
 function show(html, after) {
+  refreshView = nextRefresh;
+  nextRefresh = null;
   if (cleanup) {
     cleanup();
     cleanup = null;
@@ -153,6 +164,131 @@ async function installApp() {
 const installRow = () => listRow('download', t('Install the app'), t('Open MoveWell from your Home Screen'), `data-install ${canOfferInstall() ? '' : 'hidden'}`);
 const bindInstall = () => $$('[data-install]').forEach((b) => (b.onclick = installApp));
 
+// ---------- text size (this phone) ----------
+
+const TEXT_KEY = 'movewell.textSize';
+const getTextSize = () => { try { return cleanTextSize(localStorage.getItem(TEXT_KEY)); } catch { return 'normal'; } };
+const applyTextSize = (v = getTextSize()) => { document.documentElement.dataset.text = v; };
+applyTextSize();
+const textSizeLabel = () => { const t = TEXT_SIZES.find((x) => x.id === getTextSize()); return `${t.en} · ${t.th}`; };
+const textRow = () => listRow('text', 'Text size · ขนาดตัวอักษร', textSizeLabel(), 'data-textsize');
+function textSizeSheet(onChange) {
+  const body = () => `
+    <h2>Text size · ขนาดตัวอักษร</h2>
+    <div class="choice3" role="radiogroup">${TEXT_SIZES.map((t) => `
+      <button role="radio" data-v="${t.id}" aria-checked="${getTextSize() === t.id}" class="${getTextSize() === t.id ? 'on' : ''}">
+        <span class="aa" style="font-size:${1.1 * t.scale}rem">Aa</span><b>${t.en}</b><small>${t.th}</small></button>`).join('')}</div>
+    <p class="hint">Makes words and buttons bigger on every screen. · ตัวอักษรใหญ่ขึ้นทุกหน้า</p>
+    <button class="btn dark big wide" data-close>${t('Done')}</button>`;
+  openSheet('<div id="textBody"></div>', (el) => {
+    const bind = () => {
+      el.querySelector('#textBody').innerHTML = body();
+      el.querySelectorAll('[data-close]').forEach((b) => (b.onclick = closeSheet));
+      el.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => {
+        try { localStorage.setItem(TEXT_KEY, b.dataset.v); } catch { /* private mode */ }
+        applyTextSize();
+        bind();
+        onChange?.();
+      }));
+    };
+    bind();
+  });
+}
+const bindTextSize = () => $$('[data-textsize]').forEach((b) => (b.onclick = () => textSizeSheet(() => {
+  b.querySelector('small').textContent = textSizeLabel();
+})));
+
+// ---------- daily reminders ----------
+
+// Notifications from the app itself go off while MoveWell is open or in the
+// background. The phone's calendar (an .ics file with a daily alarm) is the
+// dependable way when the app is closed, and the only way on an iPhone
+// that has not added MoveWell to the Home Screen.
+let reminderTimer = null;
+const canNotify = () => typeof Notification !== 'undefined' && 'serviceWorker' in navigator;
+const reminderText = (u) => (u.reminder?.on ? t('Every day at {time}', { time: fmtTime(u.reminder.time) }) : 'Off · ปิด');
+const fmtTime = (t) => new Date(`2024-01-01T${cleanTime(t)}`).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
+function scheduleReminder(u) {
+  clearTimeout(reminderTimer);
+  reminderTimer = null;
+  if (!u?.reminder?.on) return;
+  const ms = nextReminder(u.reminder.time) - Date.now();
+  reminderTimer = setTimeout(async () => {
+    const now = store.user(u.id);
+    scheduleReminder(now);
+    if (!now?.reminder?.on || store.current?.id !== now.id) return;
+    const todays = itemsOn(now.program, new Date());
+    const done = store.sessionsOf(now.id).filter((x) => x.completed && isToday(x.date)).map((x) => x.programItemId);
+    if (!todays.length || todays.every((it) => done.includes(it.id))) return;
+    if (!canNotify() || Notification.permission !== 'granted') return;
+    const reg = await navigator.serviceWorker.ready;
+    reg.showNotification('MoveWell', {
+      body: 'Time for your exercises · ถึงเวลาออกกำลังกายแล้ว',
+      icon: 'icons/icon-192.png', badge: 'icons/favicon-64.png', tag: 'movewell-reminder', data: { url: './' },
+    });
+  }, Math.min(ms, 2 ** 31 - 1));
+}
+function reminderSheet(u, onChange) {
+  let on = u.reminder?.on ?? true;
+  let time = cleanTime(u.reminder?.time ?? DEFAULT_REMINDER);
+  const status = () => {
+    if (!on) return '';
+    if (isIOS() && !isStandalone()) return `<p class="note warn">On iPhone, MoveWell can only send notifications after you add it to your Home Screen. Until then, add the reminder to your calendar below. · บน iPhone ต้องเพิ่มแอปไว้ที่หน้าจอโฮมก่อน</p>`;
+    if (!canNotify()) return '<p class="note warn">This phone cannot show MoveWell notifications. Add the reminder to your calendar below. · ใช้ปฏิทินแทน</p>';
+    if (Notification.permission === 'denied') return `<p class="note warn">${t('Notifications are turned off for MoveWell. Turn them on in your phone settings, or add the reminder to your calendar below.')}</p>`;
+    return `<p class="hint">${t('MoveWell reminds you when the app is open or in the background. For a reminder every day, even when MoveWell is closed, also add it to your calendar.')}</p>`;
+  };
+  const body = () => `
+    <h2>Daily reminder · เตือนทุกวัน</h2>
+    <div class="choice2" role="radiogroup">
+      <button role="radio" data-on="1" aria-checked="${on}" class="${on ? 'on' : ''}">${icon('bell', 26)}<b>On</b><small>เปิด</small></button>
+      <button role="radio" data-on="0" aria-checked="${!on}" class="${on ? '' : 'on'}">${icon('close', 26)}<b>Off</b><small>ปิด</small></button>
+    </div>
+    <label class="time-pick" ${on ? '' : 'hidden'}>Time · เวลา<input id="remTime" type="time" value="${time}"></label>
+    ${status()}
+    <button class="btn dark big wide" id="remSave">Save · บันทึก</button>
+    <div ${on ? '' : 'hidden'}>
+      <h3>${icon('calendar', 22)} Add to my calendar · เพิ่มในปฏิทิน</h3>
+      <p class="hint">Your phone's calendar will alert you every day at this time. · ปฏิทินในมือถือจะเตือนทุกวัน</p>
+      ${isIOS() && !isStandalone() && installPrompt == null ? `<button class="btn ghost wide" data-install>${icon('download', 20)} ${t('Add MoveWell to Home Screen')}</button>` : ''}
+      <button class="btn ghost wide" id="remIcs">${icon('calendar', 20)} ${t('Add to calendar')}</button>
+    </div>
+    <p class="ok" id="remOk" role="status"></p>
+    <button class="btn ghost big wide" data-close>${t('Done')}</button>`;
+  openSheet('<div id="remBody"></div>', (el) => {
+    const q = (sel) => el.querySelector(sel);
+    const bind = () => {
+      q('#remBody').innerHTML = body();
+      el.querySelectorAll('[data-on]').forEach((b) => (b.onclick = () => { time = cleanTime(q('#remTime').value); on = b.dataset.on === '1'; bind(); }));
+      q('#remTime').onchange = (e) => { time = cleanTime(e.target.value); };
+      el.querySelectorAll('[data-install]').forEach((b) => (b.onclick = installApp));
+      el.querySelectorAll('#remBody [data-close]').forEach((b) => (b.onclick = closeSheet));
+      q('#remIcs').onclick = () => {
+        time = cleanTime(q('#remTime').value);
+        const url = URL.createObjectURL(new Blob([reminderIcs(time)], { type: 'text/calendar' }));
+        const a = Object.assign(document.createElement('a'), { href: url, download: 'movewell-reminder.ics' });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        q('#remOk').textContent = 'Open the file and tap Add to put it in your calendar. · เปิดไฟล์แล้วกดเพิ่ม';
+      };
+      q('#remSave').onclick = async () => {
+        time = cleanTime(q('#remTime').value);
+        store.updateUser(u.id, { reminder: { on, time } });
+        if (on && canNotify() && Notification.permission === 'default') {
+          try { await Notification.requestPermission(); } catch { /* older Safari */ }
+        }
+        scheduleReminder(store.user(u.id));
+        onChange?.();
+        bind();
+        q('#remOk').textContent = on ? `Saved. Reminder every day at ${fmtTime(time)}. · บันทึกแล้ว` : 'Reminder turned off. · ปิดการเตือนแล้ว';
+      };
+    };
+    bind();
+  });
+}
+
 // ---------- visual helpers ----------
 
 const ICONS = {
@@ -176,8 +312,18 @@ const ICONS = {
   nocap: '<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M4 4l16 16"/>',
   share: '<path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  upload: '<path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>',
+  cloud: '<path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4.25 4.25 0 0 1-.5 8.5z"/>',
   lock: '<rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  text: '<path d="M3 7V5h11v2M8.5 5v14M6.5 19h4M14 12v-1.5h7V12M17.5 10.5V19M16 19h3"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
+  alert: '<path d="M12 3 2 20h20zM12 10v4M12 17v.5"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  pin: '<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>',
+  print: '<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   flip: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M9 13.5a3 3 0 0 1 5.2-2M15 13.5a3 3 0 0 1-5.2 2"/>',
 };
@@ -241,6 +387,17 @@ const firstName = (n) => {
 // Dark pill tab bar at the bottom of the screen. The white pill slides
 // from the last tab to the new one.
 let lastTab = null;
+// "Saved online" status on the profile pages of online accounts.
+const SYNC_TEXT = {
+  synced: 'Saved online · บันทึกออนไลน์แล้ว',
+  saving: 'Saving… · กำลังบันทึก',
+  offline: 'No internet. Changes are kept and sent later. · ไม่มีอินเทอร์เน็ต',
+};
+function syncRow(isOnline) {
+  if (!isOnline) return '';
+  return listRow('cloud', t('Online account'), SYNC_TEXT[syncStatus()] ?? SYNC_TEXT.synced);
+}
+
 function tabbar(items, active) {
   const to = Math.max(0, items.findIndex((i) => i.id === active));
   const from = lastTab && lastTab.n === items.length ? lastTab.i : to;
@@ -349,6 +506,28 @@ function weekStrip(sessions, program = []) {
 // it can be drawn in and the head can bob like someone exercising.
 const logoMark = (cls = '') =>
   `<span class="logo-anim ${cls}" aria-hidden="true"><img class="lb" src="logo/mark-body.png" alt=""><img class="lh" src="logo/mark-head.png" alt=""></span>`;
+// Company contact card on the practitioner profile (Bobby's KKB Corporation).
+const COMPANY = {
+  name: 'KKB Corporation', founders: 'Kein, Kan & Bobby',
+  place: 'KCMH · Chula Hospital', city: 'King Chulalongkorn Memorial Hospital, Bangkok',
+  map: 'https://www.google.com/maps/search/?api=1&query=King+Chulalongkorn+Memorial+Hospital+Bangkok',
+  tel: '0631641638', telShow: '063 164 1638', mail: 'KKBcorp@gmail.com',
+};
+const companyCard = () => {
+  const row = (ic, tint, href, main, sub, ext = false) =>
+    `<a class="kkb-row" href="${href}"${ext ? ' target="_blank" rel="noopener"' : ''}>
+      <span class="kkb-ic ${tint}">${icon(ic, 20)}</span><span class="kkb-txt"><b>${main}</b><small>${sub}</small></span>${icon('right', 18)}</a>`;
+  return `<h2 class="section-title">${t('Contact us')}</h2>
+    <section class="card kkb-card">
+      <div class="kkb-head"><img class="kkb-logo" src="logo/kkb-mark.webp" alt="KKB Corporation logo">
+        <div><small class="kkb-eyebrow">${t('MoveWell is made by')}</small><strong>${COMPANY.name}</strong>
+          <small>${t('Co-founders {names}', { names: esc(COMPANY.founders) })}</small></div></div>
+      ${row('pin', 'blue', COMPANY.map, t(COMPANY.place), t(COMPANY.city), true)}
+      ${row('phone', 'green', `tel:${COMPANY.tel}`, COMPANY.telShow, t('Tap to call'))}
+      ${row('mail', 'cyan', `mailto:${COMPANY.mail}`, COMPANY.mail, t('Tap to email'))}
+    </section>`;
+};
+
 // Bobby's MoveWell practitioner team illustration, one person per image.
 const proArt = (name, cls = '') => `<img class="pro-art ${cls}" src="art/pro-${name}.webp" alt="" aria-hidden="true">`;
 const brandRow = () =>
@@ -357,6 +536,7 @@ const brandRow = () =>
 function roleScreen() {
   redraw = roleScreen;
   store.current = null;
+  signOut();
   show(`
     <section class="hero white welcome">
       <div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -425,9 +605,11 @@ function userLogin(notice = '') {
     $('#signup').onclick = () => userSignup();
     $('#f').onsubmit = async (e) => {
       e.preventDefault();
-      const r = await busy($('#go'), () => signIn($('#un').value, $('#pw').value));
+      const pw = $('#pw').value;
+      const r = await busy($('#go'), () => signIn($('#un').value, pw));
       if (r.error) return ($('#err').textContent = r.error);
       store.current = { role: 'user', id: r.user.id };
+      if (r.moveOnline && !(r.user.cloudSkip > Date.now())) return moveOnlineScreen(r.user, pw);
       userApp(r.user.id);
     };
   });
@@ -527,6 +709,53 @@ function signupDone(u) {
   `, () => { $('#go').onclick = () => userApp(u.id); });
 }
 
+// Online accounts are on and this patient's account is on this phone only:
+// offer to move it online so it works on any phone.
+function moveOnlineScreen(u, typedPassword = '', fromProfile = false) {
+  const legacy = u.pinLogin || String(u.username).includes('@');
+  const keepPw = !u.pinLogin && typedPassword.length >= MIN_PASSWORD;
+  redraw = () => moveOnlineScreen(u, typedPassword, fromProfile);
+  show(`
+    ${fromProfile ? backHeader(t('Use on any phone')) : ''}
+    <section class="hero green small">
+      <h2>Use MoveWell on any phone · ใช้ได้ทุกเครื่อง</h2>
+      <p>Your plan and workouts are saved online, so your practitioner sees them and you can sign in on a new phone.
+        · บันทึกข้อมูลออนไลน์ ผู้ดูแลเห็นความคืบหน้า และเข้าสู่ระบบจากเครื่องอื่นได้</p>
+    </section>
+    <form id="f" class="stack">
+      ${legacy ? '' : `<label>Username · ชื่อผู้ใช้<input id="un" autocapitalize="none" autocorrect="off" spellcheck="false" required value="${esc(u.username)}"></label>`}
+      <label>Your email · อีเมลของคุณ<input id="em" type="email" autocomplete="email" autocapitalize="none" required
+        value="${legacy ? '' : esc(u.email)}" placeholder="name@gmail.com">
+        <small class="hint">${legacy ? t('From now on you sign in with this email.') + ' ' : ''}We send a link here if you forget your password. · ใช้เมื่อลืมรหัสผ่าน</small></label>
+      ${keepPw ? '' : `<label>Choose a password · ตั้งรหัสผ่าน<span class="pw"><input id="pw" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD}" required>
+        <button type="button" class="link" data-peek="pw">${t('Show')}</button></span>
+        <small class="hint">At least ${MIN_PASSWORD} characters. · อย่างน้อย ${MIN_PASSWORD} ตัว</small></label>`}
+      <p id="err" class="error" role="alert"></p>
+      <button class="btn dark big" type="submit" id="go">Save online · บันทึกออนไลน์</button>
+    </form>
+    <button class="link center-link" id="later">Not now · ไว้ทีหลัง</button>
+  `, () => {
+    bindPeek();
+    const leave = () => (fromProfile ? userApp(u.id, 'profile') : userApp(u.id));
+    if (fromProfile) $('#back').onclick = leave;
+    $('#later').onclick = () => {
+      store.updateUser(u.id, { cloudSkip: Date.now() + 7 * DAY });
+      leave();
+    };
+    $('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await busy($('#go'), () => moveAccountOnline(u.id, {
+        username: legacy ? u.username : $('#un').value,
+        email: $('#em').value,
+        password: keepPw ? typedPassword : $('#pw').value,
+      }));
+      if (r.error) return ($('#err').textContent = r.error);
+      haptic();
+      userApp(u.id);
+    };
+  });
+}
+
 function forgotPassword(prefill = '') {
   redraw = () => forgotPassword(prefill);
   show(`
@@ -557,34 +786,119 @@ function forgotPassword(prefill = '') {
   });
 }
 
-function proLogin(creating) {
-  redraw = () => proLogin(creating);
+// Practitioners on this phone only sign in with name + PIN. With online
+// accounts on, new practitioners sign up with email + password; the same box
+// still takes a name + PIN for accounts made on this phone (and the demo).
+function proLogin(creating, notice = '') {
+  redraw = () => proLogin(creating, notice);
+  const cloud = authOnline;
   show(`
     ${backHeader(t(creating ? 'New account' : 'Sign in'))}
     ${brandRow()}
     <section class="hero blue small team-hero">
       <h2>${t(creating ? 'Create a practitioner account' : 'Practitioner sign in')}</h2>
-      <p>${t(creating ? 'Choose a name and a PIN of 4 to 8 digits.' : 'Use your name and PIN.')}</p>
+      <p>${t(creating ? (cloud ? 'Use your work email. You can sign in on any phone or computer.' : 'Choose a name and a PIN of 4 to 8 digits.')
+        : (cloud ? 'Use your email and password.' : 'Use your name and PIN.'))}</p>
       <img class="team" src="art/pro-group.webp" alt="" aria-hidden="true">
     </section>
+    ${notice ? `<p class="ok center" role="status">${esc(notice)}</p>` : ''}
     <form id="f" class="stack">
-      <label>${t('Your name')}<input id="name" autocomplete="name" required></label>
-      <label>${t('PIN')}<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" required></label>
+      ${creating || !cloud ? `<label>${t('Your name')}<input id="name" autocomplete="name" required></label>` : ''}
+      ${cloud && creating ? `<label>${t('Email')}<input id="email" type="email" autocomplete="email" autocapitalize="none" required></label>` : ''}
+      ${cloud && !creating ? `<label>${t('Email')}<input id="name" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>` : ''}
+      ${cloud ? `<label>${t('Password')}<span class="pw"><input id="pin" type="password" autocomplete="${creating ? 'new-password' : 'current-password'}"
+          ${creating ? `minlength="${MIN_PASSWORD}"` : ''} required><button type="button" class="link" data-peek="pin">${t('Show')}</button></span>
+          ${creating ? `<small class="hint">${t('At least {n} characters.', { n: MIN_PASSWORD })}</small>` : ''}</label>`
+        : `<label>${t('PIN')}<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" required></label>`}
       <p id="err" class="error" role="alert"></p>
-      <button class="btn dark big" type="submit">${t(creating ? 'Create account' : 'Sign in')}</button>
+      <button class="btn dark big" type="submit" id="go">${t(creating ? 'Create account' : 'Sign in')}</button>
     </form>
+    ${cloud && !creating ? `<button class="link center-link" id="forgot">${t('Forgot password?')}</button>` : ''}
     <button class="link" id="toggle">${t(creating ? 'I already have an account' : 'Create a new account')}</button>
-    ${creating ? '' : `<p class="hint center">${t('Demo: {name}, PIN {pin}', { name: '<strong>Demo Practitioner</strong>', pin: '<strong>1234</strong>' })}</p>`}
+    ${creating ? '' : `<p class="hint center">${t(cloud ? 'Demo: {name}, password {pin}' : 'Demo: {name}, PIN {pin}', { name: '<strong>Demo Practitioner</strong>', pin: '<strong>1234</strong>' })}${
+      cloud ? '<br>' + t('Accounts made on this phone before still sign in with name and PIN.') : ''}</p>`}
   `, () => {
     $('#back').onclick = roleScreen;
     $('#toggle').onclick = () => proLogin(!creating);
+    bindPeek();
+    if ($('#forgot')) $('#forgot').onclick = () => proForgot($('#name').value);
+    $('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const pin = $('#pin').value;
+      let p;
+      if (creating && cloud) {
+        const r = await busy($('#go'), () => proSignUp({ name: $('#name').value, email: $('#email').value, password: pin }));
+        if (r.error) return ($('#err').textContent = r.error);
+        p = r.pro;
+      } else if (creating) {
+        p = store.addPractitioner($('#name').value, pin);
+      } else {
+        const r = await busy($('#go'), () => proSignIn($('#name').value, pin));
+        if (r.error) return ($('#err').textContent = r.error);
+        p = r.pro;
+      }
+      store.current = { role: 'pro', id: p.id };
+      if (p.online && store.movablePractitioners({ askAfterSignIn: true }).length) return proMoveScreen(p.id);
+      proApp(p.id);
+    };
+  });
+}
+
+function proForgot(prefill = '') {
+  redraw = () => proForgot(prefill);
+  show(`
+    ${backHeader(t('Forgot password'))}
+    <section class="hero blue small"><h2>${t('Forgot password?')}</h2>
+      <p>${t("Type your email. We'll send you a link to choose a new password.")}</p></section>
+    <form id="f" class="stack">
+      <label>${t('Email')}<input id="who" type="email" autocomplete="username" autocapitalize="none" required value="${esc(prefill.includes('@') ? prefill : '')}"></label>
+      <p id="err" class="error" role="alert"></p>
+      <button class="btn dark big" type="submit" id="go">${t('Send reset email')}</button>
+    </form>
+  `, () => {
+    $('#back').onclick = () => proLogin(false);
+    $('#f').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await busy($('#go'), () => proSendReset($('#who').value));
+      if (r.error) return ($('#err').textContent = r.error);
+      proLogin(false, t("Email sent to {email}. Tap the link in it, then sign in with your new password. Check Spam if you can't see it.", { email: maskEmail(r.email) }));
+    };
+  });
+}
+
+// After an online practitioner signs in on a phone that has patients under
+// a name + PIN account: move those patients (with plans, check-ups and
+// workout history) to the online account.
+function proMoveScreen(pid, fromProfile = false) {
+  redraw = () => proMoveScreen(pid, fromProfile);
+  const olds = store.movablePractitioners();
+  const count = (o) => store.usersOf(o.id).length;
+  show(`
+    ${fromProfile ? backHeader(t('Move patients online')) : ''}
+    <section class="hero green small pro-banner">${proArt('clipboard', 'banner-art')}
+      <h2>${t('Bring your patients online')}</h2>
+      <p>${t('This phone has patients saved under a name and PIN. Move them to your online account so their plans and progress show on every phone, and their own phones send you their workouts.')}</p>
+    </section>
+    <div class="list">${olds.map((o) => listRow('users', esc(o.name), tn(count(o), '{n} patient', '{n} patients'), `data-pick="${esc(o.name)}"`)).join('')}</div>
+    <form id="f" class="stack">
+      <label>${t('Name on this phone')}<input id="name" required value="${olds.length === 1 ? esc(olds[0].name) : ''}"></label>
+      <label>${t('PIN')}<input id="pin" type="password" inputmode="numeric" maxlength="8" required></label>
+      <p id="err" class="error" role="alert"></p>
+      <button class="btn dark big" type="submit">${t('Move patients')}</button>
+    </form>
+    <button class="link center-link" id="later">${t('Not now')}</button>
+  `, () => {
+    const leave = () => proApp(pid, fromProfile ? 'profile' : 'home');
+    if (fromProfile) $('#back').onclick = leave;
+    $('#later').onclick = () => { store.moveLater(); leave(); };
+    $$('[data-pick]').forEach((b) => (b.onclick = () => { $('#name').value = b.dataset.pick; $('#pin').focus(); }));
     $('#f').onsubmit = (e) => {
       e.preventDefault();
-      const name = $('#name').value, pin = $('#pin').value;
-      const p = creating ? store.addPractitioner(name, pin) : store.findPractitioner(name, pin);
-      if (!p) return ($('#err').textContent = t('Name or PIN is not right.'));
-      store.current = { role: 'pro', id: p.id };
-      proApp(p.id);
+      const r = store.movePatients(pid, $('#name').value, $('#pin').value);
+      if (r.error) return ($('#err').textContent = r.error);
+      haptic();
+      if (store.movablePractitioners().length) return proMoveScreen(pid, fromProfile);
+      proApp(pid);
     };
   });
 }
@@ -602,7 +916,8 @@ function proApp(pid, tab = 'home') {
   const p = store.practitioner(pid);
   if (!p) return roleScreen();
   redraw = () => proApp(pid, tab);
-  const go = (to) => proApp(pid, to);
+  if (['home', 'progress', 'profile'].includes(tab)) nextRefresh = () => proApp(pid, tab);
+  const go = (t) => proApp(pid, t);
   if (tab === 'add') return proAddUser(p, go);
   if (tab === 'profile' || tab === 'profile-edit') return proProfile(p, go, tab === 'profile-edit');
   if (tab === 'progress') return proProgress(p, go);
@@ -615,6 +930,9 @@ function proApp(pid, tab = 'home') {
   const apptsWeek = upcoming(store.appointmentsFor(pid)).filter((a) => a.date <= weekEnd).length;
   // Who needs a nudge: has a plan but no workout for 3+ days, or stopped early last time.
   const attention = stats.map(({ u, s }) => {
+    // Safety first: felt unwell, high pain or "too hard" in the last week.
+    const flag = careFlags(s.sessions, exerciseName)[0];
+    if (flag) return { u, why: flag.why, level: flag.level };
     if (!u.program.length) return null;
     const lastS = s.sessions[0];
     if (!s.last) return { u, why: t('Has a plan but has not started yet') };
@@ -622,7 +940,7 @@ function proApp(pid, tab = 'home') {
     if (days >= 3) return { u, why: t('No workout for {n} days', { n: days }) };
     if (lastS && !lastS.completed) return { u, why: t('Stopped {exercise} early {when}', { exercise: t(exerciseName(lastS.exerciseId)), when: ago(lastS.date).toLowerCase() }) };
     return null;
-  }).filter(Boolean);
+  }).filter(Boolean).sort((a, b) => (b.level ? FLAG_ORDER[b.level] : 0) - (a.level ? FLAG_ORDER[a.level] : 0));
   const cards = stats.map(({ u, s }, i) => {
     const status = !s.last ? [t('Not started'), 'muted'] : Date.now() - new Date(s.last) < 3 * DAY ? [t('Active'), 'good'] : [t('Check in'), 'warn'];
     const program = u.program.map((it) => `${t(exerciseName(it.exerciseId))} ${it.sets}×${it.reps}`).join(' · ') || t('No plan yet');
@@ -655,8 +973,8 @@ function proApp(pid, tab = 'home') {
       ${tile(t('Check-ups this week'), apptsWeek, 'blue')}
     </div>
     ${attention.length ? `<h2 class="section-title">${t('Needs your attention')}</h2>
-      <div class="list attention">${attention.map(({ u, why }) =>
-        `<button class="list-row" data-user="${u.id}">${avatarOf(u, 'sm')}<span><b>${esc(u.name)}</b><small>${esc(why)}</small></span>${icon('right', 20)}</button>`).join('')}</div>` : ''}
+      <div class="list attention">${attention.map(({ u, why, level }) =>
+        `<button class="list-row ${level ? 'flag-' + level : ''}" data-user="${u.id}">${avatarOf(u, 'sm')}<span><b>${esc(u.name)}</b><small>${level ? icon(level === 'urgent' ? 'alert' : 'heart', 16) + ' ' : ''}${esc(why)}</small></span>${icon('right', 20)}</button>`).join('')}</div>` : ''}
     ${apptList(upcoming(store.appointmentsFor(pid)).slice(0, 5), { showPatient: true, title: t('Upcoming check-ups') })}
     <h2 class="section-title">${t('Patients')}</h2>
     ${users.length > 2 ? `<label class="search">${icon('users', 22)}<input id="find" type="search" placeholder="${t('Find a patient by name or ID')}" aria-label="${t('Find a patient')}" autocomplete="off"></label>` : ''}
@@ -681,6 +999,9 @@ function proApp(pid, tab = 'home') {
 
 // Check-up appointments as list rows. showPatient adds the patient's photo
 // and name (and makes the row open their profile); canDelete adds a remove button.
+const FLAG_ORDER = { urgent: 3, high: 2, medium: 1 };
+const enTh = (o) => (lang === 'th' ? o.th : o.en);
+
 function apptList(appts, { showPatient = false, canDelete = false, title = '' } = {}) {
   if (!appts.length) return title && !showPatient ? `<h2 class="section-title">${title}</h2><p class="empty">${t('No check-ups booked.')}</p>` : '';
   return `${title ? `<h2 class="section-title">${title}</h2>` : ''}<div class="list">${appts.map((a) => {
@@ -737,9 +1058,8 @@ function proAddUser(p, go) {
       const code = $('#linkId').value.trim();
       if (!isPatientId(code)) return ($('#linkErr').textContent = t('The patient ID is 4 digits.'));
       let r = store.linkPatient(p.id, code);
-      if (r.error && !store.userByCode(code) && authOnline) {
-        const found = await busy($('#linkGo'), () => findOnlinePatient(code));
-        if (found) r = store.addOnlinePatient(p.id, found.authUid, found.profile);
+      if (r.error && !store.userByCode(code) && p.online) {
+        r = (await busy($('#linkGo'), () => linkOnlinePatient(p.id, code))) ?? r;
       }
       if (r.error) return ($('#linkErr').textContent = r.error);
       haptic();
@@ -772,8 +1092,9 @@ function proProfile(p, go, editing = false) {
       <label>${t('Clinic')}<input id="prClinic" value="${esc(p.clinic ?? '')}"></label>
       <label>${t('Phone')}<input id="prPhone" type="tel" value="${esc(p.phone ?? '')}"></label>
       <label>${t('Email')}<input id="prEmail" type="email" value="${esc(p.email ?? '')}"></label>
+      ${p.online ? `<p class="hint">${t('You sign in with your account email. To change your password, sign out and use "Forgot password?".')}</p>` : `
       <label>${t('New PIN')} <small>${t('(leave blank to keep your PIN)')}</small><input id="prPin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="new-password"></label>
-      <p class="hint">${t('You sign in with your name and PIN, so remember them if you change them.')}</p>
+      <p class="hint">${t('You sign in with your name and PIN, so remember them if you change them.')}</p>`}
       <small class="video-err" id="proErr"></small>
       <div class="row"><button class="btn dark" type="submit">${t('Save details')}</button><button class="btn ghost" type="button" id="cancelPro">${t('Cancel')}</button></div>
     </form>`;
@@ -792,11 +1113,13 @@ function proProfile(p, go, editing = false) {
     </div>
     <div class="row between"><h2 class="section-title">${t('Your details')}</h2>${editing ? '' : `<button class="btn ghost" id="editPro">${t('Edit')}</button>`}</div>
     ${editing ? form : details}
-    <section class="card blue team-card">${proArt('coach', 'tc-art')}<strong>${t('MoveWell care team')}</strong>
-      <small>${t("Plans you assign appear on your patients' phones straight away. Their reps and check-ups show here.")}</small></section>
+    ${companyCard()}
     <div class="list">
       ${listRow('users', t('Your patients'), tn(users.length, '{n} person', '{n} people'), 'id="toUsers"')}
       ${listRow('chart', t('Patients progress'), t('Everyone on one page'), 'id="toProgress"')}
+      ${textRow()}
+      ${syncRow(p.online)}
+      ${p.online && store.movablePractitioners().length ? listRow('upload', t('Move patients online'), t('Patients saved under a name and PIN on this phone'), 'id="move"') : ''}
       ${listRow('logout', t('Sign out'), t('Return to the start screen'), 'id="out"')}
     </div>
     ${tabbar(PRO_TABS, 'profile')}
@@ -804,7 +1127,9 @@ function proProfile(p, go, editing = false) {
     bindTabs(go);
     $('#toUsers').onclick = () => go('home');
     $('#toProgress').onclick = () => go('progress');
+    bindTextSize();
     $('#out').onclick = roleScreen;
+    if ($('#move')) $('#move').onclick = () => proMoveScreen(p.id, true);
     $('#proPhoto').onchange = async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -828,7 +1153,7 @@ function proProfile(p, go, editing = false) {
         clinic: $('#prClinic').value.trim(),
         phone: $('#prPhone').value.trim(),
         email: $('#prEmail').value.trim(),
-        pin: $('#prPin').value.trim(),
+        pin: $('#prPin')?.value.trim() ?? '',
       });
       if (err) $('#proErr').textContent = err;
       else go('profile');
@@ -906,9 +1231,12 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
 
   const history = s.sessions.slice(0, 20).map((x) => listRow(
     'activity',
-    `${esc(t(exerciseName(x.exerciseId)))}${x.completed ? '' : ` <span class="pill warn">${t('Stopped')}</span>`}`,
-    t('{date} · {r}/{t} reps · {p} not counted · best {angle} · {min}', { date: fmtDate(x.date), r: x.reps, t: x.targetSets * x.targetReps, p: x.partials, angle: x.bestAngle != null ? Math.round(x.bestAngle) + '°' : '–', min: minutes(x.durationSec) }),
+    `${esc(t(exerciseName(x.exerciseId)))}${x.unwell ? ` <span class="pill danger">${t('Felt unwell')}</span>` : x.completed ? '' : ` <span class="pill warn">${t('Stopped')}</span>`}`,
+    t('{date} · {r}/{t} reps · {p} not counted · best {angle} · {min}', { date: fmtDate(x.date), r: x.reps, t: x.targetSets * x.targetReps, p: x.partials, angle: x.bestAngle != null ? Math.round(x.bestAngle) + '°' : '–', min: minutes(x.durationSec) }) + checkText(x),
   )).join('');
+  const flags = careFlags(s.sessions, exerciseName);
+  const checks = s.sessions.filter((x) => x.pain != null).slice(0, 14).reverse();
+  const lastCheck = s.sessions.find((x) => x.pain != null || x.effort);
 
   // The next two weeks, day by day: planned exercises and check-ups.
   const ahead = [...Array(14)].map((_, i) => {
@@ -929,6 +1257,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
       ${u.passHash || u.pinLogin ? listRow('lock', t('Set a new password'), t('If they forgot theirs'), 'id="setPw"') : ''}
       ${listRow('user', t('Age'), u.age ? t('{n} years old', { n: esc(u.age) }) : t('Not set'))}
       ${listRow('note', t('Phone'), esc(u.phone || t('Not set')))}
+      ${listRow('bell', t('Daily reminder'), u.reminder?.on ? t('Every day at {time} (set by the patient)', { time: fmtTime(u.reminder.time) }) : t('Off (the patient can turn it on in their Profile)'))}
       ${listRow('activity', t('Notes'), esc(u.notes || t('None')))}
     </div>`;
   const profileForm = `
@@ -953,6 +1282,14 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
       ${tile(t('Plan, 7 days'), s.planPct != null ? s.planPct + '%' : '–', 'cyan')}
       ${tile(t('Full range'), s.quality != null ? s.quality + '%' : '–', 'orange')}
     </div>
+    <button class="btn dark wide report-btn" id="report">${icon('print', 22)} ${t('Progress report (print or PDF)')}</button>
+
+    <h2 class="section-title">${t('How they feel')}</h2>
+    <section class="sheet feel">
+      ${flags.length ? `<div class="list">${flags.map((f) => `<div class="list-row flag-${f.level}">${icon(f.level === 'urgent' ? 'alert' : 'heart')}<span><b>${esc(f.why)}</b><small>${t(f.kind === 'unwell' ? 'They pressed “Stop, I feel unwell”.' : f.kind === 'effort' ? 'Consider easing the plan.' : 'Check in before their next workout.')}</small></span></div>`).join('')}</div>` : ''}
+      ${checks.length ? `<h3>${t('Pain after each workout')} <small>${t('(last {n})', { n: checks.length })}</small></h3>${painChart(checks)}` : `<p class="empty">${t('No pain checks yet. Patients rate pain and effort after each workout.')}</p>`}
+      ${lastCheck ? `<p class="hint">${t('Last check, {date}:', { date: fmtDate(lastCheck.date).toLowerCase() })} ${lastCheck.pain != null ? t('pain {n}/10 ({word})', { n: lastCheck.pain, word: enTh(painWord(lastCheck.pain)).toLowerCase() }) : t('no pain rating')}${lastCheck.effort ? t(' · felt {effort}', { effort: effortLabel(lastCheck.effort).toLowerCase() }) : ''}</p>` : ''}
+    </section>
 
     <div class="row between"><h2 class="section-title">${t('Profile')}</h2>${editing ? '' : `<button class="btn ghost" id="editProfile">${t('Edit')}</button>`}</div>
     ${editing ? profileForm : profileView}
@@ -991,6 +1328,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
     <button class="btn danger" id="del">${icon('trash', 20)} ${t('Remove patient')}</button>
   `, () => {
     $('#back').onclick = () => proApp(pid, from);
+    $('#report').onclick = () => reportScreen(pid, u.id, () => reopen(false));
     $('#photo').onchange = async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -1222,6 +1560,112 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
   });
 }
 
+// Pain and effort shown on history rows.
+const checkText = (x) => [
+  x.pain != null ? t(' · pain {n}/10', { n: x.pain }) : '',
+  x.effort ? ` · ${effortLabel(x.effort).toLowerCase()}` : '',
+  x.unwell && x.unwellReasons?.length ? ` · ${reasonText(x.unwellReasons)}` : '',
+].join('');
+
+// Pain 0-10 after each workout, oldest on the left. One bar per check;
+// bars at the "high" line or above are red, and the line is labelled.
+function painChart(points, { w = 320, h = 150 } = {}) {
+  const left = 22, right = 32, top = 12, bottom = 22;
+  const pw = w - left - right, ph = h - top - bottom;
+  const slot = pw / Math.max(points.length, 7);
+  const bw = Math.min(26, slot - 4);
+  const y = (v) => top + ph - (v / 10) * ph;
+  const day = (p) => new Date(p.date).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+  const bar = (p, i) => {
+    const x = left + i * slot + (slot - bw) / 2;
+    const v = Math.max(p.pain, 0.15);
+    const y0 = y(0), y1 = y(v), r = Math.min(4, (y0 - y1) / 2, bw / 2);
+    const d = `M${x},${y0}V${y1 + r}Q${x},${y1} ${x + r},${y1}H${x + bw - r}Q${x + bw},${y1} ${x + bw},${y1 + r}V${y0}Z`;
+    const label = `${day(p)} · ${t(exerciseName(p.exerciseId))}${t(' · pain {n}/10', { n: p.pain })}`;
+    return `<g class="pc-bar"><rect x="${left + i * slot}" y="${top}" width="${slot}" height="${ph}" fill="transparent"><title>${esc(label)}</title></rect>
+      <path d="${d}" class="${p.pain >= PAIN_HIGH ? 'hi' : ''}"><title>${esc(label)}</title></path></g>`;
+  };
+  const last = points[points.length - 1];
+  const lastX = left + (points.length - 1) * slot + slot / 2;
+  return `<figure class="pain-chart"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${t('Pain after each workout: {list} out of 10', { list: points.map((p) => p.pain).join(', ') })}">
+    ${[0, 5, 10].map((v) => `<line x1="${left}" x2="${w - right}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}
+    <line x1="${left}" x2="${w - right}" y1="${y(PAIN_HIGH)}" y2="${y(PAIN_HIGH)}" class="hi-line"/>
+    <text x="${w - 2}" y="${y(PAIN_HIGH) + 4}" text-anchor="end" class="hi-text">${t('High')}</text>
+    ${points.map(bar).join('')}
+    <text x="${lastX}" y="${y(last.pain) - 5}" text-anchor="middle" class="val">${last.pain}</text>
+    <text x="${left}" y="${h - 5}" class="axis">${day(points[0])}</text>
+    ${points.length > 1 ? `<text x="${w - right}" y="${h - 5}" text-anchor="end" class="axis">${day(last)}</text>` : ''}
+  </svg></figure>`;
+}
+
+// One-page progress report for a patient, made to print or save as a PDF.
+function reportScreen(pid, uidv, onBack, days = 30) {
+  redraw = () => reportScreen(pid, uidv, onBack, days);
+  const u = store.user(uidv);
+  if (!u) return onBack();
+  const pro = store.practitioner(u.practitionerId ?? pid);
+  const all = store.sessionsOf(u.id);
+  const r = reportData(u, all, days);
+  const fmt = (d) => new Date(d + 'T00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
+  const exRows = r.exercises.map((e) => {
+    const ex = EXERCISES[e.exerciseId];
+    const better = e.first != null && e.last != null && e.first !== e.last ? (ex.direction < 0 ? e.last < e.first : e.last > e.first) : null;
+    return `<tr><td>${esc(t(ex?.name ?? e.exerciseId))}</td><td>${e.completed}/${e.sessions}</td><td>${e.reps}</td>
+      <td>${e.reps + e.partials ? Math.round((e.reps / (e.reps + e.partials)) * 100) + '%' : '–'}</td>
+      <td>${e.target != null ? (ex?.direction < 0 ? '≤' : '≥') + e.target + '°' : '–'}</td>
+      <td>${e.avg != null ? e.avg + '°' : '–'}</td>
+      <td>${e.first != null ? `${e.first}° → ${e.last}°${better == null ? '' : better ? ` <span class="pill good">${t('better')}</span>` : ` <span class="pill warn">${t('less')}</span>`}` : '–'}</td></tr>`;
+  }).join('');
+  const effortTotal = Object.values(r.effort).reduce((a, b) => a + b, 0);
+  show(`
+    <header class="topbar no-print">
+      <button class="round" id="back" aria-label="Back">${icon('left')}</button>
+      <h1>${t('Progress report')}</h1>
+      <button class="round" id="print" aria-label="${t('Print or save as PDF')}">${icon('print')}</button>
+    </header>
+    <div class="seg no-print report-range" aria-label="${t('Period')}">
+      ${[30, 90].map((d) => `<button data-days="${d}" aria-pressed="${d === days}">${t('Last {n} days', { n: d })}</button>`).join('')}
+    </div>
+    <article class="report">
+      <header class="rp-head">
+        <img src="logo/wordmark.png" alt="MoveWell" class="rp-logo">
+        <div><h1>${t('Progress report')}</h1><small>${fmt(r.from)} – ${fmt(r.to)} ${t('({n} days)', { n: days })}</small></div>
+      </header>
+      <section class="rp-who">
+        <div><small>${t('Patient')}</small><b>${esc(u.name)}</b><span>${u.age ? t('{n} years', { n: esc(u.age) }) + ' · ' : ''}${t('Patient ID {code}', { code: esc(u.code) })}</span></div>
+        <div><small>${t('Practitioner')}</small><b>${esc(pro?.name ?? '–')}</b><span>${esc([pro?.role, pro?.clinic].filter(Boolean).join(' · ') || ' ')}</span></div>
+      </section>
+      <section class="rp-tiles">
+        ${[['Workouts done', r.workouts], ['Plan followed', r.plan != null ? r.plan + '%' : '–'], ['Active days', `${r.activeDays}/${days}`],
+          ['Reps', r.reps], ['Full-range reps', r.quality != null ? r.quality + '%' : '–'], ['Streak now / best', t('{a} / {b} days', { a: r.streak.current, b: r.streak.best })]]
+          .map(([k, v]) => `<div><small>${t(k)}</small><b>${v}</b></div>`).join('')}
+      </section>
+      <h2>${t('Exercises')}</h2>
+      ${exRows ? `<table class="rp-table"><thead><tr>${['Exercise', 'Finished', 'Reps', 'Full range', 'Target', 'Avg best', 'First → last'].map((h) => `<th>${t(h)}</th>`).join('')}</tr></thead><tbody>${exRows}</tbody></table>`
+        : `<p class="empty">${t('No workouts in this period.')}</p>`}
+      <div class="rp-cols">
+        <section><h2>${t('Pain after workouts')}</h2>
+          ${r.pain.length ? painChart(r.pain.slice(-30), { w: 360, h: 150 }) + `<p class="hint">${tn(r.pain.length, 'Average {avg}/10 over {n} check. 0 = no pain, 10 = worst pain.', 'Average {avg}/10 over {n} checks. 0 = no pain, 10 = worst pain.', { avg: r.painAvg })}</p>` : `<p class="empty">${t('No pain checks in this period.')}</p>`}
+        </section>
+        <section><h2>${t('How hard it felt')}</h2>
+          ${effortTotal ? `<div class="rp-effort">${EFFORT.map((e) => `<div><span>${enTh(e)}</span><i style="--w:${Math.round((r.effort[e.id] / effortTotal) * 100)}%"></i><b>${r.effort[e.id]}</b></div>`).join('')}</div>` : `<p class="empty">${t('No effort ratings in this period.')}</p>`}
+        </section>
+      </div>
+      <h2>${t('Safety')}</h2>
+      ${r.unwell.length ? `<ul class="rp-list">${r.unwell.map((x) => `<li><b>${new Date(x.date).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}</b> ${t('Felt unwell during {ex}', { ex: esc(t(exerciseName(x.exerciseId))) })}${x.unwellReasons?.length ? ` (${esc(reasonText(x.unwellReasons))})` : ''}</li>`).join('')}</ul>`
+        : `<p>${t('No “I feel unwell” stops.')}</p>`}
+      <p class="hint">${tn(r.stopped, '{n} workout stopped early.', '{n} workouts stopped early.')}</p>
+      ${u.notes ? `<h2>${t('Notes')}</h2><p>${esc(u.notes)}</p>` : ''}
+      <footer class="rp-foot">${t('Made with MoveWell on {date}. Angles are measured by the phone camera and are a guide, not a clinical measurement.', { date: new Date().toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) })}</footer>
+    </article>
+    <button class="btn dark big wide no-print" id="print2">${icon('print', 22)} ${t('Print or save as PDF')}</button>
+  `, () => {
+    $('#back').onclick = onBack;
+    $('#print').onclick = $('#print2').onclick = () => window.print();
+    $$('[data-days]').forEach((b) => (b.onclick = () => reportScreen(pid, uidv, onBack, Number(b.dataset.days))));
+  });
+}
+
 // ---------- user ----------
 
 const USER_TABS = [
@@ -1234,6 +1678,7 @@ const USER_TABS = [
 function userApp(uidv, tab = 'home') {
   const u = store.user(uidv);
   if (!u) return roleScreen();
+  nextRefresh = () => userApp(uidv, tab);
   redraw = () => userApp(uidv, tab);
   const go = (to) => userApp(uidv, to);
   const s = userStats(u.id);
@@ -1241,6 +1686,7 @@ function userApp(uidv, tab = 'home') {
   const doneToday = (item) => s.sessions.some((x) => x.programItemId === item.id && x.completed && isToday(x.date));
   const appts = store.appointmentsOf(u.id);
   const nextAppt = upcoming(appts)[0];
+  scheduleReminder(u);
 
   if (tab === 'calendar') {
     return show(`
@@ -1254,7 +1700,7 @@ function userApp(uidv, tab = 'home') {
     const rows = s.sessions.slice(0, 20).map((x) => listRow(
       'activity',
       `${esc(t(exerciseName(x.exerciseId)))}${x.completed ? '' : ` <span class="pill warn">${t('Stopped')}</span>`}`,
-      t('{date} · {n} reps · {min}', { date: fmtDate(x.date), n: x.reps, min: minutes(x.durationSec) }),
+      t('{date} · {n} reps · {min}', { date: fmtDate(x.date), n: x.reps, min: minutes(x.durationSec) }) + (x.pain != null ? t(' · pain {n}/10', { n: x.pain }) : '') + (x.unwell ? t(' · felt unwell') : ''),
     )).join('');
     return show(`
       <header class="topbar"><span class="round-spacer"></span><h1>${t('Progress')}</h1><span class="round-spacer"></span></header>
@@ -1287,7 +1733,11 @@ function userApp(uidv, tab = 'home') {
         ${listRow('trophy', t('Practitioner'), esc(pro?.name ?? t('Not linked yet. Give them your patient ID {code}.', { code: u.code })))}
         ${listRow(voice.enabled ? 'volume' : 'mute', 'Sound · เสียงพูด', soundSummary(), 'data-coach')}
         ${listRow(voice.subtitles === 'off' ? 'nocap' : 'caption', 'Subtitles · คำบรรยาย', subSummary(), 'data-coach')}
+        ${listRow('bell', 'Daily reminder · เตือนทุกวัน', reminderText(u), 'id="remRow"')}
+        ${textRow()}
         ${installRow()}
+        ${syncRow(Boolean(u.authUid))}
+        ${authOnline && !u.authUid && u.username ? listRow('upload', 'Use on any phone · ใช้ได้ทุกเครื่อง', 'Save your account online · บันทึกบัญชีออนไลน์', 'id="moveOnline"') : ''}
         ${listRow('logout', t('Sign out'), t('Return to the start screen'), 'id="out"')}
       </div>
       ${tabbar(USER_TABS, 'profile')}
@@ -1302,7 +1752,10 @@ function userApp(uidv, tab = 'home') {
         rows[1].querySelector('small').textContent = subSummary();
       })));
       bindInstall();
-      $('#out').onclick = () => { signOut(); roleScreen(); };
+      bindTextSize();
+      $('#remRow').onclick = () => reminderSheet(u, () => ($('#remRow small').textContent = reminderText(store.user(u.id))));
+      if ($('#moveOnline')) $('#moveOnline').onclick = () => moveOnlineScreen(u, '', true);
+      $('#out').onclick = () => { scheduleReminder(null); roleScreen(); };
     });
   }
 
@@ -1324,7 +1777,7 @@ function userApp(uidv, tab = 'home') {
   });
   if (cards.length % 2) {
     cards.push(`<div class="card pink tall tip-card"><span class="pill">${t('Tip')}</span><strong>${t('Stay safe')}</strong>
-      <small>${t('Keep a sturdy chair within reach. Stop if you feel pain or dizzy.')}</small></div>`);
+      <small>${t('Keep a sturdy chair within reach. Stop if you feel pain or dizzy: tap the red “I feel unwell” button.')}</small></div>`);
   }
 
   // The next 6 days that have exercises or a check-up.
@@ -1457,15 +1910,22 @@ function exerciseScreen(uidv, item) {
             <div><b id="form" class="form-ind" aria-hidden="true"></b><small id="formLabel">${t('Form')}</small></div>
             <div><b>${ex.direction < 0 ? '≤' : '≥'}${target}°</b><small>${t('Target')}</small></div>
           </div>
-          <button class="btn ghost on-dark" id="flip">${icon('flip', 22)} ${t('Switch camera')}</button>
+          <div class="s-actions">
+            <button class="round-btn" id="flip" aria-label="${t('Switch camera')}">${icon('flip', 26)}</button>
+            <button class="btn unwell" data-unwell>${icon('alert', 24)}<span>Stop, I feel unwell<small>หยุด ไม่สบาย</small></span></button>
+          </div>
         </div>
         <div class="overlay" id="status"><span class="spinner" aria-hidden="true"></span><p>${t('Starting camera…')}</p></div>
         <div class="overlay rest" id="rest" hidden>
-          <p>${t('Set complete. Rest.')}</p>
+          <p>Set complete. Rest. · พักก่อน</p>
           <div class="rest-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" class="ring-bg"></circle>
             <circle cx="50" cy="50" r="44" class="ring-fg" id="restRing" stroke-dasharray="${ringLen}" stroke-dashoffset="0"></circle></svg>
             <b id="restLeft">${REST_SECONDS}</b></div>
-          <button class="btn primary big" id="skipRest">${t('Start next set')}</button>
+          <p class="rest-tip">Sit down if you need to. Breathe slowly. Have a sip of water.<small>นั่งพักได้ หายใจช้าๆ จิบน้ำ</small></p>
+          <div class="rest-btns">
+            <button class="btn ghost on-dark" id="moreRest">${icon('plus', 20)} ${t('30 s more rest')}</button>
+            <button class="btn primary big" id="skipRest">${t('Start next set')}</button>
+          </div>
         </div>
         <div class="rep-burst" id="burst" aria-hidden="true"></div>
       </div>
@@ -1606,25 +2066,36 @@ function exerciseScreen(uidv, item) {
   const completeSet = () => {
     if (set >= item.sets) return finish(true);
     resting = true;
+    $('.session').classList.add('resting');
     haptic([60, 80, 60]);
     if (voice.enabled) chime('set');
     say('setDone', { n: set }, { urgent: true });
-    let left = REST_SECONDS;
+    restLeft = REST_SECONDS;
+    restTotal = REST_SECONDS;
     $('#rest').hidden = false;
-    $('#restLeft').textContent = left;
+    $('#restLeft').textContent = restLeft;
     $('#restRing').style.strokeDashoffset = 0;
     restTimer = setInterval(() => {
-      left--;
-      $('#restLeft').textContent = left;
-      $('#restRing').style.strokeDashoffset = ringLen * (1 - left / REST_SECONDS);
-      if (left === 5) say('getReady', {}, { urgent: true });
-      if (left <= 0) nextSet();
+      restLeft--;
+      $('#restLeft').textContent = restLeft;
+      $('#restRing').style.strokeDashoffset = ringLen * (1 - restLeft / restTotal);
+      if (restTotal - restLeft === 4) say('restBreathe');
+      if (restLeft === 5) say('getReady', {}, { urgent: true });
+      if (restLeft <= 0) nextSet();
     }, 1000);
+  };
+  let restLeft = 0, restTotal = REST_SECONDS;
+  const moreRest = () => {
+    restLeft += 30;
+    restTotal = Math.max(restTotal, restLeft);
+    $('#restLeft').textContent = restLeft;
+    $('#restRing').style.strokeDashoffset = ringLen * (1 - restLeft / restTotal);
   };
 
   const nextSet = () => {
     clearInterval(restTimer);
     $('#rest').hidden = true;
+    $('.session').classList.remove('resting');
     set++;
     counter = RepCounter.forExercise(ex, target, item.level, item.custom);
     showReps();
@@ -1633,7 +2104,7 @@ function exerciseScreen(uidv, item) {
     say('setStart', (lang) => ({ n: set, cue: phrase(lang, cueKey('waiting')) }), { urgent: true });
   };
 
-  const finish = (completed) => {
+  const finish = (completed, { unwell = false } = {}) => {
     if (finished) return;
     finished = true;
     const best = extremes.length ? (ex.direction < 0 ? Math.min(...extremes) : Math.max(...extremes)) : null;
@@ -1653,18 +2124,25 @@ function exerciseScreen(uidv, item) {
       durationSec: Math.round((Date.now() - t0) / 1000),
       completed,
     };
-    if (completed || totalReps > 0) store.addSession(result);
+    if (unwell) Object.assign(result, { unwell: true, unwellReasons: [] });
+    // Unwell stops are always saved so the practitioner sees them.
+    const saved = completed || totalReps > 0 || unwell ? store.addSession(result) : null;
     // Stop the camera but let the closing words play.
     stopAll();
     clearInterval(restTimer);
     clearInterval(clockTimer);
     cleanup = null;
+    if (unwell) {
+      haptic([200]);
+      sayLines(['unwell']);
+      return unwellScreen(uidv, ex, saved);
+    }
     if (completed) {
       haptic([80, 60, 80, 60, 160]);
       if (voice.enabled) chime('done');
-      say('finished', {}, { urgent: true });
     }
-    summaryScreen(uidv, ex, result);
+    if (saved) sayLines(completed ? ['finished', 'painAsk'] : ['painAsk']);
+    summaryScreen(uidv, ex, saved ?? result);
   };
 
   const begin = async () => {
@@ -1719,6 +2197,8 @@ function exerciseScreen(uidv, item) {
     finish(false);
   };
   $('#skipRest').onclick = nextSet;
+  $('#moreRest').onclick = moreRest;
+  $$('[data-unwell]').forEach((b) => (b.onclick = () => finish(false, { unwell: true })));
   $('#mute').onclick = () => coachSheet(refreshCoach);
   $('#flip').onclick = () => {
     stopAll();
@@ -1729,9 +2209,54 @@ function exerciseScreen(uidv, item) {
   begin();
 }
 
+// Speaks several phrases one after another, cutting off anything playing.
+function sayLines(keys) {
+  const lang = voice.speakLang?.();
+  if (!lang) return;
+  voice.say(keys.map((k) => phrase(lang, k)), { urgent: true }, lang);
+}
+
+// The quick check after each workout: pain 0-10 and how hard it felt.
+// Saved on the session so the practitioner sees it.
+function painCheck(r) {
+  return `<section class="sheet check" id="check">
+    <h2>How do you feel now?<small>ตอนนี้รู้สึกอย่างไร</small></h2>
+    <h3>Pain · ความเจ็บปวด</h3>
+    <div class="pain-scale" role="radiogroup" aria-label="Pain from 0, no pain, to 10, worst pain">${[...Array(11)].map((_, n) =>
+      `<button role="radio" data-pain="${n}" style="--h:${130 - n * 13}" aria-checked="${r.pain === n}" class="${r.pain === n ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div class="pain-ends"><small>No pain<br>ไม่เจ็บ</small><small>Worst pain<br>เจ็บมากที่สุด</small></div>
+    <p class="pain-word" id="painWord">${r.pain != null ? `${r.pain}: ${painWord(r.pain).en} · ${painWord(r.pain).th}` : ''}</p>
+    <p class="note warn" id="painAdvice" ${r.pain >= PAIN_HIGH ? '' : 'hidden'}>That is a lot of pain. Rest now, and talk to your practitioner before your next workout. · พักก่อน แล้วแจ้งผู้ดูแลก่อนออกกำลังกายครั้งต่อไป</p>
+    <h3>How hard was it? · หนักแค่ไหน</h3>
+    <div class="choice4" role="radiogroup">${EFFORT.map((e) =>
+      `<button role="radio" data-effort="${e.id}" aria-checked="${r.effort === e.id}" class="${r.effort === e.id ? 'on' : ''}"><b>${e.en}</b><small>${e.th}</small></button>`).join('')}</div>
+    <p class="ok" id="checkOk" role="status">${r.pain != null || r.effort ? 'Saved. Your practitioner will see this. · บันทึกแล้ว' : ''}</p>
+  </section>`;
+}
+function bindPainCheck(r) {
+  const saved = () => ($('#checkOk').textContent = 'Saved. Your practitioner will see this. · บันทึกแล้ว');
+  $$('[data-pain]').forEach((b) => (b.onclick = () => {
+    const n = Number(b.dataset.pain);
+    store.updateSession(r.id, { pain: n });
+    $$('[data-pain]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+    $('#painWord').textContent = `${n}: ${painWord(n).en} · ${painWord(n).th}`;
+    $('#painAdvice').hidden = n < PAIN_HIGH;
+    saved();
+  }));
+  $$('[data-effort]').forEach((b) => (b.onclick = () => {
+    store.updateSession(r.id, { effort: b.dataset.effort });
+    $$('[data-effort]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+    saved();
+  }));
+}
+
 function summaryScreen(uidv, ex, r) {
-  redraw = () => summaryScreen(uidv, ex, r);
+  // Read the session again so pain and effort picked on this screen stay picked.
+  redraw = () => summaryScreen(uidv, ex, (r.id && store.sessionsOf(uidv).find((x) => x.id === r.id)) || r);
   const quality = r.reps + r.partials ? Math.round((r.reps / (r.reps + r.partials)) * 100) : 0;
+  const u = store.user(uidv);
+  const doneIds = store.sessionsOf(uidv).filter((x) => x.completed && isToday(x.date)).map((x) => x.programItemId);
+  const more = itemsOn(u?.program ?? [], new Date()).some((it) => !doneIds.includes(it.id));
   show(`
     <section class="hero ${r.completed ? 'green' : 'orange'} summary-hero">
       <div class="blobs" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -1745,11 +2270,55 @@ function summaryScreen(uidv, ex, r) {
       ${tile(t('Full-range reps'), quality + '%', 'orange')}
       ${tile(t('Time'), minutes(r.durationSec), 'purple')}
     </div>
+    ${r.id ? painCheck(r) : ''}
+    ${more ? `<p class="note">${icon('heart', 22)} <span>Rest for a minute before your next exercise. · พักสักครู่ก่อนท่าต่อไป</span></p>` : ''}
     <button class="btn dark big wide" id="home">${t('Back to my plan')}</button>
   `, () => {
     $('#home').onclick = () => userApp(uidv);
+    if (r.id) bindPainCheck(r);
     if (r.completed) confetti(document.body);
     countUp($$('.tiles b'));
+  });
+}
+
+// After "Stop, I feel unwell": calm instructions, emergency number,
+// a quick "what do you feel" and a note that the practitioner will see it.
+function unwellScreen(uidv, ex, saved) {
+  redraw = () => unwellScreen(uidv, ex, (saved?.id && store.sessionsOf(uidv).find((x) => x.id === saved.id)) || saved);
+  const u = store.user(uidv);
+  const pro = store.practitioner(u?.practitionerId);
+  const reasons = new Set(saved?.unwellReasons ?? []);
+  show(`
+    <section class="hero orange unwell-hero">
+      <h1>Stop and rest<small>หยุดพักก่อน</small></h1>
+      <p>You did the right thing by stopping. · หยุดถูกแล้วครับ</p>
+    </section>
+    <ol class="steps calm">
+      <li><b>Sit down</b> on a chair or bed. · นั่งลงบนเก้าอี้หรือเตียง</li>
+      <li><b>Breathe slowly</b> and rest for a few minutes. · หายใจช้าๆ พักสักครู่</li>
+      <li><b>No more exercise today.</b> · วันนี้ไม่ต้องออกกำลังกายต่อ</li>
+    </ol>
+    <section class="card emergency">
+      <strong>${icon('alert', 26)} Chest pain, hard to breathe, or feel faint?</strong>
+      <small>เจ็บหน้าอก หายใจลำบาก หรือจะเป็นลม โทรเรียกรถพยาบาลทันที</small>
+      <a class="btn sos big wide" href="tel:${EMERGENCY_NUMBER}">${icon('phone', 24)} Call ${EMERGENCY_NUMBER} now · โทร ${EMERGENCY_NUMBER}</a>
+    </section>
+    ${pro?.phone ? `<a class="btn ghost big wide" href="tel:${esc(pro.phone.replace(/[^\d+]/g, ''))}">${icon('phone', 22)} ${t('Call {name}, your practitioner', { name: esc(firstName(pro.name)) })}</a>` : ''}
+    ${saved ? `<section class="sheet check">
+      <h3>What do you feel? · รู้สึกอย่างไร</h3>
+      <div class="chips">${UNWELL_REASONS.map((r) => `<button class="chip ${reasons.has(r.id) ? 'on' : ''}" aria-pressed="${reasons.has(r.id)}" data-reason="${r.id}">${r.en}<small>${r.th}</small></button>`).join('')}</div>
+      <p class="hint">${pro ? `${esc(firstName(pro.name))} will see this on their dashboard.` : 'Your practitioner will see this.'} · ผู้ดูแลจะเห็นข้อมูลนี้</p>
+    </section>` : ''}
+    <button class="btn dark big wide" id="home">I'm resting now · กลับหน้าหลัก</button>
+  `, () => {
+    $('#home').onclick = () => userApp(uidv);
+    $$('[data-reason]').forEach((b) => (b.onclick = () => {
+      const id = b.dataset.reason;
+      reasons.has(id) ? reasons.delete(id) : reasons.add(id);
+      b.classList.toggle('on', reasons.has(id));
+      b.setAttribute('aria-pressed', reasons.has(id));
+      store.updateSession(saved.id, { unwellReasons: [...reasons] });
+    }));
   });
 }
 
@@ -1844,6 +2413,20 @@ const who = store.current;
 if (who?.role === 'pro' && store.practitioner(who.id)) proApp(who.id);
 else if (who?.role === 'user' && store.user(who.id)) userApp(who.id);
 else roleScreen();
+// Online accounts: pick up syncing again, or ask to sign in if that ended.
+resumeSync(store.current).then((ok) => { if (!ok) roleScreen(); });
+
+// Changes from another phone: redraw screens that only show information,
+// unless the person is typing or has a card open.
+onRemoteChange(() => {
+  if (!refreshView || sheetEl || app.querySelector('.session')) return;
+  const el = document.activeElement;
+  if (el && app.contains(el) && /INPUT|TEXTAREA|SELECT/.test(el.tagName)) return;
+  const y = window.scrollY;
+  navDir = 'none';
+  refreshView();
+  window.scrollTo(0, y);
+});
 
 // Fade out the launch screen once the first screen is drawn.
 const splash = document.getElementById('splash');

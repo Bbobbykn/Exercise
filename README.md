@@ -64,6 +64,15 @@ For sit-to-stand the minimum time applies to the way up, so it is halved. With *
 
 **Sound and subtitles** are chosen separately (Profile, the exercise page, or the speaker button during a session): Sound None / English / Thai and Subtitles None / English / Thai, saved on the phone (js/settings.js). **Thai voice coach** (default): every cue above is spoken in short, casual Thai the way a trainer talks (js/phrases.js), for example "ยืนตรงก่อนครับ", "ลงอีกนิด", "นั่งลงอีก", "ค้างไว้", and rep counts. The voice is a recorded natural male voice (Thai: Niwat, English: Andrew, Microsoft neural voices), one small MP3 per line in audio/, played through Web Audio and preloaded when the exercise starts. After changing a phrase, run `pip install edge-tts` then `node tools/make-voice.mjs` to record the new lines (a test fails if any line has no clip). Step coaching: if a rep stalls part way for 3 seconds the coach says "go a little lower" / "stand up a little more", and if they stay at the top or bottom it says "stand up tall" / "sit down a little more"; after each sit-to-stand rep it says "now sit down slowly". If a clip can't load, the phone's own speech says the line instead.
 
+**Wellbeing and safety** (js/care.js)
+- After each workout patients rate pain 0-10 and how hard it felt (Easy / Just right / Hard / Too hard). Pain 6 or more shows advice to rest and talk to their practitioner.
+- A big red "Stop, I feel unwell · หยุด ไม่สบาย" button is always on the session screen (also during rests). It stops at once, saves the stop, and shows calm steps, a "Call 1669" emergency button, a call button for the practitioner (if their phone is set) and a "What do you feel?" choice (dizzy, pain, short of breath, chest pain, very tired, something else).
+- Rests between sets suggest sitting down and breathing slowly, with "30 s more rest". After an exercise with more left today, patients are told to rest a minute first.
+- Practitioners see unwell stops, high pain (6+), pain going up three times in a row and "too hard" at the top of "Needs your attention", plus a pain chart, the flags and the last check on each patient's page.
+- Daily reminder (patient Profile): a time of day. MoveWell sends a notification while it is open or in the background; "Add to calendar" downloads a daily calendar event with an alarm, which works even when the app is closed (and is the only option on iPhone until MoveWell is added to the Home Screen). Real push reminders need the online server.
+- Progress report (patient page): one A4 page for the last 30 or 90 days with workouts, plan followed, active days, reps, full-range %, streaks, each exercise's angles (first to last), the pain chart, effort, unwell stops and notes. "Print or save as PDF" uses the phone's print screen.
+- Text size (Profile, both roles): Normal, Large or Extra large, saved on the phone.
+
 ## How it works
 
 - Plain HTML, CSS and JavaScript modules. No build step.
@@ -109,11 +118,32 @@ On a computer: `npx serve .` (or `python3 -m http.server`) and open `http://loca
 - **Sign in** with username + password. **Forgot password** sends a reset link to the patient's email.
 - Rules and hashing: `js/accounts.js`. Sign up / sign in / reset: `js/auth.js`.
 - **Two modes.** With `js/firebase-config.js` left as `null`, accounts stay on this phone (salted SHA-256 hashes) and forgot password asks the practitioner, who can use *Set a new password* on the patient's page. To go online, create a Firebase project, turn on Authentication > Email/Password, create a Firestore database, publish `firestore.rules`, add `bbobbykn.github.io` under Authentication > Settings > Authorized domains, then paste the web config into `js/firebase-config.js`. Firebase then holds the accounts and sends the reset emails.
-- Plans, workouts and check-ups are still stored per phone; syncing them across phones is the next step.
+
+## Online accounts and sync
+
+With a Firebase config in `js/firebase-config.js`, practitioners and patients use the same data from any phone or computer. With `null`, everything stays on one phone, as before.
+
+- **Practitioners** create an account with name, email and password (6+), sign in with email + password on any device, and get a *Forgot password?* email. Accounts made earlier on a phone (name + PIN, including the demo) still sign in with name + PIN in the same boxes, but stay on that phone.
+- **Moving a phone's data online.** When an online practitioner signs in on a phone that has patients under a name + PIN account, the app offers *Bring your patients online* (enter that name and PIN). Patients, plans, check-ups and workout history move to the online account. It is also on Profile > *Move patients online*. A patient whose account is on one phone is offered *Use MoveWell on any phone* when they sign in (or Profile > *Use on any phone*): they confirm their email (and choose a 6+ character password if they used their 4-digit ID), and their record goes online. Older `<name>@gmail.com` usernames then sign in with their real email.
+- **What syncs** (`js/sync.js`): patient profile and photo, plan, check-ups, workouts, and the practitioner's profile. Changes are sent a moment after they are made, and other phones get them through live listeners; screens that only show information (home, progress, profile) redraw by themselves. Offline, the phone keeps working from its own copy and Firestore sends queued changes when the internet is back (Profile shows *Online account: Saved online / Saving / No internet*).
+- **Add by patient ID** works across phones: the practitioner types the 4-digit ID and the patient joins their list, if they have no practitioner yet. A patient who signs up with the ID their practitioner gave them joins the record the practitioner made.
+- **Security** (`firestore.rules`): a practitioner reads and writes only patients linked to them; a patient only their own record and workouts; nobody can list records, usernames or patient IDs. A practitioner can't take another practitioner's patient or change who owns a record; a patient can't change their practitioner. Removing a patient who has their own account only unlinks them.
+- **Layout** (`js/cloudmap.js`): `practitioners/{uid}`, `patients/{recordId}` (with `pro` and `owner`), `patients/{recordId}/sessions/{id}`, `patientIds/{ID}`, `usernames/{name}`. Passwords and PINs never leave the phone.
+- **Tests:** `tests/cloudmap.test.mjs` runs with the others. `tests/rules.emulator.mjs` (security rules) and `tests/sync.browser.mjs` (three phones: move data online, sign in on a new phone, patient sign-up with ID, plan changes both ways, a workout done offline, another practitioner blocked, demo still working) need the Firebase emulators; see the top of each file.
+
+### Turning it on (Firebase, free plan)
+
+1. Go to console.firebase.google.com and create a project (Analytics can be off).
+2. Build > Authentication > Get started > Email/Password > Enable > Save.
+3. Build > Firestore Database > Create database > pick a location near your patients > Start in production mode.
+4. In Firestore > Rules, replace everything with `firestore.rules` from this repo and Publish.
+5. Authentication > Settings > Authorized domains: add `bbobbykn.github.io`.
+6. Project settings (gear) > General > Your apps > Web (`</>`), register "MoveWell", and copy the `firebaseConfig` values into `js/firebase-config.js`. These values are meant to be public; the rules protect the data.
 
 ## Known limits
 
-- Plans and workouts are stored per phone (see above). Patient accounts can go online with Firebase (see Patient accounts).
+- Online sync needs the Firebase setup above; until then everything is stored per phone.
+- A practitioner-made patient ID is 4 digits, so someone who guesses an unused ID could sign up with it before the real patient. The practitioner would then see a username they don't recognise on that patient's page; longer IDs or a one-time invite code would close this.
 - Online mode lets anyone who knows a username look up its email (needed to sign in by username without a paid server function).
 - Angles are 2D from one camera, so accuracy is best side-on with the whole body in view and good lighting.
 - Thresholds (start/standing angles, trunk lean) are sensible defaults and should be checked by a practitioner with real users.
