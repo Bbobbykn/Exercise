@@ -1,15 +1,15 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211e';
-import { mountCalendar } from './calendar.js?v=20261211e';
-import { parseVideo, videoEmbed } from './video.js?v=20261211e';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211e';
-import { store, cleanAge } from './store.js?v=20261211e';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211e';
-import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211e';
-import { Voice } from './voice.js?v=20261211e';
-import { phrase } from './phrases.js?v=20261211e';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211e';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211e';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211e';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261211f';
+import { mountCalendar } from './calendar.js?v=20261211f';
+import { parseVideo, videoEmbed } from './video.js?v=20261211f';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261211f';
+import { store, cleanAge } from './store.js?v=20261211f';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261211f';
+import { online as authOnline, signUp, signIn, sendReset, signOut, findOnlinePatient, maskEmail } from './auth.js?v=20261211f';
+import { Voice } from './voice.js?v=20261211f';
+import { phrase } from './phrases.js?v=20261211f';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261211f';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261211f';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261211f';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -191,8 +191,8 @@ const FIGURES = {
   marching: `<circle cx="52" cy="16" r="11"/><path d="M52 28v44M52 40 40 62M52 40l18 18M52 72l2 26v24h12M52 72h28v28"/>`,
   armRaise: `<circle cx="46" cy="30" r="11"/><path d="M46 42v42M46 48l20-34M46 48l6 28M46 84v38M46 84l-2 38"/>`,
 };
-// Exercises that have one of Bobby's illustrations use it instead of the line drawing.
-const ART = { marching: 'march' };
+// Every exercise uses Bobby's illustration (art/ex-*.webp); the line drawings stay as a fallback.
+const ART = Object.fromEntries(['squat', 'sitToStand', 'kneeExtension', 'kneeCurl', 'hipAbduction', 'heelRaise', 'marching', 'armRaise'].map((k) => [k, `ex-${k}`]));
 const figure = (id, cls = '') => ART[id]
   ? `<img class="figure art ${cls}" src="art/${ART[id]}.webp" alt="" aria-hidden="true">`
   : `<svg class="figure ${cls}" viewBox="0 0 110 130" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FIGURES[id] ?? ''}</svg>`;

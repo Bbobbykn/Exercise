@@ -699,3 +699,12 @@ body::before {
 /* White start card so the logo stands out */
 .hero.white { background: #fff; box-shadow: 0 14px 34px -20px rgba(30, 64, 175, 0.45); }
 .hero.white p { color: #334155; }
+
+/* Exercise illustrations (full colour) */
+img.figure { object-fit: contain; object-position: 50% 100%; }
+.plan-card .card-figure.art { width: 104px; height: 118px; right: -2px; bottom: 58px; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.12)); }
+.plan-card > :not(.card-figure) { position: relative; z-index: 1; }
+img.hero-figure { position: absolute; right: 5%; bottom: 10%; height: 76%; max-height: 76%; width: auto; max-width: 58%; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.15)); }
+.detail-title { z-index: 1; }
+.thumb img.figure { width: 84px; height: 84px; }
+img.figure.mini { width: 60px; height: 64px; }
