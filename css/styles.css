@@ -211,6 +211,26 @@ img.figure, img.card-figure { object-fit: contain; object-position: 50% 100%; }
 
 /* Plan editor */
 .prog-item { gap: 10px; }
+/* Plan accordion: each exercise folds to one row and slides open */
+.prog-item.acc { gap: 0; padding-top: 10px; padding-bottom: 10px; }
+.acc-head {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px 0; border: 0; background: none; text-align: left; min-height: 64px;
+}
+.acc-num { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 999px; background: rgba(255, 255, 255, 0.7); font-weight: 600; font-size: 0.95rem; }
+.acc-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.acc-title b { font-size: 1.15rem; }
+.acc-title small { color: rgba(17, 17, 20, 0.72); font-size: 0.88rem; line-height: 1.3; }
+.acc-chev { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 999px; background: rgba(255, 255, 255, 0.7); transition: transform 0.3s cubic-bezier(0.3, 1.2, 0.5, 1); transform: rotate(90deg); }
+.acc.open .acc-chev { transform: rotate(-90deg); }
+.acc-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.acc.open .acc-body { grid-template-rows: 1fr; }
+.acc-inner { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.acc.open .acc-inner { padding-top: 10px; }
+.acc .acc-inner > * { opacity: 0; transition: opacity 0.2s; }
+.acc.open .acc-inner > * { opacity: 1; transition: opacity 0.3s 0.08s; }
+.plan-head .section-title { display: flex; align-items: center; gap: 10px; }
+.count-pill { font-size: 0.85rem; font-weight: 600; background: var(--ink); color: #fff; border-radius: 999px; padding: 4px 10px; }
+.plan-head + .hint { margin-top: -6px; }
 .prog-top { display: flex; gap: 12px; align-items: flex-end; }
 .prog-top label { flex: 1; }
 .figure.mini { width: 54px; height: 64px; color: rgba(255, 255, 255, 0.95); flex: none; }
