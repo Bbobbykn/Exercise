@@ -1,21 +1,21 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261212langtop';
-import { mountCalendar } from './calendar.js?v=20261212langtop';
-import { parseVideo, videoEmbed } from './video.js?v=20261212langtop';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212langtop';
-import { store, cleanAge } from './store.js?v=20261212langtop';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212langtop';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261212contact';
+import { mountCalendar } from './calendar.js?v=20261212contact';
+import { parseVideo, videoEmbed } from './video.js?v=20261212contact';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212contact';
+import { store, cleanAge } from './store.js?v=20261212contact';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212contact';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261212langtop';
-import { onRemoteChange, syncStatus } from './sync.js?v=20261212langtop';
-import { Voice } from './voice.js?v=20261212langtop';
-import { phrase } from './phrases.js?v=20261212langtop';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212langtop';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212langtop';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212langtop';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212langtop';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212langtop';
+} from './auth.js?v=20261212contact';
+import { onRemoteChange, syncStatus } from './sync.js?v=20261212contact';
+import { Voice } from './voice.js?v=20261212contact';
+import { phrase } from './phrases.js?v=20261212contact';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212contact';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212contact';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212contact';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212contact';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212contact';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -530,6 +530,14 @@ const companyCard = () => {
     </section>`;
 };
 
+// Small plain-text contact line at the bottom of the start and sign-in
+// screens, for visitors curious about who makes MoveWell.
+const contactFooter = () =>
+  `<footer class="site-contact">
+    <p>${t('MoveWell is made by')} <b>${COMPANY.name}</b> · ${COMPANY.place}</p>
+    <p><a href="tel:${COMPANY.tel}">${COMPANY.telShow}</a> · <a href="mailto:${COMPANY.mail}">${COMPANY.mail}</a></p>
+  </footer>`;
+
 // Bobby's MoveWell practitioner team illustration, one person per image.
 const proArt = (name, cls = '') => `<img class="pro-art ${cls}" src="art/pro-${name}.webp" alt="" aria-hidden="true">`;
 const brandRow = () =>
@@ -561,6 +569,7 @@ function roleScreen() {
       </button>
     </div>
     <div class="list install-list">${installRow()}</div>
+    ${contactFooter()}
   `, () => {
     bindInstall();
     $('[data-role=user]').onclick = () => userLogin();
@@ -599,6 +608,7 @@ function userLogin(notice = '') {
       <small>Create your own username and password. · สร้างบัญชีของคุณเอง</small>
       <button class="btn dark" id="signup">Create account · สมัครสมาชิก</button>
     </div>
+    ${contactFooter()}
   `, () => {
     $('#back').onclick = roleScreen;
     bindPeek();
@@ -863,6 +873,7 @@ function proLogin(creating, notice = '') {
     </form>
     ${cloud && !creating ? `<button class="link center-link" id="forgot">${t('Forgot password?')}</button>` : ''}
     <button class="link" id="toggle">${t(creating ? 'I already have an account' : 'Create a new account')}</button>
+    ${contactFooter()}
   `, () => {
     $('#back').onclick = roleScreen;
     $('#toggle').onclick = () => proLogin(!creating);

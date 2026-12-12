@@ -941,3 +941,9 @@ body.in-session .lang, body.signed-in .lang { display: none; }
 .lang-opts button[aria-checked="true"] { border-color: var(--ink); background: #ece7ff; box-shadow: 0 0 0 3px #b3a4f4 inset; }
 .lang-opts button .ic { margin-left: auto; }
 .lang-opts .flag-dot { width: 40px; height: 40px; }
+
+/* Plain company contact under the start and sign-in screens: no card, small grey text. */
+.site-contact { margin: 28px 0 8px; text-align: center; color: #8a8f98; font-size: 0.78rem; line-height: 1.6; }
+.site-contact p { margin: 0; }
+.site-contact b { font-weight: 600; color: #6b7079; }
+.site-contact a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
