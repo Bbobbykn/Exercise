@@ -46,11 +46,16 @@ export async function startCamera(video, facingMode = 'user') {
     if (!askZoom || err?.name === 'NotAllowedError') throw err;
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: plain });
   }
-  video.srcObject = stream;
-  video.muted = true;
-  video.setAttribute('playsinline', '');
-  await video.play();
-  if (!video.videoWidth) await new Promise((r) => video.addEventListener('loadedmetadata', r, { once: true }));
+  try {
+    video.srcObject = stream;
+    video.muted = true;
+    video.setAttribute('playsinline', '');
+    await video.play();
+    if (!video.videoWidth) await new Promise((r) => video.addEventListener('loadedmetadata', r, { once: true }));
+  } catch (err) {
+    stopCamera(stream); // never leave the camera on if the picture fails to start
+    throw err;
+  }
   return stream;
 }
 

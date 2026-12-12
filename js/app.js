@@ -1,23 +1,23 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261212camfix';
-import { mountCalendar } from './calendar.js?v=20261212camfix';
-import { parseVideo, videoEmbed } from './video.js?v=20261212camfix';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212camfix';
-import { store, cleanAge } from './store.js?v=20261212camfix';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212camfix';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261212camoff';
+import { mountCalendar } from './calendar.js?v=20261212camoff';
+import { parseVideo, videoEmbed } from './video.js?v=20261212camoff';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212camoff';
+import { store, cleanAge } from './store.js?v=20261212camoff';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212camoff';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261212camfix';
-import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261212camfix';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261212camfix';
-import { Voice } from './voice.js?v=20261212camfix';
-import { phrase } from './phrases.js?v=20261212camfix';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212camfix';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212camfix';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212camfix';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212camfix';
-import { fitScales, zoomRange, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261212camfix';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212camfix';
+} from './auth.js?v=20261212camoff';
+import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261212camoff';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261212camoff';
+import { Voice } from './voice.js?v=20261212camoff';
+import { phrase } from './phrases.js?v=20261212camoff';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212camoff';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212camoff';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212camoff';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212camoff';
+import { fitScales, zoomRange, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261212camoff';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212camoff';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -2519,6 +2519,7 @@ function exerciseScreen(uidv, item) {
     // Unwell stops are always saved so the practitioner sees them.
     const saved = completed || totalReps > 0 || unwell ? store.addSession(result) : null;
     // Stop the camera but let the closing words play.
+    closed = true;
     stopAll();
     window.removeEventListener('resize', onResize);
     clearInterval(restTimer);
@@ -2537,21 +2538,31 @@ function exerciseScreen(uidv, item) {
     summaryScreen(uidv, ex, saved ?? result);
   };
 
+  // The camera can take a few seconds to start. If the person leaves the
+  // screen (or switches camera) meanwhile, a late camera must be turned off
+  // straight away instead of staying on in the background.
+  let closed = false, attempt = 0;
   const begin = async () => {
+    const mine = ++attempt;
+    const stale = () => closed || mine !== attempt;
     status.hidden = false;
     status.innerHTML = `<span class="spinner" aria-hidden="true"></span><p>${t('Starting camera…')}</p>`;
     try {
-      stream = await startCamera(video, facing);
+      const s = await startCamera(video, facing);
+      if (stale()) { stopCamera(s); return; }
+      stream = s;
       video.classList.toggle('mirrored', facing === 'user');
       hwZoom = cameraZoomCaps(stream.getVideoTracks()[0]);
       camZoomNow = null;
       applyZoom(loadZoom(localStorage, facing));
       status.innerHTML = `<span class="spinner" aria-hidden="true"></span><p>${t('Loading movement tracker…')}</p>`;
       const landmarker = await loadPoseModel();
+      if (stale()) return;
       status.hidden = true;
       feedback(cueKey('waiting'), { tone: 'warn' });
       stopDetect = runDetection(landmarker, video, onFrame);
     } catch (err) {
+      if (stale()) return;
       const denied = err?.name === 'NotAllowedError';
       status.innerHTML = `<p>${denied ? t('Camera access was blocked. Allow the camera in your browser settings, then try again.') : esc(err?.message || t('Something went wrong.'))}</p>
         <button class="btn primary" id="retry">${t('Try again')}</button>`;
@@ -2578,9 +2589,11 @@ function exerciseScreen(uidv, item) {
     stopDetect = null;
     stopCamera(stream);
     stream = null;
+    if (video.srcObject) { stopCamera(video.srcObject); video.srcObject = null; }
   };
 
   cleanup = () => {
+    closed = true;
     window.removeEventListener('resize', onResize);
     stopAll();
     clearInterval(restTimer);
