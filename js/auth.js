@@ -314,7 +314,7 @@ export async function signOut() {
 // ---------- practitioners ----------
 
 // Returns { pro } or { error }.
-export async function proSignUp({ name, email, password }) {
+export async function proSignUp({ name, email, password, consent }) {
   name = String(name ?? '').trim();
   email = cleanEmail(email);
   if (!name) return { error: t('Please enter your name.') };
@@ -324,7 +324,7 @@ export async function proSignUp({ name, email, password }) {
   try {
     const f = await firebase();
     cred = await f.createUserWithEmailAndPassword(f.auth, email, password);
-    const profile = { name, email };
+    const profile = consent ? { name, email, consent } : { name, email };
     await f.setDoc(f.doc(f.db, 'practitioners', cred.user.uid), profile);
     const pro = store.ensureOnlinePractitioner(cred.user.uid, profile);
     await startSync('pro', pro.id);
