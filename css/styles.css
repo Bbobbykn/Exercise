@@ -882,13 +882,15 @@ a.btn.ghost.big { margin-top: 12px; display: flex; align-items: center; justify-
 .session.resting .feedback, .session.resting .s-stats { display: none; }
 .overlay.rest, .overlay#status { padding-bottom: 120px; }
 
-/* Thai text: Thai Sans Neue (f0nt.com), scaled so Thai letters look as big as
-   the English ones. Only Thai letters use it; numbers and English words stay
-   in Outfit. In English mode the Thai parts keep Noto Sans Thai as before. */
-@font-face { font-family: 'Thai Sans Neue MW'; src: url('../fonts/ThaiSansNeue-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; unicode-range: U+0E00-0E7F; size-adjust: 140%; }
-@font-face { font-family: 'Thai Sans Neue MW'; src: url('../fonts/ThaiSansNeue-SemiBold.ttf') format('truetype'); font-weight: 500; font-display: swap; unicode-range: U+0E00-0E7F; size-adjust: 140%; }
-@font-face { font-family: 'Thai Sans Neue MW'; src: url('../fonts/ThaiSansNeue-Bold.ttf') format('truetype'); font-weight: 600 700; font-display: swap; unicode-range: U+0E00-0E7F; size-adjust: 140%; }
-html[lang="th"] { --font: 'Outfit', 'Thai Sans Neue MW', 'Noto Sans Thai', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+/* Thai text: Prompt by Cadson Demak (SIL Open Font License, free to use;
+   see fonts/OFL-Prompt.txt). Files are cut down to Thai letters only, so they
+   are small, and scaled to 92% so Thai lines are no longer than before.
+   Numbers and English words stay in Outfit. In English mode the Thai parts
+   keep Noto Sans Thai as before. */
+@font-face { font-family: 'Prompt MW'; src: url('../fonts/Prompt-Regular-thai.woff2') format('woff2'); font-weight: 400; font-display: swap; unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC; size-adjust: 92%; }
+@font-face { font-family: 'Prompt MW'; src: url('../fonts/Prompt-Medium-thai.woff2') format('woff2'); font-weight: 500; font-display: swap; unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC; size-adjust: 92%; }
+@font-face { font-family: 'Prompt MW'; src: url('../fonts/Prompt-SemiBold-thai.woff2') format('woff2'); font-weight: 600 700; font-display: swap; unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC; size-adjust: 92%; }
+html[lang="th"] { --font: 'Outfit', 'Prompt MW', 'Noto Sans Thai', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 
 /* Language button, top right */
 /* Sits at the top of the page and scrolls away with it (not pinned to the screen). */
