@@ -4,8 +4,8 @@ import './phone-only.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkSignup, MSG, cleanUsername, newPatientId, hashPassword, isPatientId } from '../js/accounts.js';
-import { store } from '../js/store.js?v=20261212camfix';
-import { signUp, signIn, sendReset, online } from '../js/auth.js?v=20261212camfix';
+import { store } from '../js/store.js?v=20261212camoff';
+import { signUp, signIn, sendReset, online } from '../js/auth.js?v=20261212camoff';
 
 const good = { name: 'Somchai K', username: 'Somchai.K', email: 'somchai@gmail.com', password: 'secret1', confirm: 'secret1' };
 
