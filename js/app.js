@@ -1,22 +1,22 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261212thaifont';
-import { mountCalendar } from './calendar.js?v=20261212thaifont';
-import { parseVideo, videoEmbed } from './video.js?v=20261212thaifont';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212thaifont';
-import { store, cleanAge } from './store.js?v=20261212thaifont';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212thaifont';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261212photocrop';
+import { mountCalendar } from './calendar.js?v=20261212photocrop';
+import { parseVideo, videoEmbed } from './video.js?v=20261212photocrop';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212photocrop';
+import { store, cleanAge } from './store.js?v=20261212photocrop';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212photocrop';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261212thaifont';
-import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261212thaifont';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261212thaifont';
-import { Voice } from './voice.js?v=20261212thaifont';
-import { phrase } from './phrases.js?v=20261212thaifont';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212thaifont';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212thaifont';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212thaifont';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212thaifont';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212thaifont';
+} from './auth.js?v=20261212photocrop';
+import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261212photocrop';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261212photocrop';
+import { Voice } from './voice.js?v=20261212photocrop';
+import { phrase } from './phrases.js?v=20261212photocrop';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212photocrop';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212photocrop';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212photocrop';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212photocrop';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212photocrop';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -300,6 +300,10 @@ const ICONS = {
   chart: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  up: '<path d="m6 15 6-6 6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/>',
   right: '<path d="m9 6 6 6-6 6"/>',
   left: '<path d="m15 6-6 6 6 6"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/>',
@@ -365,20 +369,145 @@ const avatarOf = (person, cls = '') =>
     ? `<img class="avatar photo ${cls}" src="${esc(person.photo)}" alt="">`
     : avatar(person?.name ?? '?', cls);
 
-// Shrinks a chosen photo to a 256px square JPEG so it fits in local storage.
+// Opens a chosen photo so the person can move and zoom it inside the round
+// frame, then saves what is in the frame as a 256px square JPEG (small enough
+// for local storage). Resolves to null when they cancel.
 function photoFromFile(file) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const size = 256, side = Math.min(img.width, img.height);
-      const c = document.createElement('canvas');
-      c.width = c.height = size;
-      c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
-      URL.revokeObjectURL(img.src);
-      resolve(c.toDataURL('image/jpeg', 0.82));
+      cropPhoto(img).then(resolve, reject).finally(() => URL.revokeObjectURL(img.src));
     };
-    img.onerror = () => reject(new Error(t('That file is not a picture.')));
+    img.onerror = () => {
+      URL.revokeObjectURL(img.src);
+      reject(new Error(t('That file is not a picture.')));
+    };
     img.src = URL.createObjectURL(file);
+  });
+}
+
+const PHOTO_SIZE = 256;
+const MAX_ZOOM = 4;
+
+// Pure maths for the photo frame, kept apart so it can be tested.
+// view: frame width in px; w/h: photo size; zoom: 1 = photo just fills the frame.
+function cropView(view, w, h, zoom, x, y) {
+  const s = (view / Math.min(w, h)) * zoom;
+  const clamp = (v, size) => Math.min(0, Math.max(view - size * s, v));
+  return { s, x: clamp(x, w), y: clamp(y, h) };
+}
+
+function cropPhoto(img) {
+  return new Promise((resolve) => {
+    const w = img.naturalWidth, h = img.naturalHeight;
+    let done = false;
+    const finish = (value) => { if (!done) { done = true; resolve(value); } };
+    openSheet(`
+      <h2>${t('Move your photo')}</h2>
+      <p class="hint">${t('Drag the photo, or use the arrows, so the face sits in the circle.')}</p>
+      <div class="crop-frame" id="cropFrame" tabindex="0" aria-label="${t('Photo position')}">
+        <img id="cropImg" alt="" draggable="false"><span class="crop-ring" aria-hidden="true"></span>
+      </div>
+      <div class="crop-zoom">
+        <button type="button" class="crop-btn" id="zoomOut" aria-label="${t('Zoom out')}">${icon('minus', 26)}</button>
+        <input type="range" id="cropZoom" min="1" max="${MAX_ZOOM}" step="0.01" value="1" aria-label="${t('Zoom')}">
+        <button type="button" class="crop-btn" id="zoomIn" aria-label="${t('Zoom in')}">${icon('plus', 26)}</button>
+      </div>
+      <div class="crop-pad">
+        <button type="button" class="crop-btn" data-move="0,-1" style="grid-area:up" aria-label="${t('Move up')}">${icon('up', 28)}</button>
+        <button type="button" class="crop-btn" data-move="-1,0" style="grid-area:left" aria-label="${t('Move left')}">${icon('left', 28)}</button>
+        <button type="button" class="crop-btn reset" id="cropReset" style="grid-area:mid" aria-label="${t('Back to the middle')}">${icon('target', 26)}</button>
+        <button type="button" class="crop-btn" data-move="1,0" style="grid-area:right" aria-label="${t('Move right')}">${icon('right', 28)}</button>
+        <button type="button" class="crop-btn" data-move="0,1" style="grid-area:down" aria-label="${t('Move down')}">${icon('down', 28)}</button>
+      </div>
+      <div class="crop-actions">
+        <button class="btn ghost big" data-close>${t('Cancel')}</button>
+        <button class="btn dark big" id="cropUse">${icon('check', 22)} ${t('Use this photo')}</button>
+      </div>
+    `, (el) => {
+      const frame = el.querySelector('#cropFrame');
+      const pic = el.querySelector('#cropImg');
+      const slider = el.querySelector('#cropZoom');
+      pic.src = img.src;
+      pic.style.width = `${w}px`;
+      pic.style.height = `${h}px`;
+      const view = () => frame.clientWidth || 260;
+      let zoom = 1, x = 0, y = 0, s = 1;
+      const draw = (nx, ny) => {
+        ({ s, x, y } = cropView(view(), w, h, zoom, nx, ny));
+        pic.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+        slider.value = zoom;
+      };
+      const centre = () => {
+        zoom = 1;
+        const s1 = view() / Math.min(w, h);
+        draw((view() - w * s1) / 2, (view() - h * s1) / 2);
+      };
+      // Zoom while keeping the point under (px, py) in the frame still.
+      const zoomTo = (z, px = view() / 2, py = view() / 2) => {
+        const ix = (px - x) / s, iy = (py - y) / s;
+        zoom = Math.min(MAX_ZOOM, Math.max(1, z));
+        const ns = (view() / Math.min(w, h)) * zoom;
+        draw(px - ix * ns, py - iy * ns);
+      };
+      const nudge = (dx, dy) => draw(x + dx * view() * 0.08, y + dy * view() * 0.08); // the photo moves the way the arrow points
+      centre();
+
+      // One finger drags, two fingers pinch.
+      const pts = new Map();
+      let last = null;
+      const spread = () => {
+        const [a, b] = [...pts.values()];
+        return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+      };
+      frame.addEventListener('pointerdown', (e) => {
+        frame.setPointerCapture(e.pointerId);
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        last = pts.size === 2 ? spread() : null;
+      });
+      frame.addEventListener('pointermove', (e) => {
+        const p = pts.get(e.pointerId);
+        if (!p) return;
+        if (pts.size === 1) {
+          draw(x + e.clientX - p.x, y + e.clientY - p.y);
+          pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        } else if (pts.size === 2) {
+          pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          const now = spread(), r = frame.getBoundingClientRect();
+          if (last?.d) zoomTo(zoom * (now.d / last.d), now.mx - r.left, now.my - r.top);
+          last = now;
+        }
+      });
+      const lift = (e) => { pts.delete(e.pointerId); last = pts.size === 2 ? spread() : null; };
+      frame.addEventListener('pointerup', lift);
+      frame.addEventListener('pointercancel', lift);
+      frame.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const r = frame.getBoundingClientRect();
+        zoomTo(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top);
+      }, { passive: false });
+      frame.addEventListener('keydown', (e) => {
+        const k = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+        if (k) { e.preventDefault(); nudge(...k); }
+      });
+
+      slider.oninput = () => zoomTo(Number(slider.value));
+      el.querySelector('#zoomIn').onclick = () => zoomTo(zoom + 0.25);
+      el.querySelector('#zoomOut').onclick = () => zoomTo(zoom - 0.25);
+      el.querySelector('#cropReset').onclick = centre;
+      el.querySelectorAll('[data-move]').forEach((b) => {
+        const [dx, dy] = b.dataset.move.split(',').map(Number);
+        b.onclick = () => nudge(dx, dy);
+      });
+      el.querySelector('#cropUse').onclick = () => {
+        const c = document.createElement('canvas');
+        c.width = c.height = PHOTO_SIZE;
+        const side = view() / s;
+        c.getContext('2d').drawImage(img, -x / s, -y / s, side, side, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+        finish(c.toDataURL('image/jpeg', 0.82));
+        closeSheet();
+      };
+    }, { onClose: () => finish(null) });
   });
 }
 
@@ -1225,9 +1354,12 @@ function proAddUser(p, go) {
     let photo = null;
     $('#uPhoto').onchange = async (e) => {
       const file = e.target.files?.[0];
+      e.target.value = ''; // so picking the same photo again still opens the frame
       if (!file) return;
       try {
-        photo = await photoFromFile(file);
+        const picked = await photoFromFile(file);
+        if (!picked) return;
+        photo = picked;
         $('#photoPreview').innerHTML = avatarOf({ photo }, 'xl');
         $('#photoErr').textContent = '';
       } catch (err) {
@@ -1317,9 +1449,12 @@ function proProfile(p, go, editing = false) {
     if ($('#move')) $('#move').onclick = () => proMoveScreen(p.id, true);
     $('#proPhoto').onchange = async (e) => {
       const file = e.target.files?.[0];
+      e.target.value = '';
       if (!file) return;
       try {
-        store.updatePractitioner(p.id, { photo: await photoFromFile(file) });
+        const photo = await photoFromFile(file);
+        if (!photo) return;
+        store.updatePractitioner(p.id, { photo });
         go(editing ? 'profile-edit' : 'profile');
       } catch (err) {
         $('#photoErr').textContent = err.message;
@@ -1516,9 +1651,12 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
     $('#report').onclick = () => reportScreen(pid, u.id, () => reopen(false));
     $('#photo').onchange = async (e) => {
       const file = e.target.files?.[0];
+      e.target.value = '';
       if (!file) return;
       try {
-        store.updateUser(u.id, { photo: await photoFromFile(file) });
+        const photo = await photoFromFile(file);
+        if (!photo) return;
+        store.updateUser(u.id, { photo });
         reopen(editing);
       } catch (err) {
         alert(err.message);

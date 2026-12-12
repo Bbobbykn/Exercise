@@ -14,7 +14,7 @@
 // the hospital's data protection officer can review it in one place. Change
 // PRIVACY_VERSION whenever the meaning changes, so everyone is asked again.
 
-import { lang } from './i18n.js?v=20261212thaifont';
+import { lang } from './i18n.js?v=20261212photocrop';
 
 export const PRIVACY_VERSION = 1;
 export const PRIVACY_DATE = '2026-12-12';
