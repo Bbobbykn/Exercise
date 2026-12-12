@@ -1,9 +1,9 @@
 // Month calendar of workouts, planned exercises and check-ups.
 // Filled day: finished workout. Outlined: stopped early. Small dot: exercises
 // planned (today onwards). Purple ring: check-up. Tap a day for details.
-import { exerciseName } from './exercises.js?v=20261212langtop';
-import { itemsOn, ymd } from './schedule.js?v=20261212langtop';
-import { t, tn, locale } from './i18n.js?v=20261212langtop';
+import { exerciseName } from './exercises.js?v=20261212contact';
+import { itemsOn, ymd } from './schedule.js?v=20261212contact';
+import { t, tn, locale } from './i18n.js?v=20261212contact';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
