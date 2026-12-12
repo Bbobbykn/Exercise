@@ -1,21 +1,22 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261212contact';
-import { mountCalendar } from './calendar.js?v=20261212contact';
-import { parseVideo, videoEmbed } from './video.js?v=20261212contact';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212contact';
-import { store, cleanAge } from './store.js?v=20261212contact';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212contact';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261212pdpa';
+import { mountCalendar } from './calendar.js?v=20261212pdpa';
+import { parseVideo, videoEmbed } from './video.js?v=20261212pdpa';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212pdpa';
+import { store, cleanAge } from './store.js?v=20261212pdpa';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212pdpa';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261212contact';
-import { onRemoteChange, syncStatus } from './sync.js?v=20261212contact';
-import { Voice } from './voice.js?v=20261212contact';
-import { phrase } from './phrases.js?v=20261212contact';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212contact';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212contact';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212contact';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212contact';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212contact';
+} from './auth.js?v=20261212pdpa';
+import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261212pdpa';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261212pdpa';
+import { Voice } from './voice.js?v=20261212pdpa';
+import { phrase } from './phrases.js?v=20261212pdpa';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212pdpa';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212pdpa';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212pdpa';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212pdpa';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212pdpa';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -316,6 +317,7 @@ const ICONS = {
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   upload: '<path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>',
   cloud: '<path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4.25 4.25 0 0 1-.5 8.5z"/>',
+  shield: '<path d="M12 3 5 6v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>',
   lock: '<rect x="4.5" y="10" width="15" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   text: '<path d="M3 7V5h11v2M8.5 5v14M6.5 19h4M14 12v-1.5h7V12M17.5 10.5V19M16 19h3"/>',
@@ -508,13 +510,8 @@ function weekStrip(sessions, program = []) {
 // it can be drawn in and the head can bob like someone exercising.
 const logoMark = (cls = '') =>
   `<span class="logo-anim ${cls}" aria-hidden="true"><img class="lb" src="logo/mark-body.png" alt=""><img class="lh" src="logo/mark-head.png" alt=""></span>`;
-// Company contact card on the practitioner profile (Bobby's KKB Corporation).
-const COMPANY = {
-  name: 'KKB Corporation', founders: 'Kein, Kan & Bobby',
-  place: 'KCMH · Chula Hospital', city: 'King Chulalongkorn Memorial Hospital, Bangkok',
-  map: 'https://www.google.com/maps/search/?api=1&query=King+Chulalongkorn+Memorial+Hospital+Bangkok',
-  tel: '0631641638', telShow: '063 164 1638', mail: 'KKBcorp@gmail.com',
-};
+// Company contact card on the practitioner profile (Bobby's KKB Corporation;
+// COMPANY lives in js/privacy.js, as KKB is also the data controller).
 const companyCard = () => {
   const row = (ic, tint, href, main, sub, ext = false) =>
     `<a class="kkb-row" href="${href}"${ext ? ' target="_blank" rel="noopener"' : ''}>
@@ -537,6 +534,104 @@ const contactFooter = () =>
     <p>${t('MoveWell is made by')} <b>${COMPANY.name}</b> · ${COMPANY.place}</p>
     <p><a href="tel:${COMPANY.tel}">${COMPANY.telShow}</a> · <a href="mailto:${COMPANY.mail}">${COMPANY.mail}</a></p>
   </footer>`;
+
+// ---------- privacy (PDPA) ----------
+
+// The privacy notice: [heading, paragraphs] sections from js/privacy.js.
+const noticeHtml = () => privacyNotice().map(([h, ps]) =>
+  `<h3>${esc(h)}</h3>${ps.map((p) => `<p>${esc(p)}</p>`).join('')}`).join('');
+const noticeMeta = () => `<p class="hint">${t('Version {v} · {date}', { v: PRIVACY_VERSION, date: new Date(`${PRIVACY_DATE}T12:00:00`).toLocaleDateString(locale(), { dateStyle: 'long' }) })}</p>`;
+
+// The full notice in a sheet, so a half-filled sign-up form is kept.
+function noticeSheet() {
+  openSheet(`<h2>${t('Privacy notice')}</h2>${noticeMeta()}<div class="notice">${noticeHtml()}</div>
+    <button class="btn dark big wide" data-close>${t('Close')}</button>`);
+}
+
+// The short summary and the tick box people must tick to create an account.
+const consentBox = (role) => `
+  <section class="card consent-card">
+    <h3>${icon('shield', 22)} ${t('Your privacy')}</h3>
+    ${role === 'user' ? `<ul class="consent-points">${privacySummary().map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+    <button type="button" class="link" data-notice>${t('Read the full privacy notice')}</button>
+    <label class="consent-tick"><input type="checkbox" id="agree">
+      <span>${role === 'user'
+        ? t('I have read the privacy notice. I agree that MoveWell may collect and use my health information (workouts, joint angles, pain and how I feel) and photo to guide my exercise, and share it with my practitioner.')
+        : t('I have read the privacy notice and agree to it. I will only add patients who have agreed to use MoveWell.')}</span></label>
+  </section>`;
+const bindNotice = () => $$('[data-notice]').forEach((b) => (b.onclick = noticeSheet));
+const NEED_TICK = 'Please tick the box to agree to the privacy notice.';
+
+// People who have not agreed to this version of the notice (accounts made
+// before it existed) are asked once, before anything else.
+function consentScreen(role, id, next) {
+  redraw = () => consentScreen(role, id, next);
+  show(`
+    ${brandRow()}
+    <section class="hero green small">
+      <h2>${t('Before you continue')}</h2>
+      <p>${t('Please read how MoveWell looks after your information, and tick the box to agree.')}</p>
+    </section>
+    <form id="f" class="stack">
+      ${consentBox(role)}
+      <p id="err" class="error" role="alert"></p>
+      <button class="btn dark big" type="submit">${t('Agree and continue')}</button>
+    </form>
+    <button class="link center-link" id="out">${t('Not now, sign out')}</button>
+    ${contactFooter()}
+  `, () => {
+    bindNotice();
+    $('#out').onclick = roleScreen;
+    $('#f').onsubmit = (e) => {
+      e.preventDefault();
+      if (!$('#agree').checked) return ($('#err').textContent = t(NEED_TICK));
+      if (role === 'pro') store.updatePractitioner(id, { consent: consentRecord() });
+      else store.updateUser(id, { consent: consentRecord() });
+      haptic();
+      next();
+    };
+  });
+}
+
+// Profile > Privacy: the notice, when they agreed, and how to ask about,
+// delete or stop sharing their information.
+function privacyScreen(role, id, back) {
+  redraw = () => privacyScreen(role, id, back);
+  const who = role === 'pro' ? store.practitioner(id) : store.user(id);
+  const at = who?.consent?.at ? new Date(who.consent.at).toLocaleDateString(locale(), { dateStyle: 'long' }) : '';
+  show(`
+    ${backHeader(t('Privacy'))}
+    <section class="card green consent-status">
+      ${icon('shield', 26)}<span><b>${t('You agreed to the privacy notice')}</b>
+      <small>${at ? t('On {date} · version {v}', { date: at, v: who.consent.v }) : ''}</small></span>
+    </section>
+    <div class="list">
+      <a class="list-row" href="${requestMailto(who?.name)}">${icon('mail', 22)}<span><b>${t('Ask about your information')}</b>
+        <small>${t('See, copy, correct or delete it: {mail}', { mail: COMPANY.mail })}</small></span>${icon('right', 20)}</a>
+      <a class="list-row" href="tel:${COMPANY.tel}">${icon('phone', 22)}<span><b>${t('Call us')}</b><small>${COMPANY.telShow}</small></span>${icon('right', 20)}</a>
+    </div>
+    <h2 class="section-title">${t('Privacy notice')}</h2>
+    <section class="card notice notice-card">${noticeMeta()}${noticeHtml()}</section>
+    <button class="btn ghost danger big wide" id="withdraw">${t('Withdraw consent')}</button>
+  `, () => {
+    $('#back').onclick = back;
+    $('#withdraw').onclick = () => openSheet(`
+      <h2>${t('Withdraw consent?')}</h2>
+      <p>${t('MoveWell will stop saving your information and you will be signed out. What was saved before stays until you ask us to delete it.')}</p>
+      <p class="hint">${t('To use MoveWell again, sign in and agree again.')}</p>
+      <div class="stack"><button class="btn danger big wide" id="yesWithdraw">${t('Withdraw and sign out')}</button>
+      <button class="btn ghost big wide" data-close>${t('Cancel')}</button></div>`, (el) => {
+      el.querySelector('#yesWithdraw').onclick = async (e) => {
+        e.currentTarget.disabled = true;
+        if (role === 'pro') store.updatePractitioner(id, { consent: withdrawnRecord(who.consent) });
+        else store.updateUser(id, { consent: withdrawnRecord(who.consent) });
+        await flushSync(); // so the withdrawal reaches the server before signing out
+        if (role !== 'pro') scheduleReminder(null);
+        roleScreen();
+      };
+    });
+  });
+}
 
 // Bobby's MoveWell practitioner team illustration, one person per image.
 const proArt = (name, cls = '') => `<img class="pro-art ${cls}" src="art/pro-${name}.webp" alt="" aria-hidden="true">`;
@@ -673,6 +768,7 @@ function userSignup() {
         <button type="button" class="link" data-peek="pw2">${t('Show')}</button></span></label>
       <label>Patient ID from your practitioner · รหัสผู้ป่วย <small>${t('(only if you were given one)')}</small>
         <input id="pid" class="pid-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••"></label>
+      ${consentBox('user')}
       <p id="err" class="error" role="alert"></p>
       <button class="btn dark big" type="submit" id="go">Create account · สมัคร</button>
     </form>
@@ -681,6 +777,7 @@ function userSignup() {
     $('#back').onclick = () => userLogin();
     $('#toLogin').onclick = () => userLogin();
     bindPeek();
+    bindNotice();
     $('#f').onsubmit = async (e) => {
       e.preventDefault();
       const form = {
@@ -689,8 +786,10 @@ function userSignup() {
       };
       const problem = checkSignup(form);
       if (problem) return ($('#err').textContent = problem);
+      if (!$('#agree').checked) return ($('#err').textContent = t(NEED_TICK));
       const r = await busy($('#go'), () => signUp(form));
       if (r.error) return ($('#err').textContent = r.error);
+      store.updateUser(r.user.id, { consent: consentRecord() }); // goes online with the record
       store.current = { role: 'user', id: r.user.id };
       signupDone(r.user);
     };
@@ -868,6 +967,7 @@ function proLogin(creating, notice = '') {
           ${creating ? `minlength="${MIN_PASSWORD}"` : ''} required><button type="button" class="link" data-peek="pin">${t('Show')}</button></span>
           ${creating ? `<small class="hint">${t('At least {n} characters.', { n: MIN_PASSWORD })}</small>` : ''}</label>`
         : `<label>${t('PIN')}<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" required></label>`}
+      ${creating ? consentBox('pro') : ''}
       <p id="err" class="error" role="alert"></p>
       <button class="btn dark big" type="submit" id="go">${t(creating ? 'Create account' : 'Sign in')}</button>
     </form>
@@ -878,17 +978,20 @@ function proLogin(creating, notice = '') {
     $('#back').onclick = roleScreen;
     $('#toggle').onclick = () => proLogin(!creating);
     bindPeek();
+    bindNotice();
     if ($('#forgot')) $('#forgot').onclick = () => proForgot($('#name').value);
     $('#f').onsubmit = async (e) => {
       e.preventDefault();
       const pin = $('#pin').value;
+      if (creating && !$('#agree').checked) return ($('#err').textContent = t(NEED_TICK));
       let p;
       if (creating && cloud) {
-        const r = await busy($('#go'), () => proSignUp({ name: $('#name').value, email: $('#email').value, password: pin }));
+        const r = await busy($('#go'), () => proSignUp({ name: $('#name').value, email: $('#email').value, password: pin, consent: consentRecord() }));
         if (r.error) return ($('#err').textContent = r.error);
         p = r.pro;
       } else if (creating) {
         p = store.addPractitioner($('#name').value, pin);
+        store.updatePractitioner(p.id, { consent: consentRecord() });
       } else {
         const r = await busy($('#go'), () => proSignIn($('#name').value, pin));
         if (r.error) return ($('#err').textContent = r.error);
@@ -972,6 +1075,7 @@ const PRO_TABS = [
 function proApp(pid, tab = 'home') {
   const p = store.practitioner(pid);
   if (!p) return roleScreen();
+  if (!hasConsent(p)) return consentScreen('pro', pid, () => proApp(pid, tab));
   redraw = () => proApp(pid, tab);
   if (['home', 'progress', 'profile'].includes(tab)) nextRefresh = () => proApp(pid, tab);
   const go = (t) => proApp(pid, t);
@@ -1176,6 +1280,7 @@ function proProfile(p, go, editing = false) {
       ${listRow('chart', t('Patients progress'), t('Everyone on one page'), 'id="toProgress"')}
       ${langRow()}
       ${textRow()}
+      ${listRow('shield', t('Privacy'), t('Privacy notice and your consent'), 'id="privacy"')}
       ${syncRow(p.online)}
       ${p.online && store.movablePractitioners().length ? listRow('upload', t('Move patients online'), t('Patients saved under a name and PIN on this phone'), 'id="move"') : ''}
       ${listRow('logout', t('Sign out'), t('Return to the start screen'), 'id="out"')}
@@ -1187,6 +1292,7 @@ function proProfile(p, go, editing = false) {
     $('#toProgress').onclick = () => go('progress');
     bindTextSize();
     bindLang();
+    $('#privacy').onclick = () => privacyScreen('pro', p.id, () => { navDir = 'back'; go('profile'); });
     $('#out').onclick = roleScreen;
     if ($('#move')) $('#move').onclick = () => proMoveScreen(p.id, true);
     $('#proPhoto').onchange = async (e) => {
@@ -1737,6 +1843,7 @@ const USER_TABS = [
 function userApp(uidv, tab = 'home') {
   const u = store.user(uidv);
   if (!u) return roleScreen();
+  if (!hasConsent(u)) return consentScreen('user', uidv, () => userApp(uidv, tab));
   nextRefresh = () => userApp(uidv, tab);
   redraw = () => userApp(uidv, tab);
   const go = (to) => userApp(uidv, to);
@@ -1796,6 +1903,7 @@ function userApp(uidv, tab = 'home') {
         ${langRow()}
         ${textRow()}
         ${installRow()}
+        ${listRow('shield', t('Privacy'), t('Privacy notice and your consent'), 'id="privacy"')}
         ${syncRow(Boolean(u.authUid))}
         ${authOnline && !u.authUid && u.username ? listRow('upload', 'Use on any phone · ใช้ได้ทุกเครื่อง', 'Save your account online · บันทึกบัญชีออนไลน์', 'id="moveOnline"') : ''}
         ${listRow('logout', t('Sign out'), t('Return to the start screen'), 'id="out"')}
@@ -1817,6 +1925,7 @@ function userApp(uidv, tab = 'home') {
       $('#remRow').onclick = () => reminderSheet(u, () => ($('#remRow small').textContent = reminderText(store.user(u.id))));
       if ($('#moveOnline')) $('#moveOnline').onclick = () => moveOnlineScreen(u, '', true);
       if ($('#changeEmail')) $('#changeEmail').onclick = () => changeEmailScreen(u.id);
+      $('#privacy').onclick = () => privacyScreen('user', u.id, () => { navDir = 'back'; go('profile'); });
       $('#out').onclick = () => { scheduleReminder(null); roleScreen(); };
     });
   }
