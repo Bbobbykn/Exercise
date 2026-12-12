@@ -1,22 +1,22 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261212target';
-import { mountCalendar } from './calendar.js?v=20261212target';
-import { parseVideo, videoEmbed } from './video.js?v=20261212target';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212target';
-import { store, cleanAge } from './store.js?v=20261212target';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212target';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261212thaifont';
+import { mountCalendar } from './calendar.js?v=20261212thaifont';
+import { parseVideo, videoEmbed } from './video.js?v=20261212thaifont';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212thaifont';
+import { store, cleanAge } from './store.js?v=20261212thaifont';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212thaifont';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261212target';
-import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261212target';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261212target';
-import { Voice } from './voice.js?v=20261212target';
-import { phrase } from './phrases.js?v=20261212target';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212target';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212target';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212target';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212target';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212target';
+} from './auth.js?v=20261212thaifont';
+import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261212thaifont';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261212thaifont';
+import { Voice } from './voice.js?v=20261212thaifont';
+import { phrase } from './phrases.js?v=20261212thaifont';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212thaifont';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212thaifont';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212thaifont';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212thaifont';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212thaifont';
 
 const app = document.getElementById('app');
 const voice = new Voice();
