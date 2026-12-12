@@ -5,9 +5,9 @@
 // fails, it falls back to the phone's own speech; if the phone has no Thai
 // voice either, Thai sound falls back to English speech.
 
-import { LANGS, phrase } from './phrases.js?v=20261212thaifont';
-import { loadSettings, saveSetting } from './settings.js?v=20261212thaifont';
-import { audioContext } from './fx.js?v=20261212thaifont';
+import { LANGS, phrase } from './phrases.js?v=20261212photocrop';
+import { loadSettings, saveSetting } from './settings.js?v=20261212photocrop';
+import { audioContext } from './fx.js?v=20261212photocrop';
 
 const AUDIO_BASE = new URL('../audio/', import.meta.url);
 
@@ -60,7 +60,7 @@ export class Voice {
   async loadManifest() {
     if (typeof fetch === 'undefined') return;
     try {
-      const res = await fetch(new URL('manifest.json?v=20261212thaifont', AUDIO_BASE));
+      const res = await fetch(new URL('manifest.json?v=20261212photocrop', AUDIO_BASE));
       if (res.ok) this.manifest = await res.json();
     } catch { /* offline: phone speech only */ }
   }
