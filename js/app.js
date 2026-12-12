@@ -1,23 +1,23 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261212zoomb';
-import { mountCalendar } from './calendar.js?v=20261212zoomb';
-import { parseVideo, videoEmbed } from './video.js?v=20261212zoomb';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212zoomb';
-import { store, cleanAge } from './store.js?v=20261212zoomb';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212zoomb';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261212camfix';
+import { mountCalendar } from './calendar.js?v=20261212camfix';
+import { parseVideo, videoEmbed } from './video.js?v=20261212camfix';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212camfix';
+import { store, cleanAge } from './store.js?v=20261212camfix';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212camfix';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261212zoomb';
-import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261212zoomb';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261212zoomb';
-import { Voice } from './voice.js?v=20261212zoomb';
-import { phrase } from './phrases.js?v=20261212zoomb';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212zoomb';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212zoomb';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212zoomb';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212zoomb';
-import { fitScales, zoomRange, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261212zoomb';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212zoomb';
+} from './auth.js?v=20261212camfix';
+import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261212camfix';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261212camfix';
+import { Voice } from './voice.js?v=20261212camfix';
+import { phrase } from './phrases.js?v=20261212camfix';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212camfix';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212camfix';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212camfix';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212camfix';
+import { fitScales, zoomRange, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261212camfix';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212camfix';
 
 const app = document.getElementById('app');
 const voice = new Voice();
