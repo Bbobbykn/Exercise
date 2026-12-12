@@ -1,21 +1,21 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261212nouser';
-import { mountCalendar } from './calendar.js?v=20261212nouser';
-import { parseVideo, videoEmbed } from './video.js?v=20261212nouser';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212nouser';
-import { store, cleanAge } from './store.js?v=20261212nouser';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212nouser';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261212langtop';
+import { mountCalendar } from './calendar.js?v=20261212langtop';
+import { parseVideo, videoEmbed } from './video.js?v=20261212langtop';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212langtop';
+import { store, cleanAge } from './store.js?v=20261212langtop';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212langtop';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261212nouser';
-import { onRemoteChange, syncStatus } from './sync.js?v=20261212nouser';
-import { Voice } from './voice.js?v=20261212nouser';
-import { phrase } from './phrases.js?v=20261212nouser';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212nouser';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212nouser';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212nouser';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212nouser';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212nouser';
+} from './auth.js?v=20261212langtop';
+import { onRemoteChange, syncStatus } from './sync.js?v=20261212langtop';
+import { Voice } from './voice.js?v=20261212langtop';
+import { phrase } from './phrases.js?v=20261212langtop';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212langtop';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212langtop';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212langtop';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212langtop';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212langtop';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -2435,7 +2435,8 @@ function langSheet() {
 }
 const bindLang = () => $$('[data-lang-row]').forEach((b) => (b.onclick = langSheet));
 
-// Before signing in, a small flag button at the top right lets people pick a
+// Before signing in, a small flag button at the top right of the page (it
+// scrolls with the page) lets people pick a
 // language for the start and sign-in screens. Once signed in it is hidden
 // (body.signed-in) and the choice lives in Profile.
 let langPill = null;
