@@ -8,12 +8,12 @@
 //   patients, plans, check-ups and workouts the same on every phone.
 //   Accounts kept on this phone only (such as the demo ones) still work.
 
-import { online, firebase, currentAuthUser } from './cloud.js?v=20261212contact';
-import { store } from './store.js?v=20261212contact';
-import { t, half } from './i18n.js?v=20261212contact';
-import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail, hashPassword } from './accounts.js?v=20261212contact';
-import { startSync, stopSync, acceptRecord } from './sync.js?v=20261212contact';
-import { signInWithId, handOverIdLogin, renameIdLogin } from './idlogin.js?v=20261212contact';
+import { online, firebase, currentAuthUser } from './cloud.js?v=20261212pdpa';
+import { store } from './store.js?v=20261212pdpa';
+import { t, half } from './i18n.js?v=20261212pdpa';
+import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail, hashPassword } from './accounts.js?v=20261212pdpa';
+import { startSync, stopSync, acceptRecord } from './sync.js?v=20261212pdpa';
+import { signInWithId, handOverIdLogin, renameIdLogin } from './idlogin.js?v=20261212pdpa';
 
 export { online };
 
@@ -314,7 +314,7 @@ export async function signOut() {
 // ---------- practitioners ----------
 
 // Returns { pro } or { error }.
-export async function proSignUp({ name, email, password }) {
+export async function proSignUp({ name, email, password, consent }) {
   name = String(name ?? '').trim();
   email = cleanEmail(email);
   if (!name) return { error: t('Please enter your name.') };
@@ -324,7 +324,7 @@ export async function proSignUp({ name, email, password }) {
   try {
     const f = await firebase();
     cred = await f.createUserWithEmailAndPassword(f.auth, email, password);
-    const profile = { name, email };
+    const profile = consent ? { name, email, consent } : { name, email };
     await f.setDoc(f.doc(f.db, 'practitioners', cred.user.uid), profile);
     const pro = store.ensureOnlinePractitioner(cred.user.uid, profile);
     await startSync('pro', pro.id);

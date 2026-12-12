@@ -7,14 +7,14 @@
 // a patient syncs their own record (owner == their authUid). Accounts kept
 // on this phone only, like the demo ones, are never sent online.
 
-import { online, firebase } from './cloud.js?v=20261212contact';
-import { store } from './store.js?v=20261212contact';
-import { newPatientId } from './accounts.js?v=20261212contact';
-import { createIdLogin } from './idlogin.js?v=20261212contact';
+import { online, firebase } from './cloud.js?v=20261212pdpa';
+import { store } from './store.js?v=20261212pdpa';
+import { newPatientId } from './accounts.js?v=20261212pdpa';
+import { createIdLogin } from './idlogin.js?v=20261212pdpa';
 import {
   patientDoc, practitionerDoc, sessionDoc, fingerprint, fingerprints, changedFields,
   applyPatientDoc, applyPractitionerDoc, applySessionDoc,
-} from './cloudmap.js?v=20261212contact';
+} from './cloudmap.js?v=20261212pdpa';
 
 let me = null; // { role: 'pro' | 'user', uid }
 let state = null; // what the server has, saved per account
@@ -128,6 +128,16 @@ export async function startSync(role, uid) {
   window.addEventListener('online', notify);
   window.addEventListener('offline', notify);
   schedulePush(0);
+}
+
+// Sends what changed now and waits (up to `ms`) for the server to take it,
+// e.g. a withdrawn consent just before signing out.
+export async function flushSync(ms = 4000) {
+  if (!me) return;
+  clearTimeout(timer);
+  await push();
+  const end = Date.now() + ms;
+  while ((pending > 0 || pushing) && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
 }
 
 export function stopSync() {

@@ -947,3 +947,21 @@ body.in-session .lang, body.signed-in .lang { display: none; }
 .site-contact p { margin: 0; }
 .site-contact b { font-weight: 600; color: #6b7079; }
 .site-contact a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- Privacy notice and consent (PDPA) ---------- */
+.consent-card { background: #eef6ff; border: 1.5px solid #cfe0fb; padding: 16px; }
+.consent-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1.1rem; }
+.consent-points { margin: 0 0 8px; padding-left: 20px; font-size: 0.92rem; line-height: 1.5; }
+.consent-points li { margin-bottom: 4px; }
+.consent-card .link { padding: 4px 0; font-weight: 600; }
+.consent-tick { flex-direction: row; align-items: flex-start; gap: 12px; margin-top: 10px; font-weight: 500; line-height: 1.45; cursor: pointer; }
+.consent-tick input { width: 28px; height: 28px; min-height: 0; flex: 0 0 28px; margin: 2px 0 0; padding: 0; accent-color: var(--ink); }
+.notice h3 { margin: 18px 0 6px; font-size: 1.05rem; }
+.notice p { margin: 0 0 8px; line-height: 1.55; }
+.notice-card { padding: 4px 18px 14px; }
+.consent-status { display: flex; align-items: center; gap: 12px; padding: 16px; }
+.consent-status span { display: flex; flex-direction: column; }
+a.list-row { text-decoration: none; color: inherit; }
+.notice-card { -webkit-user-select: text; user-select: text; }
+.notice-card { background: var(--surface); }
+.notice p { font-size: 0.95rem; }
