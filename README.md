@@ -63,6 +63,8 @@ For sit-to-stand the minimum time applies to the way up, so it is halved. With *
 
 **Language.** The button at the top right of every screen (hidden while exercising) switches the whole site between English and Thai (ภาษาไทย). The choice is saved on the phone; the first visit follows the phone's language. All on-screen text lives in js/i18n.js (`t('English text')` returns the Thai version when Thai is on). Text that was already written in both languages, the coach's sound and subtitles, and anything people type stay as they are. In Thai, Thai letters use Prompt by Cadson Demak (fonts/, SIL Open Font License, free for any use; licence in fonts/OFL-Prompt.txt), cut down to Thai letters only so each file is about 14 KB and saved for offline use; numbers and English words keep Outfit.
 
+**Camera zoom** during a session: big + / − buttons on the right edge (1.0× = picture fills the screen, as before). Zooming out shows the whole camera picture, so more of the body fits; zooming in goes up to 3×. Where the browser can drive the camera's own zoom (mostly Android Chrome, also a wide lens below 1× if the phone offers it) that is used first; otherwise the picture is scaled on screen. Pose detection always runs on the full camera frame and the skeleton is scaled with the video, so the green/red joints stay lined up. The choice is saved on the phone for the front and back camera separately (js/zoom.js, tests/zoom.test.mjs).
+
 **Sound and subtitles** are chosen separately (Profile, the exercise page, or the speaker button during a session): Sound None / English / Thai and Subtitles None / English / Thai, saved on the phone (js/settings.js). **Thai voice coach** (default): every cue above is spoken in short, casual Thai the way a trainer talks (js/phrases.js), for example "ยืนตรงก่อนครับ", "ลงอีกนิด", "นั่งลงอีก", "ค้างไว้", and rep counts. The voice is a recorded natural male voice (Thai: Niwat, English: Andrew, Microsoft neural voices), one small MP3 per line in audio/, played through Web Audio and preloaded when the exercise starts. After changing a phrase, run `pip install edge-tts` then `node tools/make-voice.mjs` to record the new lines (a test fails if any line has no clip). Step coaching: if a rep stalls part way for 3 seconds the coach says "go a little lower" / "stand up a little more", and if they stay at the top or bottom it says "stand up tall" / "sit down a little more"; after each sit-to-stand rep it says "now sit down slowly". If a clip can't load, the phone's own speech says the line instead.
 
 **Wellbeing and safety** (js/care.js)
@@ -87,6 +89,7 @@ css/styles.css
 js/app.js        screens and the exercise session
 js/exercises.js  exercise settings, angle maths, rep counter (pure, tested)
 js/pose.js       camera + MediaPipe + skeleton drawing
+js/zoom.js       camera zoom during a session (camera zoom or on-screen scale, saved per camera)
 js/voice.js      spoken feedback (recorded clips, phone speech as backup) and subtitles
 audio/           recorded coach lines (audio/manifest.json maps text to clip)
 tools/make-voice.mjs  records the coach lines

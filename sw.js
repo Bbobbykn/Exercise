@@ -3,7 +3,7 @@
 // the saved copy offline); the movement tracker and fonts, which never
 // change for a given address, are served from the saved copy.
 
-const VERSION = '20261212photocrop';
+const VERSION = '20261212zoomb';
 const APP_CACHE = `movewell-app-${VERSION}`;
 const CDN_CACHE = 'movewell-cdn-v1';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'logo/mark.png', 'logo/mark-body.png', 'logo/mark-head.png', 'logo/wordmark.png', 'logo/kkb-mark.webp', 'art/band.webp', 'art/march.webp', 'art/balance.webp', 'art/lunge.webp', 'art/pro-tablet.webp', 'fonts/Prompt-Regular-thai.woff2', 'fonts/Prompt-Medium-thai.woff2', 'fonts/Prompt-SemiBold-thai.woff2'];

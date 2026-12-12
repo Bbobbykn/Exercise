@@ -2,8 +2,8 @@
 // unwell" stops, daily reminders, streaks and the numbers for the progress
 // report. Pure functions with no DOM access, so they can be unit tested.
 
-import { ymd, addDays, itemsOn } from './schedule.js?v=20261212photocrop';
-import { t, tn, lang } from './i18n.js?v=20261212photocrop';
+import { ymd, addDays, itemsOn } from './schedule.js?v=20261212zoomb';
+import { t, tn, lang } from './i18n.js?v=20261212zoomb';
 
 const DAY = 86400000;
 
