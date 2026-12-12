@@ -8,12 +8,12 @@
 //   patients, plans, check-ups and workouts the same on every phone.
 //   Accounts kept on this phone only (such as the demo ones) still work.
 
-import { online, firebase, currentAuthUser } from './cloud.js?v=20261212zoomb';
-import { store } from './store.js?v=20261212zoomb';
-import { t, half } from './i18n.js?v=20261212zoomb';
-import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail, hashPassword } from './accounts.js?v=20261212zoomb';
-import { startSync, stopSync, acceptRecord } from './sync.js?v=20261212zoomb';
-import { signInWithId, handOverIdLogin, renameIdLogin } from './idlogin.js?v=20261212zoomb';
+import { online, firebase, currentAuthUser } from './cloud.js?v=20261212camfix';
+import { store } from './store.js?v=20261212camfix';
+import { t, half } from './i18n.js?v=20261212camfix';
+import { MSG, USERNAME_RULE, MIN_PASSWORD, cleanUsername, cleanEmail, isEmail, hashPassword } from './accounts.js?v=20261212camfix';
+import { startSync, stopSync, acceptRecord } from './sync.js?v=20261212camfix';
+import { signInWithId, handOverIdLogin, renameIdLogin } from './idlogin.js?v=20261212camfix';
 
 export { online };
 

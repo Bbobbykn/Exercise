@@ -33,12 +33,19 @@ export async function startCamera(video, facingMode = 'user') {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('This browser cannot use the camera. Open the app over https in Chrome or Safari.');
   }
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    // zoom: true asks for the camera's own zoom where the browser offers it
-    // (mostly Android Chrome); other browsers ignore it.
-    video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 }, zoom: true },
-  });
+  const plain = { facingMode, width: { ideal: 640 }, height: { ideal: 480 } };
+  // Only Android phones are asked for the camera's own zoom. On computers
+  // (for example Chrome on a Mac) asking for zoom can stop the webcam from
+  // starting ("Timeout starting video source"), and iPhones don't offer it.
+  // If the zoom request fails for any reason, start the camera plainly.
+  const askZoom = /Android/i.test(globalThis.navigator?.userAgent ?? '');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: askZoom ? { ...plain, zoom: true } : plain });
+  } catch (err) {
+    if (!askZoom || err?.name === 'NotAllowedError') throw err;
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: plain });
+  }
   video.srcObject = stream;
   video.muted = true;
   video.setAttribute('playsinline', '');
