@@ -948,6 +948,18 @@ body.in-session .lang, body.signed-in .lang { display: none; }
 .site-contact b { font-weight: 600; color: #6b7079; }
 .site-contact a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
+/* Per-patient target in the plan editor */
+.tgt-set { margin: 12px 0; padding: 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.6); display: flex; flex-direction: column; gap: 6px; }
+.tgt-set .tgt-badge { display: none; background: #fde68a; color: #92400e; }
+.tgt-set.personal .tgt-badge { display: inline-block; }
+.tgt-set.personal { box-shadow: inset 0 0 0 2px #f59e0b; }
+.tgt-range { width: 100%; margin: 4px 0 0; padding: 0; accent-color: #16a34a; height: 36px; background: none; border: 0; }
+.tgt-num { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 1.05rem; }
+.tgt-num input { width: 5.5em; flex: none; text-align: center; font-weight: 700; padding-left: 8px; padding-right: 8px; }
+.tgt-ends { margin-top: -6px; }
+.tgt-ends small { color: var(--muted); }
+.tgt-set .hint { font-size: 0.85rem; }
+
 /* ---------- Privacy notice and consent (PDPA) ---------- */
 .consent-card { background: #eef6ff; border: 1.5px solid #cfe0fb; padding: 16px; }
 .consent-card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1.1rem; }

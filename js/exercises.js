@@ -36,8 +36,8 @@ export const EXERCISES = {
     moveRange: [100, 175],
     startAngle: 165, // standing fully tall
     moveAngle: 145, // clearly started bending
-    defaultTarget: 110, // practitioner can set 80-130°
-    targetRange: [80, 130],
+    defaultTarget: 110, // practitioner can set 80-145° (higher = shallower, e.g. after knee surgery)
+    targetRange: [80, 145],
     countAt: 'return', // a rep counts once you are back up
     checkTrunk: true,
     safeLimit: 60, // deeper than this is too deep for most older adults
@@ -113,8 +113,8 @@ export const EXERCISES = {
     moveRange: [80, 165],
     startAngle: 110, // seated, foot on the floor
     moveAngle: 120,
-    defaultTarget: 160, // practitioner can set 130-178°
-    targetRange: [130, 178],
+    defaultTarget: 160, // practitioner can set 115-178° (lower for a stiff knee)
+    targetRange: [115, 178],
     countAt: 'return', // counts once the foot is back down
     checkTrunk: false,
     setup: [
@@ -149,8 +149,8 @@ export const EXERCISES = {
     moveRange: [90, 175],
     startAngle: 160,
     moveAngle: 150,
-    defaultTarget: 100, // practitioner can set 70-130°
-    targetRange: [70, 130],
+    defaultTarget: 100, // practitioner can set 70-145° (higher = less bend)
+    targetRange: [70, 145],
     countAt: 'return',
     checkTrunk: true,
     maxLean: 25,
@@ -266,8 +266,8 @@ export const EXERCISES = {
     moveRange: [100, 175],
     startAngle: 160,
     moveAngle: 155,
-    defaultTarget: 130, // practitioner can set 95-150°
-    targetRange: [95, 150],
+    defaultTarget: 130, // practitioner can set 95-155°
+    targetRange: [95, 155],
     countAt: 'return',
     checkTrunk: true,
     maxLean: 25,
@@ -354,10 +354,22 @@ export function customFields(exercise) {
   return f;
 }
 
+// The target angle for one patient's plan item: the practitioner's own
+// setting if there is one, otherwise the exercise default, kept in range.
+export function itemTarget(exercise, item = {}) {
+  const raw = item?.target;
+  const v = Math.round(Number(raw));
+  if (raw == null || raw === '' || !Number.isFinite(v)) return exercise.defaultTarget;
+  const [lo, hi] = exercise.targetRange;
+  return Math.min(hi, Math.max(lo, v));
+}
+
+// True when the practitioner set a target different from the usual one.
+export const isPersonalTarget = (exercise, item) => itemTarget(exercise, item) !== exercise.defaultTarget;
+
 export function countingRules(exercise, item = {}) {
   const d = exercise.direction;
-  const [tLo, tHi] = exercise.targetRange;
-  const target = Math.min(tHi, Math.max(tLo, Number(item.target) || exercise.defaultTarget));
+  const target = itemTarget(exercise, item);
   const preset = STRICTNESS[item.level] ?? STRICTNESS.standard;
   const r = {
     target,

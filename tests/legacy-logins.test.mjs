@@ -21,7 +21,7 @@ mem.set(KEY, JSON.stringify({
   ],
   sessions: [],
 }));
-const { store } = await import('../js/store.js?v=20261212pdpa');
+const { store } = await import('../js/store.js?v=20261212target');
 const { signIn } = await import('../js/auth.js?legacy');
 
 test('username rule', () => {
