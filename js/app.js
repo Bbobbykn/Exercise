@@ -1,21 +1,21 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter } from './exercises.js?v=20261212contact';
-import { mountCalendar } from './calendar.js?v=20261212contact';
-import { parseVideo, videoEmbed } from './video.js?v=20261212contact';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212contact';
-import { store, cleanAge } from './store.js?v=20261212contact';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212contact';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261212target';
+import { mountCalendar } from './calendar.js?v=20261212target';
+import { parseVideo, videoEmbed } from './video.js?v=20261212target';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212target';
+import { store, cleanAge } from './store.js?v=20261212target';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212target';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261212contact';
-import { onRemoteChange, syncStatus } from './sync.js?v=20261212contact';
-import { Voice } from './voice.js?v=20261212contact';
-import { phrase } from './phrases.js?v=20261212contact';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212contact';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212contact';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212contact';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212contact';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212contact';
+} from './auth.js?v=20261212target';
+import { onRemoteChange, syncStatus } from './sync.js?v=20261212target';
+import { Voice } from './voice.js?v=20261212target';
+import { phrase } from './phrases.js?v=20261212target';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212target';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212target';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212target';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212target';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212target';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -456,7 +456,27 @@ const customEditor = (ex, item) => {
   </fieldset>`;
 };
 
-const targetText = (ex, target) => `${t(ex.targetWord)} ${target}°`;
+const targetText = (ex, item) => `${t(ex.targetWord)} ${itemTarget(ex, item)}°`;
+const sign = (ex) => (ex.direction < 0 ? '≤' : '≥');
+// Practitioner side: notes when this patient's target differs from the usual one.
+const proTargetText = (ex, item) => targetText(ex, item) + (isPersonalTarget(ex, item) ? ' ' + t('(usual {v}°)', { v: ex.defaultTarget }) : '');
+// Plan editor: this patient's target, as a slider (easier on the left) and a
+// number. A squat is easier with a bigger angle, so its slider runs right to left.
+function targetEditor(ex, item) {
+  const v = itemTarget(ex, item);
+  const [lo, hi] = ex.targetRange;
+  const personal = isPersonalTarget(ex, item);
+  const label = esc(t('{joint} target', { joint: t(ex.jointLabel) }));
+  return `<div class="tgt-set ${personal ? 'personal' : ''}">
+    <div class="row between tgt-head"><b>${t('Target for this patient')}</b><span class="pill tgt-badge">${t('Personal')}</span></div>
+    <div class="tgt-num"><span>${t(ex.targetLabel)} ${sign(ex)}</span><input type="number" inputmode="numeric" min="${lo}" max="${hi}" data-f="target" value="${v}" aria-label="${label}"><span>°</span></div>
+    <input type="range" class="tgt-range" min="${lo}" max="${hi}" step="1" value="${v}" data-f="target" dir="${ex.direction < 0 ? 'rtl' : 'ltr'}" aria-label="${label}">
+    <div class="row between tgt-ends"><small>${t('Easier')}</small><small>${t('Harder')}</small></div>
+    <div class="row between"><small>${t('Usual {v}° · range {a}–{b}°', { v: ex.defaultTarget, a: lo, b: hi })}</small>
+      <button type="button" class="link" data-reset-target ${personal ? '' : 'hidden'}>${t('Use usual')}</button></div>
+    <small class="hint">${t('Make it easier for someone who cannot move as far yet, for example after knee surgery. Rep counting, the green joints and the coach all follow this target.')}</small>
+  </div>`;
+}
 const minutes = (sec) => t('{n} min', { n: Math.max(1, Math.round(sec / 60)) });
 
 function userStats(userId) {
@@ -1448,7 +1468,17 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
     const open = new Set();
     const planSummary = (item) => {
       const ex = EXERCISES[item.exerciseId];
-      return `${t('{s} × {r} reps', { s: item.sets, r: item.reps })} · ${targetText(ex, item.target)} · ${scheduleText(item)}`;
+      return `${t('{s} × {r} reps', { s: item.sets, r: item.reps })} · ${proTargetText(ex, item)} · ${scheduleText(item)}`;
+    };
+    // Puts the item's target into both the slider and the number box.
+    const showTarget = (i) => {
+      const card = $(`#program [data-i="${i}"]`);
+      if (!card) return;
+      const ex = ex0(i), v = itemTarget(ex, draft[i]), personal = isPersonalTarget(ex, draft[i]);
+      card.querySelectorAll('[data-f=target]').forEach((el) => (el.value = v));
+      card.querySelector('.tgt-set').classList.toggle('personal', personal);
+      card.querySelector('[data-reset-target]').hidden = !personal;
+      refreshHead(i);
     };
     const refreshHead = (i) => {
       const el = $(`#program [data-i="${i}"] .acc-sum`);
@@ -1485,11 +1515,11 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
               ${Object.values(EXERCISES).map((e) => `<option value="${e.id}" ${e.id === item.exerciseId ? 'selected' : ''}>${t(e.name)}</option>`).join('')}
             </select></label></div>
           <small class="ex-about">${esc(t(ex.about))}</small>
-          <div class="grid3">
+          <div class="grid2">
             <label>${t('Sets')}<input type="number" min="1" max="10" data-f="sets" value="${item.sets}"></label>
             <label>${t('Reps')}<input type="number" min="1" max="50" data-f="reps" value="${item.reps}"></label>
-            <label>${t(ex.targetLabel)} ${ex.direction < 0 ? '≤' : '≥'}<input type="number" min="${ex.targetRange[0]}" max="${ex.targetRange[1]}" data-f="target" value="${item.target}"></label>
           </div>
+          ${targetEditor(ex, item)}
           <label>${t('Counting')}
             <select data-f="level">${Object.entries(STRICTNESS).map(([k, v]) =>
               `<option value="${k}" ${k === (item.level ?? 'standard') ? 'selected' : ''}>${t('{level}: hold {h}s, at least {m}s per rep', { level: t(v.label), h: v.holdMs / 1000, m: v.minRepMs / 1000 })}</option>`).join('')}
@@ -1505,8 +1535,7 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
           <label>${t('Instruction video link')} <small>${t('(YouTube, Vimeo or .mp4)')}</small>
             <input type="url" inputmode="url" data-f="video" value="${esc(item.video ?? EXERCISES[item.exerciseId].video ?? '')}" placeholder="https://youtu.be/…"></label>
           <small class="video-err" data-err="${i}"></small>
-          <div class="row between"><small>${t('{joint} target, {a}–{b}°', { joint: t(ex.jointLabel), a: ex.targetRange[0], b: ex.targetRange[1] })}</small>
-          <button class="link danger-text" data-remove="${i}">${t('Remove')}</button></div>
+          <div class="row between"><span></span><button class="link danger-text" data-remove="${i}">${t('Remove')}</button></div>
           </div></div>
         </div>`;
       }).join('') || `<p class="empty">${t('No exercises assigned.')}</p>`;
@@ -1543,12 +1572,25 @@ function userDetail(pid, uidv, from = 'home', editing = false) {
             const v = Math.min(hi, Math.max(lo, Math.round(Number(el.value) || lo)));
             draft[i][f] = v;
             el.value = v;
-            if (f === 'target') syncCustom(i);
+            if (f === 'target') { showTarget(i); syncCustom(i); }
           }
           refreshHead(i);
           $('#saved').textContent = '';
         };
       });
+      // Live feedback while the slider moves; the change handler then tidies up.
+      $$('#program input[type=range][data-f=target]').forEach((el) => (el.oninput = () => {
+        const i = Number(el.closest('[data-i]').dataset.i);
+        draft[i].target = Number(el.value);
+        showTarget(i);
+      }));
+      $$('#program [data-reset-target]').forEach((b) => (b.onclick = () => {
+        const i = Number(b.closest('[data-i]').dataset.i);
+        draft[i].target = ex0(i).defaultTarget;
+        showTarget(i);
+        syncCustom(i);
+        $('#saved').textContent = '';
+      }));
       $$('#program [data-c]').forEach((el) => {
         el.onchange = () => {
           const i = Number(el.closest('[data-i]').dataset.i);
@@ -1831,7 +1873,7 @@ function userApp(uidv, tab = 'home') {
       <span class="pill">${done ? t('Done today ✓') : `${item.sets} × ${item.reps}`}</span>
       <strong>${t(ex.name)}</strong>
       <small>${tn(item.sets, '{n} set of {r}', '{n} sets of {r}', { r: item.reps })}</small>
-      <small>${targetText(ex, item.target)}</small>
+      <small>${targetText(ex, item)}</small>
       ${parseVideo(item.video ?? ex.video) ? `<small>${t('▶ Video guide')}</small>` : ''}
       ${figure(item.exerciseId, 'card-figure')}
       <span class="trainer">${avatarOf(pro, 'sm')}<span><small>${t('Practitioner')}</small><b>${esc(firstName(pro?.name ?? ''))}</b></span></span>
@@ -1912,7 +1954,7 @@ function prepScreen(uidv, itemId) {
         <div class="ex-row">
           <span class="thumb ${tint(idx)}">${figure(item.exerciseId)}</span>
           <div><b>${tn(item.sets, '{n} set of {r} reps', '{n} sets of {r} reps', { r: item.reps })}</b>
-            <div class="pills"><span class="pill orange">${targetText(ex, item.target)}</span><span class="pill purple">${t('{n}s rest', { n: REST_SECONDS })}</span></div>
+            <div class="pills"><span class="pill orange">${targetText(ex, item)}</span><span class="pill purple">${t('{n}s rest', { n: REST_SECONDS })}</span></div>
             ${pro ? `<span class="with-pro">${avatarOf(pro, 'sm')}<small>${t('Set by {name}', { name: `<b>${esc(pro.name)}</b>` })}</small></span>` : ''}</div>
         </div>
         ${parseVideo(item.video ?? ex.video) ? `<h3>${t('Watch how')}</h3>${videoEmbed(item.video ?? ex.video, t('{exercise} instructions', { exercise: t(ex.name) }))}` : ''}
@@ -1944,7 +1986,7 @@ function prepScreen(uidv, itemId) {
 
 function exerciseScreen(uidv, item) {
   const ex = EXERCISES[item.exerciseId];
-  const target = item.target ?? ex.defaultTarget;
+  const target = itemTarget(ex, item);
 
   const ringLen = 2 * Math.PI * 44;
   show(`
