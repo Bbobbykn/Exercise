@@ -1,22 +1,23 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261212thaifont';
-import { mountCalendar } from './calendar.js?v=20261212thaifont';
-import { parseVideo, videoEmbed } from './video.js?v=20261212thaifont';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212thaifont';
-import { store, cleanAge } from './store.js?v=20261212thaifont';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212thaifont';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261212zoom';
+import { mountCalendar } from './calendar.js?v=20261212zoom';
+import { parseVideo, videoEmbed } from './video.js?v=20261212zoom';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212zoom';
+import { store, cleanAge } from './store.js?v=20261212zoom';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212zoom';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261212thaifont';
-import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261212thaifont';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261212thaifont';
-import { Voice } from './voice.js?v=20261212thaifont';
-import { phrase } from './phrases.js?v=20261212thaifont';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212thaifont';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212thaifont';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212thaifont';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212thaifont';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212thaifont';
+} from './auth.js?v=20261212zoom';
+import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261212zoom';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261212zoom';
+import { Voice } from './voice.js?v=20261212zoom';
+import { phrase } from './phrases.js?v=20261212zoom';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212zoom';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212zoom';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212zoom';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212zoom';
+import { fitScales, zoomRange, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261212zoom';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212zoom';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -300,6 +301,7 @@ const ICONS = {
   chart: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
   right: '<path d="m9 6 6 6-6 6"/>',
   left: '<path d="m15 6-6 6 6 6"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/>',
@@ -2101,8 +2103,15 @@ function exerciseScreen(uidv, item) {
   show(`
     <div class="session">
       <div class="stage" id="stage">
-        <video id="video" playsinline muted autoplay></video>
-        <canvas id="canvas"></canvas>
+        <div class="cam" id="cam">
+          <video id="video" playsinline muted autoplay></video>
+          <canvas id="canvas"></canvas>
+        </div>
+        <div class="zoom" role="group" aria-label="${t('Camera zoom')}">
+          <button class="round-btn" id="zoomIn" aria-label="${t('Zoom in')}">${icon('plus', 28)}</button>
+          <b id="zoomLevel" aria-live="polite">1.0×</b>
+          <button class="round-btn" id="zoomOut" aria-label="${t('Zoom out')}">${icon('minus', 28)}</button>
+        </div>
         <div class="s-top">
           <button class="round-btn" id="stop" aria-label="${t('Stop exercise')}">${icon('close', 26)}</button>
           <div class="ring" aria-label="${t('Reps done')}">
@@ -2147,6 +2156,38 @@ function exerciseScreen(uidv, item) {
 
   const video = $('#video'), canvas = $('#canvas'), status = $('#status');
   let facing = 'user', stream = null, stopDetect = null;
+
+  // Zoom: the camera's own zoom where the phone allows it, otherwise the
+  // picture is scaled on screen (video and skeleton together). Saved per camera.
+  const stage = $('#stage'), cam = $('#cam');
+  let hwZoom = null, zoom = 1, camZoomNow = null;
+  const scalesNow = () => fitScales(stage.clientWidth, stage.clientHeight, video.videoWidth, video.videoHeight);
+  const applyZoom = (z, { save = false } = {}) => {
+    const scales = scalesNow();
+    const range = zoomRange(scales, hwZoom);
+    zoom = Math.min(range.max, Math.max(range.min, z));
+    const parts = splitZoom(zoom, hwZoom, scales);
+    const track = stream?.getVideoTracks?.()[0];
+    if (hwZoom && track && parts.cam !== camZoomNow) {
+      camZoomNow = parts.cam;
+      track.applyConstraints({ advanced: [{ zoom: parts.cam }] }).catch(() => {});
+    }
+    if (video.videoWidth) {
+      const box = viewBox(stage.clientWidth, stage.clientHeight, video.videoWidth, video.videoHeight, parts.scale);
+      Object.assign(cam.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+    }
+    $('#zoomLevel').textContent = zoomLabel(zoom);
+    $('#zoomOut').disabled = zoom <= range.min + 0.005;
+    $('#zoomIn').disabled = zoom >= range.max - 0.005;
+    if (save) saveZoom(localStorage, facing, zoom);
+  };
+  const stepZoom = (dir) => {
+    const stops = zoomStops(zoomRange(scalesNow(), hwZoom));
+    applyZoom(nextStop(stops, zoom, dir), { save: true });
+    haptic(15);
+  };
+  const onResize = () => applyZoom(zoom);
+  window.addEventListener('resize', onResize);
   const rules = countingRules(ex, item);
   let counter = RepCounter.forExercise(ex, target, item.level, item.custom);
   const smoother = new Smoother();
@@ -2232,7 +2273,7 @@ function exerciseScreen(uidv, item) {
 
   const onFrame = (landmarks) => {
     const w = video.videoWidth, h = video.videoHeight;
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; applyZoom(zoom); }
     const mirrored = facing === 'user';
     const checks = formChecks(ex, landmarks, w, h, target, rules);
     drawPose(canvas, landmarks, { checks, mirrored });
@@ -2342,6 +2383,7 @@ function exerciseScreen(uidv, item) {
     const saved = completed || totalReps > 0 || unwell ? store.addSession(result) : null;
     // Stop the camera but let the closing words play.
     stopAll();
+    window.removeEventListener('resize', onResize);
     clearInterval(restTimer);
     clearInterval(clockTimer);
     cleanup = null;
@@ -2364,6 +2406,9 @@ function exerciseScreen(uidv, item) {
     try {
       stream = await startCamera(video, facing);
       video.classList.toggle('mirrored', facing === 'user');
+      hwZoom = cameraZoomCaps(stream.getVideoTracks()[0]);
+      camZoomNow = null;
+      applyZoom(loadZoom(localStorage, facing));
       status.innerHTML = `<span class="spinner" aria-hidden="true"></span><p>${t('Loading movement tracker…')}</p>`;
       const landmarker = await loadPoseModel();
       status.hidden = true;
@@ -2399,6 +2444,7 @@ function exerciseScreen(uidv, item) {
   };
 
   cleanup = () => {
+    window.removeEventListener('resize', onResize);
     stopAll();
     clearInterval(restTimer);
     clearInterval(clockTimer);
@@ -2413,6 +2459,8 @@ function exerciseScreen(uidv, item) {
   $('#moreRest').onclick = moreRest;
   $$('[data-unwell]').forEach((b) => (b.onclick = () => finish(false, { unwell: true })));
   $('#mute').onclick = () => coachSheet(refreshCoach);
+  $('#zoomIn').onclick = () => stepZoom(1);
+  $('#zoomOut').onclick = () => stepZoom(-1);
   $('#flip').onclick = () => {
     stopAll();
     facing = facing === 'user' ? 'environment' : 'user';

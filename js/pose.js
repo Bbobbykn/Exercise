@@ -35,7 +35,9 @@ export async function startCamera(video, facingMode = 'user') {
   }
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
-    video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+    // zoom: true asks for the camera's own zoom where the browser offers it
+    // (mostly Android Chrome); other browsers ignore it.
+    video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 }, zoom: true },
   });
   video.srcObject = stream;
   video.muted = true;
