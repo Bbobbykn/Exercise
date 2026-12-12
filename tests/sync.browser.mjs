@@ -34,7 +34,7 @@ async function phone(name) {
   return page;
 }
 const store = (page, fn, arg) => page.evaluate(async ([src, a]) => {
-  const { store } = await import('./js/store.js?v=20261212zoom');
+  const { store } = await import('./js/store.js?v=20261212zoomb');
   return new Function('store', 'a', `return (${src})(store, a)`)(store, a);
 }, [fn.toString(), arg]);
 async function until(what, fn, ms = 15000) {
@@ -277,8 +277,8 @@ step('online patient changes their email at once; signs in with it and the pract
 const J = await phone('J');
 const local = await J.evaluate(async () => {
   globalThis.MOVEWELL_PHONE_ONLY = true;
-  const { store } = await import('./js/store.js?v=20261212zoom');
-  const { changeSignInEmail } = await import('./js/auth.js?v=20261212zoom');
+  const { store } = await import('./js/store.js?v=20261212zoomb');
+  const { changeSignInEmail } = await import('./js/auth.js?v=20261212zoomb');
   const u = (await store.createAccount({ name: 'Ploy', username: 'ploy', email: 'ploy@mail.test', password: 'secret5' })).user;
   const bad = await changeSignInEmail(u.id, 'ploy.new@mail.test', 'nope12');
   const ok = await changeSignInEmail(u.id, 'ploy.new@mail.test', 'secret5');
