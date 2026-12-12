@@ -130,6 +130,16 @@ export async function startSync(role, uid) {
   schedulePush(0);
 }
 
+// Sends what changed now and waits (up to `ms`) for the server to take it,
+// e.g. a withdrawn consent just before signing out.
+export async function flushSync(ms = 4000) {
+  if (!me) return;
+  clearTimeout(timer);
+  await push();
+  const end = Date.now() + ms;
+  while ((pending > 0 || pushing) && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
+}
+
 export function stopSync() {
   unsubs.forEach((u) => u());
   sessionSubs.forEach((u) => u());

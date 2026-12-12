@@ -142,11 +142,21 @@ Online since 2026-12-11 (Firebase project `movewell-adeca`, Firestore in Bangkok
 5. Authentication > Settings > Authorized domains: add `bbobbykn.github.io`.
 6. Project settings (gear) > General > Your apps > Web (`</>`), register "MoveWell", and copy the `firebaseConfig` values into `js/firebase-config.js`. These values are meant to be public; the rules protect the data.
 
+## Privacy and consent (PDPA)
+
+MoveWell keeps health information (workouts, joint angles, pain and effort, "I feel unwell" reports) and photos, which Thailand's PDPA treats as sensitive personal data. So:
+
+- Patient and practitioner sign-up show a short privacy summary, a link to the full notice, and a tick box that must be ticked before the account is made.
+- Anyone who has not agreed to the current notice (accounts made before it, or after the notice version changes) is asked once when they next open the app.
+- The agreement is saved on the person's record as `consent: { v, at, lang }` and goes online with it. Profile > Privacy shows the notice, when they agreed, how to contact KKB Corporation (the data controller) about their information, and "Withdraw consent", which marks the record (`withdrawn`) and signs them out.
+- The notice text (English and Thai side by side) is in `js/privacy.js`. Raise `PRIVACY_VERSION` there when its meaning changes, so everyone is asked again. The wording has not been reviewed by a lawyer yet; it should be checked by one or by the hospital's data protection officer.
+
 ## Known limits
 
 - Online sync needs the Firebase setup above; until then everything is stored per phone.
 - A practitioner-made patient ID is 4 digits, so someone who guesses an unused ID could sign up with it before the real patient. The practitioner would then see a username they don't recognise on that patient's page; longer IDs or a one-time invite code would close this.
 - Online mode lets anyone who knows a username look up its email (needed to sign in by username without a paid server function).
+- Patient records a practitioner makes hold details before the patient agrees in the app; the practitioner's tick box says they only add patients who agreed. Withdrawing consent stops the app for that person; deleting their data is still done by KKB on request.
 - Angles are 2D from one camera, so accuracy is best side-on with the whole body in view and good lighting.
 - Thresholds (start/standing angles, trunk lean) are sensible defaults and should be checked by a practitioner with real users.
 
