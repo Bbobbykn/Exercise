@@ -72,3 +72,14 @@ test('new records, practitioners and sessions arrive', () => {
   assert.equal(db.sessions.find((s) => s.id === 's1').pain, 3);
   assert.equal(applySessionDoc(db, { id: 's1', userId: 'r5', pain: 3 }), false);
 });
+
+test('retired demo marks are dropped from patients and removed online on the next push', async () => {
+  const { applyPatientDoc, patientDoc, fingerprints, changedFields } = await import('../js/cloudmap.js');
+  const db = { users: [], practitioners: [], appointments: [], sessions: [] };
+  const data = { name: 'Somchai Wongsawat', code: '1234', program: [], demo: true, demoGroup: 1, pro: 'p1', owner: 'o1' };
+  const u = applyPatientDoc(db, 'r1', data);
+  assert.equal(u.demo, undefined);
+  assert.equal(u.demoGroup, undefined);
+  const { removed } = changedFields(patientDoc(u, [], 'p1'), fingerprints(data), ['owner', 'idLogin']);
+  assert.deepEqual(removed.sort(), ['demo', 'demoGroup']);
+});

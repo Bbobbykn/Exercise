@@ -12,6 +12,9 @@
 
 // Fields that stay on the phone only (sign-in secrets and local ids).
 export const LOCAL_USER_FIELDS = new Set(['id', 'practitionerId', 'authUid', 'salt', 'passHash', 'pinLogin', 'cloudSkip']);
+// The made-up patients of 2026-12-13 were marked demo/demoGroup; they are
+// ordinary patients now, so these marks are dropped.
+export const RETIRED_USER_FIELDS = new Set(['demo', 'demoGroup']);
 export const LOCAL_PRO_FIELDS = new Set(['id', 'pin', 'online', 'moved']);
 const APPT_FIELDS = ['id', 'date', 'time', 'place', 'note'];
 
@@ -72,6 +75,8 @@ export function applyPatientDoc(db, id, data, sent = {}) {
   }
   for (const [k, v] of Object.entries(data)) {
     if (LOCAL_USER_FIELDS.has(k) || ['pro', 'owner', 'appointments'].includes(k)) continue;
+    // Retired marks; the next sync removes them online too.
+    if (RETIRED_USER_FIELDS.has(k)) continue;
     u[k] = plain(v);
   }
   // A practitioner kept on this phone only is not known online; keep that link.

@@ -1,24 +1,23 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261213hist';
-import { mountCalendar } from './calendar.js?v=20261213hist';
-import { parseVideo, videoEmbed } from './video.js?v=20261213hist';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213hist';
-import { store, cleanAge } from './store.js?v=20261213hist';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213hist';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261213real';
+import { mountCalendar } from './calendar.js?v=20261213real';
+import { parseVideo, videoEmbed } from './video.js?v=20261213real';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213real';
+import { store, cleanAge } from './store.js?v=20261213real';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213real';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261213hist';
-import { onRemoteChange, syncStatus, flushSync, setDemoPassword } from './sync.js?v=20261213hist';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213hist';
-import { Voice } from './voice.js?v=20261213hist';
-import { phrase } from './phrases.js?v=20261213hist';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213hist';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213hist';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213hist';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213hist';
-import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213hist';
-import { DEMO_GROUPS } from './demo.js?v=20261213hist';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213hist';
+} from './auth.js?v=20261213real';
+import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261213real';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213real';
+import { Voice } from './voice.js?v=20261213real';
+import { phrase } from './phrases.js?v=20261213real';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213real';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213real';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213real';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213real';
+import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213real';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213real';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -744,77 +743,6 @@ function consentScreen(role, id, next) {
   });
 }
 
-// Profile > Demo patients (js/demo.js): every practitioner sees the row
-// (Bobby found ?demo too hidden; the home-screen app has its own storage).
-// Opening the app with ?demo=off hides it on that phone.
-const DEMO_KEY = 'movewell.demoTools';
-try {
-  const q = new URLSearchParams(location.search).get('demo');
-  if (q != null) q === 'off' ? localStorage.setItem(DEMO_KEY, 'off') : localStorage.removeItem(DEMO_KEY);
-} catch { /* private mode */ }
-function demoTools(pid) {
-  let off = false;
-  try { off = localStorage.getItem(DEMO_KEY) === 'off'; } catch { /* private mode */ }
-  return !off || store.demoPatientsOf(pid).length > 0;
-}
-
-function demoScreen(pid, back) {
-  redraw = () => demoScreen(pid, back);
-  const mine = store.demoPatientsOf(pid);
-  const p = store.practitioner(pid);
-  const has = (g) => mine.some((u) => u.demoGroup === g);
-  const group = (g) => `
-    <section class="card">
-      <h3>${t('Group {n}', { n: g })}</h3>
-      <p class="hint">${DEMO_GROUPS[g].map((x) => esc(x.name)).join(', ')}</p>
-      <button class="btn ${has(g) ? 'ghost' : 'dark'} big wide" data-add="${g}" ${has(g) ? 'disabled' : ''}>
-        ${has(g) ? t('Added') : t('Add these 5 patients')}</button>
-    </section>`;
-  show(`
-    ${backHeader(t('Demo patients'))}
-    <p class="hint">${t('Made-up older adults with a plan and about two months of workouts: some do almost every session, some about half, some hardly any. Use one group per practitioner account. They are marked as demo and can be removed at any time.')}</p>
-    ${authOnline && p?.online ? `<label>${t('Sign-in password for these patients')}
-      <input id="demoPw" type="text" minlength="${MIN_PASSWORD}" autocomplete="off" placeholder="${t('At least {n} characters', { n: MIN_PASSWORD })}"></label>
-      <p class="hint">${t('Each one signs in with their first name and @gmail.com, for example {email}, on any phone.', { email: 'somchai@gmail.com' })}</p>
-      <small class="video-err" id="demoErr"></small>` : ''}
-    ${group(1)}
-    ${group(2)}
-    <section class="card">
-      <h3>${t('Your own patients')}</h3>
-      <p class="hint">${t('Adds about two months of made-up workouts for your patients who are not demo patients. Their own workouts stay. These made-up workouts can only be removed in the Firebase console.')}</p>
-      ${(() => { const left = store.realWithoutHistory(pid); return `<button class="btn ${left.length ? 'dark' : 'ghost'} big wide" id="demoHist" ${left.length ? '' : 'disabled'}>${left.length ? t('Add history for {n} patients', { n: left.length }) : t('Added')}</button>`; })()}
-    </section>
-    ${mine.length ? `<button class="btn ghost danger big wide" id="demoOff">${t('Remove demo patients ({n})', { n: mine.length })}</button>` : ''}
-  `, () => {
-    $('#back').onclick = back;
-    for (const b of document.querySelectorAll('[data-add]')) {
-      b.onclick = () => {
-        const pw = $('#demoPw')?.value.trim();
-        if ($('#demoPw') && pw.length < MIN_PASSWORD) {
-          $('#demoErr').textContent = t('The password needs at least {n} characters.', { n: MIN_PASSWORD });
-          return;
-        }
-        b.disabled = true;
-        const made = store.addDemoPatients(pid, Number(b.dataset.add));
-        if (pw && made) setDemoPassword(made.map((u) => u.id), pw);
-        demoScreen(pid, back);
-      };
-    }
-    if ($('#demoHist')) $('#demoHist').onclick = (e) => {
-      const n = store.realWithoutHistory(pid).length;
-      if (!confirm(t('Add made-up workouts for {n} of your real patients?', { n }))) return;
-      e.currentTarget.disabled = true;
-      store.addDemoHistory(pid);
-      demoScreen(pid, back);
-    };
-    if ($('#demoOff')) $('#demoOff').onclick = () => {
-      if (!confirm(t('Remove {n} demo patients and all their workouts?', { n: mine.length }))) return;
-      store.removeDemoPatients(pid);
-      demoScreen(pid, back);
-    };
-  });
-}
-
 // Profile > Privacy: the notice, when they agreed, and how to ask about,
 // delete or stop sharing their information.
 function privacyScreen(role, id, back) {
@@ -1506,7 +1434,6 @@ function proProfile(p, go, editing = false) {
       ${langRow()}
       ${textRow()}
       ${listRow('shield', t('Privacy'), t('Privacy notice and your consent'), 'id="privacy"')}
-      ${demoTools(p.id) ? listRow('users', t('Demo patients'), t('Made-up patients with two months of workouts, for showing the app'), 'id="demo"') : ''}
       ${syncRow(p.online)}
       ${p.online && store.movablePractitioners().length ? listRow('upload', t('Move patients online'), t('Patients saved under a name and PIN on this phone'), 'id="move"') : ''}
       ${listRow('logout', t('Sign out'), t('Return to the start screen'), 'id="out"')}
@@ -1521,7 +1448,6 @@ function proProfile(p, go, editing = false) {
     $('#privacy').onclick = () => privacyScreen('pro', p.id, () => { navDir = 'back'; go('profile'); });
     $('#out').onclick = roleScreen;
     if ($('#move')) $('#move').onclick = () => proMoveScreen(p.id, true);
-    if ($('#demo')) $('#demo').onclick = () => demoScreen(p.id, () => { navDir = 'back'; go('profile'); });
     $('#proPhoto').onchange = async (e) => {
       const file = e.target.files?.[0];
       e.target.value = '';
