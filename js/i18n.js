@@ -51,21 +51,6 @@ export const half = (msg) => {
 export const tn = (n, one, many, vars = {}) => t(n === 1 ? one : many, { n, ...vars });
 
 export const TH = {
-  'Demo patients': 'ผู้ป่วยตัวอย่าง',
-  'Made-up patients with two months of workouts, for showing the app': 'ผู้ป่วยสมมติพร้อมประวัติออกกำลังกาย 2 เดือน สำหรับสาธิตแอป',
-  'Group {n}': 'กลุ่ม {n}',
-  'Your own patients': 'ผู้ป่วยของคุณ',
-  'Adds about two months of made-up workouts for your patients who are not demo patients. Their own workouts stay. These made-up workouts can only be removed in the Firebase console.': 'เพิ่มประวัติออกกำลังกายสมมติราว 2 เดือนให้ผู้ป่วยของคุณที่ไม่ใช่ผู้ป่วยตัวอย่าง ประวัติจริงยังอยู่ครบ ประวัติสมมตินี้ลบได้ใน Firebase console เท่านั้น',
-  'Add history for {n} patients': 'เพิ่มประวัติให้ผู้ป่วย {n} คน',
-  'Add made-up workouts for {n} of your real patients?': 'เพิ่มประวัติออกกำลังกายสมมติให้ผู้ป่วยจริง {n} คน?',
-  'Sign-in password for these patients': 'รหัสผ่านเข้าใช้ของผู้ป่วยเหล่านี้',
-  'At least {n} characters': 'อย่างน้อย {n} ตัวอักษร',
-  'Each one signs in with their first name and @gmail.com, for example {email}, on any phone.': 'แต่ละคนเข้าใช้ด้วยชื่อต้นตามด้วย @gmail.com เช่น {email} ได้จากทุกเครื่อง',
-  'Added': 'เพิ่มแล้ว',
-  'Add these 5 patients': 'เพิ่มผู้ป่วย 5 คนนี้',
-  'Made-up older adults with a plan and about two months of workouts: some do almost every session, some about half, some hardly any. Use one group per practitioner account. They are marked as demo and can be removed at any time.': 'ผู้สูงอายุสมมติ พร้อมแผนและประวัติออกกำลังกายราว 2 เดือน บางคนทำเกือบทุกครั้ง บางคนทำราวครึ่งหนึ่ง บางคนแทบไม่ทำ ใช้หนึ่งกลุ่มต่อบัญชีผู้ดูแลหนึ่งบัญชี ข้อมูลนี้ทำเครื่องหมายว่าเป็นตัวอย่างและลบได้ทุกเมื่อ',
-  'Remove demo patients ({n})': 'ลบผู้ป่วยตัวอย่าง ({n})',
-  'Remove {n} demo patients and all their workouts?': 'ลบผู้ป่วยตัวอย่าง {n} คนและประวัติออกกำลังกายทั้งหมด?',
   // Language button
   'Change language': 'เปลี่ยนภาษา',
   'Changes the words on every screen. The coach’s sound and subtitles are set separately.': 'เปลี่ยนภาษาของทุกหน้าจอ เสียงและคำบรรยายของโค้ชตั้งค่าแยกต่างหาก',

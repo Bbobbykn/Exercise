@@ -5,10 +5,9 @@
 
 const KEY = 'exerciseApp.v1';
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261213hist';
-import { t } from './i18n.js?v=20261213hist';
-import { demoGroup, demoHistory } from './demo.js?v=20261213hist';
-import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261213hist';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261213real';
+import { t } from './i18n.js?v=20261213real';
+import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261213real';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -52,6 +51,9 @@ function seed() {
 function migrate(data) {
   data.appointments ??= [];
   for (const u of data.users) {
+    // The made-up patients of 2026-12-13 are ordinary patients now (Bobby asked).
+    delete u.demo;
+    delete u.demoGroup;
     u.phone ??= '';
     u.practitionerId ??= null;
     u.username ??= '';
@@ -411,58 +413,6 @@ export const store = {
   },
   saveQuiet() {
     write();
-  },
-
-  // Demo patients (js/demo.js): made-up people with two months of workouts,
-  // marked demo: true so they can be removed again. Returns how many were added.
-  demoPatientsOf(practitionerId) {
-    return this.usersOf(practitionerId).filter((u) => u.demo);
-  },
-  addDemoPatients(practitionerId, group) {
-    if (this.demoPatientsOf(practitionerId).some((u) => u.demoGroup === group)) return 0;
-    const made = demoGroup(group, {
-      practitionerId,
-      newId: () => uid() + uid(),
-      newCode: (taken) => newPatientId([...db.users.map((u) => u.code), ...taken]),
-    });
-    // Sign-in: <first name>@gmail.com (full name if taken), as Bobby asked.
-    const taken = new Set(db.users.flatMap((u) => [u.username, u.email]).filter(Boolean));
-    for (const u of made.users) {
-      const words = u.name.toLowerCase().split(/\s+/);
-      const email = [`${words[0]}@gmail.com`, `${words.join('')}@gmail.com`, `${words.join('')}${u.code}@gmail.com`].find((e) => !taken.has(e));
-      taken.add(email);
-      Object.assign(u, { username: email, email });
-    }
-    db.users.push(...made.users);
-    db.sessions.push(...made.sessions);
-    db.appointments.push(...made.appointments);
-    giveIdLogins(db.users);
-    save();
-    return made.users;
-  },
-  // Made-up workouts (demo: true) for this practitioner's real patients that
-  // have none yet. Returns how many patients got a history.
-  realWithoutHistory(practitionerId) {
-    const have = new Set(db.sessions.filter((s) => s.demo).map((s) => s.userId));
-    return this.usersOf(practitionerId).filter((u) => !u.demo && !have.has(u.id));
-  },
-  addDemoHistory(practitionerId) {
-    const users = this.realWithoutHistory(practitionerId);
-    if (!users.length) return 0;
-    const { plans, sessions } = demoHistory(users, { newId: () => uid() + uid(), sessions: db.sessions });
-    for (const u of users) u.program = plans[u.id];
-    db.sessions.push(...sessions);
-    save();
-    return users.length;
-  },
-  // Removes this practitioner's demo patients with their workouts and check-ups.
-  removeDemoPatients(practitionerId) {
-    const ids = new Set(this.demoPatientsOf(practitionerId).map((u) => u.id));
-    db.users = db.users.filter((u) => !ids.has(u.id));
-    db.sessions = db.sessions.filter((s) => !ids.has(s.userId));
-    db.appointments = db.appointments.filter((a) => !ids.has(a.userId));
-    save();
-    return ids.size;
   },
 
   resetDemo() {
