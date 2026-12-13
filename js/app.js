@@ -1,23 +1,23 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261212camoff';
-import { mountCalendar } from './calendar.js?v=20261212camoff';
-import { parseVideo, videoEmbed } from './video.js?v=20261212camoff';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261212camoff';
-import { store, cleanAge } from './store.js?v=20261212camoff';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261212camoff';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261213wide';
+import { mountCalendar } from './calendar.js?v=20261213wide';
+import { parseVideo, videoEmbed } from './video.js?v=20261213wide';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213wide';
+import { store, cleanAge } from './store.js?v=20261213wide';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213wide';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261212camoff';
-import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261212camoff';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261212camoff';
-import { Voice } from './voice.js?v=20261212camoff';
-import { phrase } from './phrases.js?v=20261212camoff';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261212camoff';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261212camoff';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose } from './pose.js?v=20261212camoff';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261212camoff';
-import { fitScales, zoomRange, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261212camoff';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261212camoff';
+} from './auth.js?v=20261213wide';
+import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261213wide';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213wide';
+import { Voice } from './voice.js?v=20261213wide';
+import { phrase } from './phrases.js?v=20261213wide';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213wide';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213wide';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213wide';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213wide';
+import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213wide';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213wide';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -2297,15 +2297,32 @@ function exerciseScreen(uidv, item) {
   // Zoom: the camera's own zoom where the phone allows it, otherwise the
   // picture is scaled on screen (video and skeleton together). Saved per camera.
   const stage = $('#stage'), cam = $('#cam');
-  let hwZoom = null, zoom = 1, camZoomNow = null;
+  // Back camera only: phones with an ultra-wide lens switch to it when zooming
+  // out past the main camera's whole picture (wideId null = none found).
+  let hwZoom = null, hwMain = null, zoom = 1, camZoomNow = null;
+  let lens = 'main', wideId;
+  const hasWide = () => facing === 'environment' && !!wideId;
   const scalesNow = () => fitScales(stage.clientWidth, stage.clientHeight, video.videoWidth, video.videoHeight);
   const applyZoom = (z, { save = false } = {}) => {
     const scales = scalesNow();
-    const range = zoomRange(scales, hwZoom);
+    const range = fullRange(scales, hwMain, hasWide());
     zoom = Math.min(range.max, Math.max(range.min, z));
-    const parts = splitZoom(zoom, hwZoom, scales);
+    if (save) saveZoom(localStorage, facing, zoom);
+    const pick = pickLens(zoom, scales, hwMain, hasWide());
+    $('#zoomLevel').textContent = zoomLabel(zoom);
+    $('#zoomOut').disabled = zoom <= range.min + 0.005;
+    $('#zoomIn').disabled = zoom >= range.max - 0.005;
+    if (stream && pick.lens !== lens) {
+      // Change lens: restart the camera on the other lens, then zoom again.
+      lens = pick.lens;
+      stopCam();
+      begin();
+      return;
+    }
+    const lensHw = lens === 'main' ? hwMain : hwZoom;
+    const parts = splitZoom(pick.z, lensHw, scales);
     const track = stream?.getVideoTracks?.()[0];
-    if (hwZoom && track && parts.cam !== camZoomNow) {
+    if (lensHw && track && parts.cam !== camZoomNow) {
       camZoomNow = parts.cam;
       track.applyConstraints({ advanced: [{ zoom: parts.cam }] }).catch(() => {});
     }
@@ -2313,13 +2330,9 @@ function exerciseScreen(uidv, item) {
       const box = viewBox(stage.clientWidth, stage.clientHeight, video.videoWidth, video.videoHeight, parts.scale);
       Object.assign(cam.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
     }
-    $('#zoomLevel').textContent = zoomLabel(zoom);
-    $('#zoomOut').disabled = zoom <= range.min + 0.005;
-    $('#zoomIn').disabled = zoom >= range.max - 0.005;
-    if (save) saveZoom(localStorage, facing, zoom);
   };
   const stepZoom = (dir) => {
-    const stops = zoomStops(zoomRange(scalesNow(), hwZoom));
+    const stops = zoomStops(fullRange(scalesNow(), hwMain, hasWide()));
     applyZoom(nextStop(stops, zoom, dir), { save: true });
     haptic(15);
   };
@@ -2548,12 +2561,18 @@ function exerciseScreen(uidv, item) {
     status.hidden = false;
     status.innerHTML = `<span class="spinner" aria-hidden="true"></span><p>${t('Starting camera…')}</p>`;
     try {
-      const s = await startCamera(video, facing);
+      const s = await startCamera(video, facing, { deviceId: facing === 'environment' && lens === 'wide' && wideId ? wideId : undefined });
       if (stale()) { stopCamera(s); return; }
       stream = s;
       video.classList.toggle('mirrored', facing === 'user');
       hwZoom = cameraZoomCaps(stream.getVideoTracks()[0]);
+      if (lens === 'main') hwMain = hwZoom;
       camZoomNow = null;
+      // Camera names are only readable once the camera is allowed.
+      if (facing === 'environment' && wideId === undefined) {
+        wideId = await wideLensId();
+        if (stale()) return;
+      }
       applyZoom(loadZoom(localStorage, facing));
       status.innerHTML = `<span class="spinner" aria-hidden="true"></span><p>${t('Loading movement tracker…')}</p>`;
       const landmarker = await loadPoseModel();
@@ -2583,13 +2602,17 @@ function exerciseScreen(uidv, item) {
     wake = null;
   };
 
-  const stopAll = () => {
-    letSleep();
+  // Turns the camera off (used when switching camera or lens).
+  const stopCam = () => {
     stopDetect?.();
     stopDetect = null;
     stopCamera(stream);
     stream = null;
     if (video.srcObject) { stopCamera(video.srcObject); video.srcObject = null; }
+  };
+  const stopAll = () => {
+    letSleep();
+    stopCam();
   };
 
   cleanup = () => {
@@ -2612,8 +2635,10 @@ function exerciseScreen(uidv, item) {
   $('#zoomIn').onclick = () => stepZoom(1);
   $('#zoomOut').onclick = () => stepZoom(-1);
   $('#flip').onclick = () => {
-    stopAll();
+    stopCam();
     facing = facing === 'user' ? 'environment' : 'user';
+    lens = 'main';
+    hwMain = null;
     begin();
   };
 

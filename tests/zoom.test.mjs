@@ -67,7 +67,8 @@ test('stops step through 1 and end at both limits', () => {
 
 test('labels', () => {
   assert.equal(zoomLabel(1), '1.0×');
-  assert.equal(zoomLabel(0.37), '0.4×');
+  assert.equal(zoomLabel(0.37), '0.37×');
+  assert.equal(zoomLabel(0.8), '0.8×');
   assert.equal(zoomLabel(2.5), '2.5×');
 });
 
@@ -88,4 +89,40 @@ test('camera zoom capability read safely', () => {
   assert.equal(cameraZoomCaps({ getCapabilities: () => ({ zoom: { min: 1, max: 1 } }) }), null);
   assert.deepEqual(cameraZoomCaps({ getCapabilities: () => ({ zoom: { min: 1, max: 10, step: 0.1 } }) }), { min: 1, max: 10, step: 0.1 });
   assert.equal(cameraZoomCaps({ getCapabilities: () => { throw new Error('x'); } }), null);
+});
+
+import { findWideLens, cameraSize, isMobileDevice } from '../js/pose.js';
+import { pickLens, fullRange, WIDE_LENS } from '../js/zoom.js';
+
+test('computers ask for the full 16:9 webcam picture, phones for 4:3', () => {
+  assert.deepEqual(cameraSize(false), { width: { ideal: 1280 }, height: { ideal: 720 } });
+  assert.deepEqual(cameraSize(true), { width: { ideal: 640 }, height: { ideal: 480 } });
+  assert.equal(isMobileDevice({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/131', maxTouchPoints: 0 }), false);
+  assert.equal(isMobileDevice({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari', maxTouchPoints: 5 }), true); // iPad
+  assert.equal(isMobileDevice({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' }), true);
+  assert.equal(isMobileDevice({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8)' }), true);
+});
+
+test('finds the ultra-wide back lens by name', () => {
+  const cams = (...labels) => labels.map((label, i) => ({ kind: 'videoinput', label, deviceId: `d${i}` }));
+  assert.equal(findWideLens(cams('Front Camera', 'Back Camera', 'Back Ultra Wide Camera', 'Back Dual Wide Camera')), 'd2');
+  assert.equal(findWideLens(cams('Front Camera', 'Back Camera', 'Back Dual Wide Camera')), null);
+  assert.equal(findWideLens(cams('camera2 0, facing back', 'camera2 1, facing front')), null);
+  assert.equal(findWideLens(cams('FaceTime HD Camera')), null);
+  assert.equal(findWideLens([]), null);
+  assert.equal(findWideLens(undefined), null);
+});
+
+test('the ultra-wide lens is only used past the main camera whole picture', () => {
+  const main = zoomRange(S, null);
+  assert.equal(pickLens(1, S, null, true).lens, 'main');
+  assert.equal(pickLens(main.min, S, null, true).lens, 'main');
+  const w = pickLens(main.min * 0.8, S, null, true);
+  assert.equal(w.lens, 'wide');
+  assert.ok(Math.abs(w.z - main.min * 0.8 / WIDE_LENS) < 1e-9);
+  assert.equal(pickLens(main.min * 0.8, S, null, false).lens, 'main');
+  const r = fullRange(S, null, true);
+  assert.ok(Math.abs(r.min - WIDE_LENS * main.min) < 1e-9, 'zooms out twice as far');
+  assert.deepEqual(fullRange(S, null, false), main);
+  assert.ok(zoomStops(r).length > zoomStops(main).length);
 });
