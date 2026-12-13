@@ -9,8 +9,8 @@
 // it; whoever knows a name and the ID can read the doc and sign in, the same
 // as the ID login itself.
 
-import { online, firebase, FIREBASE_CONFIG } from './cloud.js?v=20261213wide';
-import { hashPassword, newSalt } from './accounts.js?v=20261213wide';
+import { online, firebase, FIREBASE_CONFIG } from './cloud.js?v=20261213demo';
+import { hashPassword, newSalt } from './accounts.js?v=20261213demo';
 
 const KEY_SALT = 'movewell-id-login';
 
@@ -100,6 +100,42 @@ export async function createIdLogin(u) {
       await f.setDoc(f.doc(db2, 'pinLogins', await loginKey(k, u.code)), { uid, email, secret });
     }
     return uid;
+  } finally {
+    f.deleteApp(app2).catch(() => {});
+  }
+}
+
+// Demo patients (js/demo.js) get an ordinary online account so they can sign
+// in on any phone: <first name>@gmail.com (or the full name if that is taken)
+// and the password the practitioner typed on Profile > Demo patients. Run on
+// the practitioner's phone once the record is online without an owner; the
+// new account claims it the same way a patient signing up with their ID does.
+// Returns { uid, email }.
+export async function createDemoLogin(u, password) {
+  const f = await firebase();
+  const { app2, auth2, db2 } = secondApp(f, `demo-${u.id}`);
+  try {
+    const words = String(u.name ?? '').toLowerCase().split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, '')).filter(Boolean);
+    const tries = [...new Set([u.email, `${words[0]}@gmail.com`, `${words.join('')}@gmail.com`, `${words.join('')}${u.code}@gmail.com`].filter(Boolean))];
+    let cred = null, email = '';
+    for (const e of tries) {
+      try {
+        cred = await f.createUserWithEmailAndPassword(auth2, e, password);
+      } catch (err) {
+        if (!String(err?.code).includes('email-already-in-use')) throw err;
+        // Made by an earlier try that stopped half way: the same password works
+        // and the account has no record yet.
+        cred = await f.signInWithEmailAndPassword(auth2, e, password).catch(() => null);
+        if (cred) {
+          const owns = await f.getDocs(f.query(f.collection(db2, 'patients'), f.where('owner', '==', cred.user.uid), f.limit(1)));
+          if (!owns.empty) cred = null;
+        }
+      }
+      if (cred) { email = e; break; }
+    }
+    if (!cred) throw new Error('No free email for demo patient');
+    await f.updateDoc(f.doc(db2, 'patients', u.id), { owner: cred.user.uid, username: email, email });
+    return { uid: cred.user.uid, email };
   } finally {
     f.deleteApp(app2).catch(() => {});
   }
