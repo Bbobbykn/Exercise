@@ -1,23 +1,23 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261213half';
-import { mountCalendar } from './calendar.js?v=20261213half';
-import { parseVideo, videoEmbed } from './video.js?v=20261213half';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213half';
-import { store, cleanAge } from './store.js?v=20261213half';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213half';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261213reps';
+import { mountCalendar } from './calendar.js?v=20261213reps';
+import { parseVideo, videoEmbed } from './video.js?v=20261213reps';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213reps';
+import { store, cleanAge } from './store.js?v=20261213reps';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213reps';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261213half';
-import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261213half';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213half';
-import { Voice } from './voice.js?v=20261213half';
-import { phrase } from './phrases.js?v=20261213half';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213half';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213half';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213half';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213half';
-import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213half';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213half';
+} from './auth.js?v=20261213reps';
+import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261213reps';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213reps';
+import { Voice } from './voice.js?v=20261213reps';
+import { phrase } from './phrases.js?v=20261213reps';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213reps';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213reps';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213reps';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213reps';
+import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213reps';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213reps';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -2341,6 +2341,9 @@ function exerciseScreen(uidv, item) {
   const rules = countingRules(ex, item);
   let counter = RepCounter.forExercise(ex, target, item.level, item.custom);
   const smoother = new Smoother();
+  // Body lean is smoothed too, so one jumpy frame can't spoil a good rep.
+  const leanSmoother = new Smoother(0.3);
+  const poseTrack = makeTrack(); // heel raises: the heels-down level
   let set = 1, totalReps = 0, totalPartials = 0, resting = false, finished = false;
   let lostSince = null, restTimer = null;
   let formIssue = null; // 'lean' | 'deep' during the current rep
@@ -2425,18 +2428,19 @@ function exerciseScreen(uidv, item) {
     const w = video.videoWidth, h = video.videoHeight;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; applyZoom(zoom); }
     const mirrored = facing === 'user';
-    const checks = formChecks(ex, landmarks, w, h, target, rules);
+    const checks = formChecks(ex, landmarks, w, h, target, rules, 0.5, poseTrack);
     drawPose(canvas, landmarks, { checks, mirrored });
     const formOk = checks.length ? checks.every((c) => c.good) : null;
     $('#form').className = 'form-ind ' + (formOk == null ? '' : formOk ? 'g' : 'r');
     $('#formLabel').textContent = t(formOk == null ? 'Form' : formOk ? 'Good' : 'Adjust');
-    const m = measure(ex, landmarks, w, h);
+    const m = measure(ex, landmarks, w, h, undefined, poseTrack);
     if (!m) {
       lostSince ??= Date.now();
       // Out of view for a moment: cancel the rep in progress so it can't count.
       if (Date.now() - lostSince > 700) {
         counter.interrupt();
         smoother.reset();
+        leanSmoother.reset();
       }
       if (Date.now() - lostSince > 2000 && !resting && !finished) {
         feedback('notVisible', { tone: 'warn' });
@@ -2446,7 +2450,7 @@ function exerciseScreen(uidv, item) {
     lostSince = null;
     const a = smoother.next(m.angle);
     if (resting || finished) return;
-    const leaning = ex.checkTrunk && m.lean > rules.maxLean;
+    const leaning = ex.checkTrunk && leanSmoother.next(m.lean) > rules.maxLean;
     const tooDeep = rules.safeLimit != null && (ex.direction < 0 ? a < rules.safeLimit : a > rules.safeLimit);
     if (counter.state === 'start') formIssue = null;
     if (tooDeep) formIssue = 'deep';
