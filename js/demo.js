@@ -8,8 +8,8 @@
 // group and the day, so the same day gives the same history (and tests are
 // repeatable).
 
-import { ALL_DAYS, ymd, addDays, isScheduled } from './schedule.js?v=20261213demo';
-import { EXERCISES } from './exercises.js?v=20261213demo';
+import { ALL_DAYS, ymd, addDays, isScheduled } from './schedule.js?v=20261213demo2';
+import { EXERCISES } from './exercises.js?v=20261213demo2';
 
 export const DEMO_DAYS = 61; // about two months back from today
 const MWF = [1, 3, 5];
