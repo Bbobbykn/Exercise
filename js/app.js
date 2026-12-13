@@ -1,25 +1,24 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261213follow';
-import { mountCalendar } from './calendar.js?v=20261213follow';
-import { parseVideo, videoEmbed } from './video.js?v=20261213follow';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213follow';
-import { store, cleanAge } from './store.js?v=20261213follow';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213follow';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261213revert';
+import { mountCalendar } from './calendar.js?v=20261213revert';
+import { parseVideo, videoEmbed } from './video.js?v=20261213revert';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213revert';
+import { store, cleanAge } from './store.js?v=20261213revert';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213revert';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261213follow';
-import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261213follow';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213follow';
-import { Voice } from './voice.js?v=20261213follow';
-import { phrase } from './phrases.js?v=20261213follow';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213follow';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213follow';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213follow';
-import { PersonTracker, partIds, framingHint } from './track.js?v=20261213follow';
-import { PersonFollower } from './follow.js?v=20261213follow';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213follow';
-import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213follow';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213follow';
+} from './auth.js?v=20261213revert';
+import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261213revert';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213revert';
+import { Voice } from './voice.js?v=20261213revert';
+import { phrase } from './phrases.js?v=20261213revert';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213revert';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213revert';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213revert';
+import { PersonTracker, partIds, framingHint } from './track.js?v=20261213revert';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213revert';
+import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213revert';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213revert';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -2345,11 +2344,10 @@ function exerciseScreen(uidv, item) {
   const smoother = new Smoother();
   // Body lean is smoothed too, so one jumpy frame can't spoil a good rep.
   const leanSmoother = new Smoother(0.3);
-  let poseTrack = makeTrack(); // heel raises: the heels-down level
+  const poseTrack = makeTrack(); // heel raises: the heels-down level
   // Only the body parts this exercise uses have to be on screen.
   const needIds = partIds(ex.need ?? ['shoulder', 'hip', 'knee', 'ankle']);
   const person = new PersonTracker({ need: needIds });
-  const follower = new PersonFollower(); // follows the patient, not people behind them
   let set = 1, totalReps = 0, totalPartials = 0, resting = false, finished = false;
   let lostSince = null, restTimer = null;
   let formIssue = null; // 'lean' | 'deep' during the current rep
@@ -2415,7 +2413,6 @@ function exerciseScreen(uidv, item) {
       const cue = { shallow: cueKey('partial'), nohold: cueKey('nohold'), form: formCue, fast: 'fast' }[e.reason];
       feedback(cue ?? cueKey('partial'), { tone: 'warn', urgent: true });
     } else if (e.type === 'rep') {
-      follower.settle(); // from now on nobody else can take over
       totalReps++;
       extremes.push(e.extreme);
       showReps(true);
@@ -2431,20 +2428,8 @@ function exerciseScreen(uidv, item) {
     }
   };
 
-  const onFrame = (finders) => {
+  const onFrame = (poses) => {
     const w = video.videoWidth, h = video.videoHeight;
-    const followed = follower.update(finders, w / h, Date.now());
-    if (followed.changed) {
-      if (follower.byHand) haptic(15);
-      // Someone else is followed now: wait for their start position, so
-      // half a rep from each person never counts as one.
-      counter.state = 'waiting';
-      smoother.reset();
-      leanSmoother.reset();
-      poseTrack = makeTrack();
-      person.reset();
-    }
-    const poses = followed.landmarks ? [followed.landmarks] : [];
     // Follow the person exercising; anything that is not a believable body
     // (furniture, a shadow, someone walking past) is treated as not seen.
     const landmarks = person.pick(poses, w, h);
@@ -2534,7 +2519,6 @@ function exerciseScreen(uidv, item) {
     showReps();
     $('#setLabel').textContent = `${set}/${item.sets}`;
     resting = false;
-    follower.unsettle(); // they may have walked away to rest
     say('setStart', (lang) => ({ n: set, cue: phrase(lang, cueKey('waiting')) }), { urgent: true });
   };
 
@@ -2588,8 +2572,6 @@ function exerciseScreen(uidv, item) {
   const begin = async () => {
     const mine = ++attempt;
     const stale = () => closed || mine !== attempt;
-    follower.reset();
-    person.reset();
     status.hidden = false;
     status.innerHTML = `<span class="spinner" aria-hidden="true"></span><p>${t('Starting camera…')}</p>`;
     try {
@@ -2607,11 +2589,11 @@ function exerciseScreen(uidv, item) {
       }
       applyZoom(loadZoom(localStorage, facing));
       status.innerHTML = `<span class="spinner" aria-hidden="true"></span><p>${t('Loading movement tracker…')}</p>`;
-      const models = await loadPoseModel();
+      const landmarker = await loadPoseModel();
       if (stale()) return;
       status.hidden = true;
       feedback(cueKey('waiting'), { tone: 'warn' });
-      stopDetect = runDetection(models, video, onFrame);
+      stopDetect = runDetection(landmarker, video, onFrame);
     } catch (err) {
       if (stale()) return;
       const denied = err?.name === 'NotAllowedError';
@@ -2664,13 +2646,6 @@ function exerciseScreen(uidv, item) {
   $('#moreRest').onclick = moreRest;
   $$('[data-unwell]').forEach((b) => (b.onclick = () => finish(false, { unwell: true })));
   $('#mute').onclick = () => coachSheet(refreshCoach);
-  // Tap a person in the picture to follow them instead.
-  stage.onclick = (e) => {
-    if (e.target.closest('button, .overlay')) return;
-    const box = cam.getBoundingClientRect();
-    const x = (e.clientX - box.left) / box.width, y = (e.clientY - box.top) / box.height;
-    follower.tap(facing === 'user' ? 1 - x : x, y);
-  };
   $('#zoomIn').onclick = () => stepZoom(1);
   $('#zoomOut').onclick = () => stepZoom(-1);
   $('#flip').onclick = () => {

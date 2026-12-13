@@ -15,7 +15,7 @@ const LM = fs.readFileSync('/tmp/zt/lm.json', 'utf8');
   await page.route('**/js/firebase-config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: 'export const FIREBASE_CONFIG = null;' }));
   await page.route('**/vision_bundle.mjs', (r) => r.fulfill({ contentType: 'text/javascript', body: `const LM=${LM};
     export const FilesetResolver={forVisionTasks:async()=>({})};
-    export const PoseLandmarker={createFromOptions:async()=>({detectForVideo:()=>({landmarks:[LM]}),detect:()=>({landmarks:[LM]})})};` }));
+    export const PoseLandmarker={createFromOptions:async()=>({detectForVideo:()=>({landmarks:[LM]})})};` }));
   await page.route('**/*', (r) => /localhost/.test(r.request().url()) || r.request().url().includes('vision_bundle') ? r.fallback() : r.abort());
   await page.goto('http://localhost:8765/');
   await page.evaluate(() => sessionStorage.setItem('exerciseApp.v1.who', JSON.stringify({ role: 'user', id: 'u-demo' })));
