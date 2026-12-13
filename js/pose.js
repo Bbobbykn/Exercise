@@ -1,6 +1,8 @@
 // Camera access and in-browser pose detection with MediaPipe Pose Landmarker.
 // Video never leaves the phone: the model runs locally in the browser.
 
+import { MAX_PEOPLE } from './track.js?v=20261213track';
+
 const MP_VERSION = '0.10.14';
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 const MODEL_URL =
@@ -8,21 +10,29 @@ const MODEL_URL =
 
 let landmarkerPromise = null;
 
+// Returns { one, all }: "one" follows a single person smoothly and quickly,
+// "all" finds up to MAX_PEOPLE so js/track.js can choose the patient. It
+// treats every picture as new (IMAGE): in VIDEO mode it holds on to people
+// seen earlier and can miss someone who steps in front of them.
 export function loadPoseModel() {
   if (!landmarkerPromise) {
     landmarkerPromise = (async () => {
       const { FilesetResolver, PoseLandmarker } = await import(`${MP_BASE}/vision_bundle.mjs`);
       const fileset = await FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
-      const options = (delegate) => ({
+      const create = (runningMode, numPoses, delegate) => PoseLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: MODEL_URL, delegate },
-        runningMode: 'VIDEO',
-        numPoses: 1,
+        runningMode,
+        numPoses,
       });
-      try {
-        return await PoseLandmarker.createFromOptions(fileset, options('GPU'));
-      } catch {
-        return await PoseLandmarker.createFromOptions(fileset, options('CPU'));
-      }
+      const make = async (...mode) => {
+        try {
+          return await create(...mode, 'GPU');
+        } catch {
+          return await create(...mode, 'CPU');
+        }
+      };
+      const one = await make('VIDEO', 1);
+      return { one, all: await make('IMAGE', MAX_PEOPLE) };
     })();
     landmarkerPromise.catch(() => (landmarkerPromise = null));
   }
@@ -89,16 +99,39 @@ export function stopCamera(stream) {
   stream?.getTracks().forEach((t) => t.stop());
 }
 
-// Runs detection on each new video frame and hands landmarks to onFrame.
-export function runDetection(landmarker, video, onFrame) {
+// The two ways js/track.js looks at a picture (a video or canvas).
+export function poseFinders({ one, all }, source, size = () => [source.videoWidth, source.videoHeight]) {
+  const masked = document.createElement('canvas');
+  const ctx = masked.getContext('2d');
+  return {
+    findAll: () => all.detect(source).landmarks ?? [],
+    // The rest of the picture is blacked out instead of cut off, so joint
+    // positions stay the same as in the full picture.
+    findOne: ({ left, top, right, bottom }, fresh) => {
+      const [w, h] = size();
+      if (masked.width !== w || masked.height !== h) { masked.width = w; masked.height = h; }
+      const x = Math.floor(left * w), y = Math.floor(top * h);
+      const aw = Math.ceil(right * w) - x, ah = Math.ceil(bottom * h) - y;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, w, h);
+      // An empty picture makes the model let go of whoever it followed before.
+      if (fresh) one.detectForVideo(masked, performance.now());
+      if (aw > 0 && ah > 0) ctx.drawImage(source, x, y, aw, ah, x, y, aw, ah);
+      return one.detectForVideo(masked, performance.now()).landmarks?.[0] ?? null;
+    },
+  };
+}
+
+// Calls onFrame with the finders for each new video frame.
+export function runDetection(models, video, onFrame) {
+  const finders = poseFinders(models, video);
   let running = true;
   let lastTime = -1;
   const loop = () => {
     if (!running) return;
     if (video.readyState >= 2 && video.currentTime !== lastTime) {
       lastTime = video.currentTime;
-      const result = landmarker.detectForVideo(video, performance.now());
-      onFrame(result.landmarks?.[0] ?? null);
+      onFrame(finders);
     }
     requestAnimationFrame(loop);
   };

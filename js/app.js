@@ -1,23 +1,24 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261213real';
-import { mountCalendar } from './calendar.js?v=20261213real';
-import { parseVideo, videoEmbed } from './video.js?v=20261213real';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213real';
-import { store, cleanAge } from './store.js?v=20261213real';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213real';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261213track';
+import { mountCalendar } from './calendar.js?v=20261213track';
+import { parseVideo, videoEmbed } from './video.js?v=20261213track';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213track';
+import { store, cleanAge } from './store.js?v=20261213track';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213track';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261213real';
-import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261213real';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213real';
-import { Voice } from './voice.js?v=20261213real';
-import { phrase } from './phrases.js?v=20261213real';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213real';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213real';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213real';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213real';
-import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213real';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213real';
+} from './auth.js?v=20261213track';
+import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261213track';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213track';
+import { Voice } from './voice.js?v=20261213track';
+import { phrase } from './phrases.js?v=20261213track';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213track';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213track';
+import { PersonTracker } from './track.js?v=20261213track';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213track';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213track';
+import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213track';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213track';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -2341,6 +2342,7 @@ function exerciseScreen(uidv, item) {
   const rules = countingRules(ex, item);
   let counter = RepCounter.forExercise(ex, target, item.level, item.custom);
   const smoother = new Smoother();
+  const tracker = new PersonTracker(); // follows the patient, not people behind them
   let set = 1, totalReps = 0, totalPartials = 0, resting = false, finished = false;
   let lostSince = null, restTimer = null;
   let formIssue = null; // 'lean' | 'deep' during the current rep
@@ -2406,6 +2408,7 @@ function exerciseScreen(uidv, item) {
       const cue = { shallow: cueKey('partial'), nohold: cueKey('nohold'), form: formCue, fast: 'fast' }[e.reason];
       feedback(cue ?? cueKey('partial'), { tone: 'warn', urgent: true });
     } else if (e.type === 'rep') {
+      tracker.settle(); // from now on nobody else can take over
       totalReps++;
       extremes.push(e.extreme);
       showReps(true);
@@ -2421,8 +2424,16 @@ function exerciseScreen(uidv, item) {
     }
   };
 
-  const onFrame = (landmarks) => {
+  const onFrame = (finders) => {
     const w = video.videoWidth, h = video.videoHeight;
+    const { landmarks, changed } = tracker.update(finders, w / h, Date.now());
+    if (changed) {
+      if (tracker.byHand) haptic(15);
+      // Someone else is followed now: wait for their start position, so
+      // half a rep from each person never counts as one.
+      counter.state = 'waiting';
+      smoother.reset();
+    }
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; applyZoom(zoom); }
     const mirrored = facing === 'user';
     const checks = formChecks(ex, landmarks, w, h, target, rules);
@@ -2505,6 +2516,7 @@ function exerciseScreen(uidv, item) {
     showReps();
     $('#setLabel').textContent = `${set}/${item.sets}`;
     resting = false;
+    tracker.unsettle(); // they may have walked away to rest
     say('setStart', (lang) => ({ n: set, cue: phrase(lang, cueKey('waiting')) }), { urgent: true });
   };
 
@@ -2558,6 +2570,7 @@ function exerciseScreen(uidv, item) {
   const begin = async () => {
     const mine = ++attempt;
     const stale = () => closed || mine !== attempt;
+    tracker.reset();
     status.hidden = false;
     status.innerHTML = `<span class="spinner" aria-hidden="true"></span><p>${t('Starting camera…')}</p>`;
     try {
@@ -2575,11 +2588,11 @@ function exerciseScreen(uidv, item) {
       }
       applyZoom(loadZoom(localStorage, facing));
       status.innerHTML = `<span class="spinner" aria-hidden="true"></span><p>${t('Loading movement tracker…')}</p>`;
-      const landmarker = await loadPoseModel();
+      const models = await loadPoseModel();
       if (stale()) return;
       status.hidden = true;
       feedback(cueKey('waiting'), { tone: 'warn' });
-      stopDetect = runDetection(landmarker, video, onFrame);
+      stopDetect = runDetection(models, video, onFrame);
     } catch (err) {
       if (stale()) return;
       const denied = err?.name === 'NotAllowedError';
@@ -2632,6 +2645,13 @@ function exerciseScreen(uidv, item) {
   $('#moreRest').onclick = moreRest;
   $$('[data-unwell]').forEach((b) => (b.onclick = () => finish(false, { unwell: true })));
   $('#mute').onclick = () => coachSheet(refreshCoach);
+  // Tap a person in the picture to follow them instead.
+  stage.onclick = (e) => {
+    if (e.target.closest('button, .overlay')) return;
+    const box = cam.getBoundingClientRect();
+    const x = (e.clientX - box.left) / box.width, y = (e.clientY - box.top) / box.height;
+    tracker.tap(facing === 'user' ? 1 - x : x, y);
+  };
   $('#zoomIn').onclick = () => stepZoom(1);
   $('#zoomOut').onclick = () => stepZoom(-1);
   $('#flip').onclick = () => {

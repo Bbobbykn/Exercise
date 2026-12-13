@@ -5,9 +5,9 @@
 
 const KEY = 'exerciseApp.v1';
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261213real';
-import { t } from './i18n.js?v=20261213real';
-import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261213real';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261213track';
+import { t } from './i18n.js?v=20261213track';
+import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261213track';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
