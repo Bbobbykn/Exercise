@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   const page = await ctx.newPage();
   await page.route('**/js/firebase-config.js*', (r) => r.fulfill({ contentType: 'text/javascript', body: 'export const FIREBASE_CONFIG = null;' }));
   await page.route('**/vision_bundle.mjs', (r) => r.fulfill({ contentType: 'text/javascript', body: `export const FilesetResolver={forVisionTasks:async()=>({})};
-    export const PoseLandmarker={createFromOptions:async()=>{await new Promise(r=>setTimeout(r,window.__modelDelay??0));return {detectForVideo:()=>({landmarks:[]})}}};` }));
+    export const PoseLandmarker={createFromOptions:async()=>{await new Promise(r=>setTimeout(r,window.__modelDelay??0));return {detectForVideo:()=>({landmarks:[]}),detect:()=>({landmarks:[]})}}};` }));
   await page.route('**/*', (r) => /localhost/.test(r.request().url()) || r.request().url().includes('vision_bundle') ? r.fallback() : r.abort());
   await page.goto('http://localhost:8765/');
   await page.evaluate(() => sessionStorage.setItem('exerciseApp.v1.who', JSON.stringify({ role: 'user', id: 'u-demo' })));
