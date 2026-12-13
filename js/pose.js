@@ -1,6 +1,8 @@
 // Camera access and in-browser pose detection with MediaPipe Pose Landmarker.
 // Video never leaves the phone: the model runs locally in the browser.
 
+import { MAX_PEOPLE } from './follow.js?v=20261213follow';
+
 const MP_VERSION = '0.10.14';
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 // The "full" model tracks bodies more accurately than "lite" and is less
@@ -11,34 +13,49 @@ const MODEL_URL = {
   lite: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
 };
 
-// Up to two bodies, so the app can follow the person exercising when
-// someone else (a helper, a picture) is also in view. Higher confidence
-// than the default 0.5, so weak "bodies" in the background are dropped.
-export const POSE_OPTIONS = {
-  runningMode: 'VIDEO',
-  numPoses: 2,
+// Higher confidence than the default 0.5, so weak "bodies" in the
+// background (furniture, shadows) are dropped.
+const CONFIDENCE = {
   minPoseDetectionConfidence: 0.6,
   minPosePresenceConfidence: 0.6,
   minTrackingConfidence: 0.6,
 };
 
+// Two detectors (js/follow.js chooses and follows the patient with them):
+// "one" follows a single person smoothly (VIDEO mode, full model, lite on
+// slow phones); "all" finds up to MAX_PEOPLE so the patient can be chosen.
+// "all" treats every picture as new (IMAGE): in VIDEO mode it holds on to
+// people seen earlier and can miss someone who steps in front of them. It
+// runs only while choosing, and uses the lite model to stay quick.
+export const POSE_OPTIONS = {
+  one: { runningMode: 'VIDEO', numPoses: 1, ...CONFIDENCE },
+  all: { runningMode: 'IMAGE', numPoses: MAX_PEOPLE, ...CONFIDENCE },
+};
+
 const landmarkers = {};
 
-export function loadPoseModel(variant = 'full') {
-  if (!landmarkers[variant]) {
-    landmarkers[variant] = (async () => {
+function loadDetector(kind, variant) {
+  const key = `${kind}-${variant}`;
+  if (!landmarkers[key]) {
+    landmarkers[key] = (async () => {
       const { FilesetResolver, PoseLandmarker } = await import(`${MP_BASE}/vision_bundle.mjs`);
       const fileset = await FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
-      const options = (delegate) => ({ baseOptions: { modelAssetPath: MODEL_URL[variant], delegate }, ...POSE_OPTIONS });
+      const options = (delegate) => ({ baseOptions: { modelAssetPath: MODEL_URL[variant], delegate }, ...POSE_OPTIONS[kind] });
       try {
         return await PoseLandmarker.createFromOptions(fileset, options('GPU'));
       } catch {
         return await PoseLandmarker.createFromOptions(fileset, options('CPU'));
       }
     })();
-    landmarkers[variant].catch(() => delete landmarkers[variant]);
+    landmarkers[key].catch(() => delete landmarkers[key]);
   }
-  return landmarkers[variant];
+  return landmarkers[key];
+}
+
+// Returns { one, all } (see POSE_OPTIONS).
+export async function loadPoseModel(variant = 'full') {
+  const one = await loadDetector('one', variant);
+  return { one, all: await loadDetector('all', 'lite') };
 }
 
 // Phones and tablets (iPads report themselves as a Mac with a touch screen).
@@ -101,29 +118,59 @@ export function stopCamera(stream) {
   stream?.getTracks().forEach((t) => t.stop());
 }
 
-// Runs detection on each new video frame and hands every body found (a
-// list of landmark lists, possibly empty) to onFrame. If the full model is
-// too slow on this phone (over 85 ms a frame on average), it switches to
-// the lite model so the picture keeps up.
-export function runDetection(landmarker, video, onFrame, { slowMs = 85 } = {}) {
+// The two ways js/follow.js looks at a picture (a video or canvas).
+// models.one may be swapped later (see runDetection).
+export function poseFinders(models, source, size = () => [source.videoWidth, source.videoHeight]) {
+  const masked = document.createElement('canvas');
+  const ctx = masked.getContext('2d');
+  return {
+    findAll: () => models.all.detect(source).landmarks ?? [],
+    // The rest of the picture is blacked out instead of cut off, so joint
+    // positions stay the same as in the full picture.
+    findOne: ({ left, top, right, bottom }, fresh) => {
+      const [w, h] = size();
+      if (masked.width !== w || masked.height !== h) { masked.width = w; masked.height = h; }
+      const x = Math.floor(left * w), y = Math.floor(top * h);
+      const aw = Math.ceil(right * w) - x, ah = Math.ceil(bottom * h) - y;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, w, h);
+      // An empty picture makes the model let go of whoever it followed before.
+      if (fresh) models.one.detectForVideo(masked, performance.now());
+      if (aw > 0 && ah > 0) ctx.drawImage(source, x, y, aw, ah, x, y, aw, ah);
+      return models.one.detectForVideo(masked, performance.now()).landmarks?.[0] ?? null;
+    },
+  };
+}
+
+// Calls onFrame with the finders for each new video frame. If the full
+// model is too slow on this phone (over 85 ms a frame on average for the
+// person followed), it switches to the lite model so the picture keeps up.
+export function runDetection(loaded, video, onFrame, { slowMs = 85 } = {}) {
+  const models = { ...loaded };
+  const plain = poseFinders(models, video);
+  let timed = 0, total = 0, switching = false;
+  const finders = {
+    findAll: plain.findAll,
+    findOne: (...args) => {
+      const t0 = performance.now();
+      const found = plain.findOne(...args);
+      if (!switching && ++timed > 5) {
+        total += performance.now() - t0; // skip the first frames, which warm up
+        if (timed === 35 && total / 30 > slowMs) {
+          switching = true;
+          loadDetector('one', 'lite').then((lite) => { models.one = lite; }).catch(() => {});
+        }
+      }
+      return found;
+    },
+  };
   let running = true;
   let lastTime = -1;
-  let current = landmarker, timed = 0, total = 0, switching = false;
   const loop = () => {
     if (!running) return;
     if (video.readyState >= 2 && video.currentTime !== lastTime) {
       lastTime = video.currentTime;
-      const t0 = performance.now();
-      const result = current.detectForVideo(video, t0);
-      const took = performance.now() - t0;
-      if (!switching && current === landmarker && ++timed > 5) {
-        total += took; // skip the first frames, which warm up
-        if (timed === 35 && total / 30 > slowMs) {
-          switching = true;
-          loadPoseModel('lite').then((lite) => { current = lite; }).catch(() => {});
-        }
-      }
-      onFrame(result.landmarks ?? []);
+      onFrame(finders);
     }
     requestAnimationFrame(loop);
   };

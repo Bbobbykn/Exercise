@@ -9,7 +9,7 @@
 // somewhere else. A dropped frame counts as "not visible", so it can never
 // count a rep.
 
-import { LM } from './exercises.js?v=20261213parts';
+import { LM } from './exercises.js?v=20261213follow';
 
 const MAIN = [11, 12, 23, 24, 25, 26, 27, 28]; // shoulders, hips, knees, ankles
 
