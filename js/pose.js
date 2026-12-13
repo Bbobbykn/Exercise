@@ -45,7 +45,7 @@ export function cameraSize(mobile) {
 // The ultra-wide back lens (the "0.5" camera), where the browser lists it
 // separately, for example "Back Ultra Wide Camera" on iPhone.
 export function findWideLens(devices) {
-  const wide = /ultra[\s-]?wide|ultrawide|อัลตร[าา้]\s?ไวด์|0[.,]5\s?x/i;
+  const wide = /ultra[\s-]?wide|ultrawide|อัลตร้?า\s?ไวด์|0[.,]5\s?x/i;
   return devices?.find?.((d) => d.kind === 'videoinput' && wide.test(d.label ?? '') && !/front|user|หน้า/i.test(d.label ?? ''))?.deviceId ?? null;
 }
 

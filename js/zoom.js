@@ -50,20 +50,21 @@ export function nextStop(stops, z, dir) {
 // The ultra-wide back lens sees about twice as wide as the main camera.
 export const WIDE_LENS = 0.5;
 
-// Which lens a zoom level needs: the ultra-wide one (if the phone has it)
-// only for zooming out past the whole picture of the main camera.
-// hwMain: the main camera's own zoom range (or null). Returns the lens and
-// the zoom level to use on that lens.
+// Which lens a zoom level needs. With an ultra-wide lens (back camera on
+// iPhone), zoom-out ends at 0.5x like the iPhone camera app: the ultra-wide
+// picture filling the screen. It is used for 0.5x and for anything below the
+// main camera's whole picture. hwMain: the main camera's own zoom range (or
+// null). Returns the lens and the zoom level to use on that lens.
 export function pickLens(z, scales, hwMain, hasWide) {
   const mainMin = zoomRange(scales, hwMain).min;
-  if (hasWide && z < mainMin - 0.005) return { lens: 'wide', z: z / WIDE_LENS };
+  if (hasWide && (z <= WIDE_LENS + 0.005 || z < mainMin - 0.005)) return { lens: 'wide', z: z / WIDE_LENS };
   return { lens: 'main', z };
 }
 
-// Zoom range including the ultra-wide lens when there is one.
+// Zoom range including the ultra-wide lens when there is one (down to 0.5x).
 export function fullRange(scales, hwMain, hasWide) {
   const r = zoomRange(scales, hwMain);
-  return hasWide ? { min: WIDE_LENS * (scales.contain / scales.cover), max: r.max } : r;
+  return hasWide ? { min: WIDE_LENS, max: r.max } : r;
 }
 
 // Splits a zoom level into the camera's own zoom and the on-screen scale.
