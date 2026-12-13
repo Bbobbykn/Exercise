@@ -58,3 +58,22 @@ test('the practitioner sees flags: rising pain in group 1, felt unwell in group 
   assert.ok(kinds(1).some((k) => k === 'pain' || k === 'painRising'));
   assert.ok(kinds(2).includes('unwell'));
 });
+
+test('made-up history for real patients keeps their own workouts and plan ids', async () => {
+  const { demoHistory } = await import('../js/demo.js');
+  let i = 0;
+  const newId = () => `h${i++}`;
+  const real = [
+    { id: 'kein', name: 'Kein', program: [{ id: 'k1', exerciseId: 'squat', sets: 2, reps: 8, target: 110, days: [1, 3, 5], startDate: '2026-12-11' }] },
+    { id: 'pope', name: 'Pope', program: [] },
+  ];
+  const own = [{ id: 'r1', userId: 'kein', date: new Date(2026, 11, 7, 9).toISOString(), completed: true }];
+  const { plans, sessions } = demoHistory(real, { now, newId, sessions: own });
+  assert.equal(plans.kein[0].id, 'k1');
+  assert.ok(plans.kein[0].startDate < '2026-10-20');
+  assert.equal(plans.pope.length, 2);
+  assert.ok(sessions.every((s) => s.demo));
+  assert.ok(!sessions.some((s) => s.userId === 'kein' && s.date.startsWith('2026-12-07')));
+  assert.ok(sessions.filter((s) => s.userId === 'kein').every((s) => s.programItemId === 'k1'));
+  assert.ok(sessions.filter((s) => s.userId === 'pope').length > 30);
+});
