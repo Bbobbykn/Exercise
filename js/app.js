@@ -2442,8 +2442,9 @@ function exerciseScreen(uidv, item) {
         smoother.reset();
         leanSmoother.reset();
       }
+      // Shown on screen only: Bobby asked for no spoken "step back" cue.
       if (Date.now() - lostSince > 2000 && !resting && !finished) {
-        feedback('notVisible', { tone: 'warn' });
+        feedback('notVisible', { tone: 'warn', speak: false });
       }
       return;
     }
