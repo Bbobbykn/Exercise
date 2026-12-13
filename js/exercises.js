@@ -26,6 +26,7 @@ export const EXERCISES = {
     name: 'Squats',
     // Knee angle: hip - knee - ankle. ~175° standing, smaller as you bend.
     points: ['hip', 'knee', 'ankle'],
+    need: ['hip', 'knee', 'ankle'], // shoulders only for the lean check, when seen
     jointLabel: 'Knee angle',
     targetLabel: 'Knee',
     targetWord: 'Knees to',
@@ -63,7 +64,8 @@ export const EXERCISES = {
     // Hip angle read from how upright the thigh is (see thighLift): ~90°
     // seated, ~180° standing. Works with the phone in front or to the side
     // (the video is filmed from the front).
-    points: ['shoulder', 'hip', 'knee'],
+    points: ['hip', 'knee', 'ankle'],
+    need: ['hip', 'knee'],
     metric: 'thighLift',
     kneeCap: true,
     jointLabel: 'Hip angle',
@@ -142,6 +144,7 @@ export const EXERCISES = {
     name: 'Standing knee bend',
     // Knee angle: hip - knee - ankle. ~175° standing, smaller as the heel lifts behind.
     points: ['hip', 'knee', 'ankle'],
+    need: ['hip', 'knee', 'ankle'],
     side: 'either',
     jointLabel: 'Knee angle',
     targetLabel: 'Knee',
@@ -183,6 +186,7 @@ export const EXERCISES = {
     // lines are steadier than the short hip-to-hip line used before.
     points: ['hip', 'knee', 'ankle'],
     metric: 'legSpread',
+    need: ['hip', 'ankle'],
     midLean: true, // facing the phone: lean from the middle of the body
     side: 'either',
     jointLabel: 'Leg-out angle',
@@ -225,7 +229,7 @@ export const EXERCISES = {
     // bodyRise): 0° heels down, ~10° for a 3 cm heel lift, ~16° for 5 cm.
     // The toe points are too small and jumpy on a phone camera to use.
     points: ['hip', 'knee', 'ankle'],
-    need: ['shoulder', 'hip', 'ankle'],
+    need: ['hip', 'ankle'], // shoulders help when seen, but are not needed
     metric: 'bodyRise',
     jointLabel: 'Heel-lift angle',
     targetLabel: 'Heel lift',
@@ -246,7 +250,7 @@ export const EXERCISES = {
     setup: [
       'Stand tall holding the back of a sturdy chair or a counter.',
       'Prop the phone up about 2 metres away, in front of you or to the side.',
-      'Make sure your whole body and your feet are on screen. Keep your knees straight.',
+      'Make sure at least your hips, legs and feet are on screen. Keep your knees straight.',
     ],
     cues: {
       ready: 'Good. Now slowly rise up onto your toes.',
@@ -266,9 +270,9 @@ export const EXERCISES = {
     // Hip angle read from how high the knee rises (see thighLift): ~180°
     // standing, 90° with the thigh level. Works from the front too, as in
     // the video, where the plain hip angle hardly changes on camera.
-    points: ['shoulder', 'hip', 'knee'],
+    points: ['hip', 'knee', 'ankle'],
     metric: 'thighLift',
-    need: ['shoulder', 'hip', 'knee'], // feet may drop out of view as a knee lifts
+    need: ['hip', 'knee'], // feet may drop out of view as a knee lifts
     side: 'either', // each knee lift is one rep
     jointLabel: 'Hip angle',
     targetLabel: 'Hip',
@@ -504,32 +508,41 @@ export function legSpread(lm, w = 1, h = 1, min = 0.5) {
 // ankle-to-ball-of-foot length is about 0.16 of the hip-to-ankle length.
 export function bodyRise(lm, w = 1, h = 1, min = 0.5, track = null, update = false) {
   if (!track) return null;
-  let y = 0, n = 0, len = 0;
+  // Each point keeps its own heels-down level, so the reading does not jump
+  // when the shoulders go off screen or come back.
+  const heights = {};
+  let len = 0;
   for (const s of SIDES) {
     for (const name of ['shoulder', 'hip']) {
-      const p = pt(lm, s, name);
-      if (seen(p, min)) { y += p.y * h; n++; }
+      const i = lmIndex(s, name), p = lm[i];
+      if (seen(p, min)) heights[i] = -p.y * h;
     }
     const H = pt(lm, s, 'hip'), A = pt(lm, s, 'ankle');
     if (seen(H, min) && seen(A, min)) len = Math.max(len, dist(H, A, w, h));
   }
-  if (!n || !len) return null;
-  const height = -y / n, lever = 0.16 * len;
+  if (!Object.keys(heights).length || !len) return null;
+  const lever = 0.16 * len;
+  track.rest ??= {};
   if (update) {
     const now = track.now ?? Date.now();
     const dt = track.t == null ? 0 : Math.min(500, Math.max(0, now - track.t));
     track.t = now;
-    if (track.rest == null || height < track.rest) {
-      track.rest = track.rest == null ? height : track.rest + (height - track.rest) * 0.35;
-    } else {
-      // Near the rest level, settle quickly (the camera or person moved a
-      // little); well above it (on tiptoe), creep very slowly.
-      const tau = height - track.rest < lever * 0.05 ? 2500 : 30000;
-      track.rest += (height - track.rest) * Math.min(1, dt / tau);
+    for (const [i, height] of Object.entries(heights)) {
+      const rest = track.rest[i];
+      if (rest == null || height < rest) {
+        track.rest[i] = rest == null ? height : rest + (height - rest) * 0.35;
+      } else {
+        // Near the rest level, settle quickly (the camera or person moved a
+        // little); well above it (on tiptoe), creep very slowly.
+        const tau = height - rest < lever * 0.05 ? 2500 : 30000;
+        track.rest[i] = rest + (height - rest) * Math.min(1, dt / tau);
+      }
     }
   }
-  if (track.rest == null) return null;
-  return deg(Math.asin(clamp1((height - track.rest) / lever)));
+  const rises = Object.entries(heights).filter(([i]) => track.rest[i] != null).map(([i, height]) => height - track.rest[i]);
+  if (!rises.length) return null;
+  const rise = rises.reduce((a, b) => a + b, 0) / rises.length;
+  return deg(Math.asin(clamp1(rise / lever)));
 }
 
 // thighLift, and for sit to stand (kneeCap) never more than the knee
@@ -557,7 +570,10 @@ function sharedValue(exercise, landmarks, width, height, min, track, update) {
 
 // The exercise's value on one side, or null if any needed point is unclear.
 function sideAngle(exercise, landmarks, side, width, height, minVisibility, shared) {
-  const need = [...new Set([...(exercise.need ?? CORE), ...exercise.points])];
+  // The body parts this exercise needs (exercise.need), or by default the
+  // whole main body plus the measured points. Parts it does not need may be
+  // off screen.
+  const need = exercise.need ?? [...new Set([...CORE, ...exercise.points])];
   if (need.some((n) => { const p = landmarks[lmIndex(side, n)]; return !p || (p.visibility ?? 1) < minVisibility; })) return null;
   const pts = exercise.points.map((n) => landmarks[lmIndex(side, n)]);
   let angle;
