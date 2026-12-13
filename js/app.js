@@ -1,23 +1,23 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261213real';
-import { mountCalendar } from './calendar.js?v=20261213real';
-import { parseVideo, videoEmbed } from './video.js?v=20261213real';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213real';
-import { store, cleanAge } from './store.js?v=20261213real';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213real';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261213voice';
+import { mountCalendar } from './calendar.js?v=20261213voice';
+import { parseVideo, videoEmbed } from './video.js?v=20261213voice';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213voice';
+import { store, cleanAge } from './store.js?v=20261213voice';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213voice';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261213real';
-import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261213real';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213real';
-import { Voice } from './voice.js?v=20261213real';
-import { phrase } from './phrases.js?v=20261213real';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213real';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213real';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213real';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213real';
-import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213real';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213real';
+} from './auth.js?v=20261213voice';
+import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261213voice';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213voice';
+import { Voice } from './voice.js?v=20261213voice';
+import { phrase } from './phrases.js?v=20261213voice';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213voice';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213voice';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213voice';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213voice';
+import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213voice';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213voice';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -2438,8 +2438,9 @@ function exerciseScreen(uidv, item) {
         counter.interrupt();
         smoother.reset();
       }
+      // Shown on screen only: Bobby asked for no spoken "step back" cue.
       if (Date.now() - lostSince > 2000 && !resting && !finished) {
-        feedback('notVisible', { tone: 'warn' });
+        feedback('notVisible', { tone: 'warn', speak: false });
       }
       return;
     }
