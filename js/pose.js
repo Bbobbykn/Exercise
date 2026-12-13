@@ -3,30 +3,42 @@
 
 const MP_VERSION = '0.10.14';
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
-const MODEL_URL =
-  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+// The "full" model tracks bodies more accurately than "lite" and is less
+// likely to mistake furniture or shapes for a person; phones that are too
+// slow for it switch to lite during the session (see runDetection).
+const MODEL_URL = {
+  full: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
+  lite: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+};
 
-let landmarkerPromise = null;
+// Up to two bodies, so the app can follow the person exercising when
+// someone else (a helper, a picture) is also in view. Higher confidence
+// than the default 0.5, so weak "bodies" in the background are dropped.
+export const POSE_OPTIONS = {
+  runningMode: 'VIDEO',
+  numPoses: 2,
+  minPoseDetectionConfidence: 0.6,
+  minPosePresenceConfidence: 0.6,
+  minTrackingConfidence: 0.6,
+};
 
-export function loadPoseModel() {
-  if (!landmarkerPromise) {
-    landmarkerPromise = (async () => {
+const landmarkers = {};
+
+export function loadPoseModel(variant = 'full') {
+  if (!landmarkers[variant]) {
+    landmarkers[variant] = (async () => {
       const { FilesetResolver, PoseLandmarker } = await import(`${MP_BASE}/vision_bundle.mjs`);
       const fileset = await FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
-      const options = (delegate) => ({
-        baseOptions: { modelAssetPath: MODEL_URL, delegate },
-        runningMode: 'VIDEO',
-        numPoses: 1,
-      });
+      const options = (delegate) => ({ baseOptions: { modelAssetPath: MODEL_URL[variant], delegate }, ...POSE_OPTIONS });
       try {
         return await PoseLandmarker.createFromOptions(fileset, options('GPU'));
       } catch {
         return await PoseLandmarker.createFromOptions(fileset, options('CPU'));
       }
     })();
-    landmarkerPromise.catch(() => (landmarkerPromise = null));
+    landmarkers[variant].catch(() => delete landmarkers[variant]);
   }
-  return landmarkerPromise;
+  return landmarkers[variant];
 }
 
 // Phones and tablets (iPads report themselves as a Mac with a touch screen).
@@ -89,16 +101,29 @@ export function stopCamera(stream) {
   stream?.getTracks().forEach((t) => t.stop());
 }
 
-// Runs detection on each new video frame and hands landmarks to onFrame.
-export function runDetection(landmarker, video, onFrame) {
+// Runs detection on each new video frame and hands every body found (a
+// list of landmark lists, possibly empty) to onFrame. If the full model is
+// too slow on this phone (over 85 ms a frame on average), it switches to
+// the lite model so the picture keeps up.
+export function runDetection(landmarker, video, onFrame, { slowMs = 85 } = {}) {
   let running = true;
   let lastTime = -1;
+  let current = landmarker, timed = 0, total = 0, switching = false;
   const loop = () => {
     if (!running) return;
     if (video.readyState >= 2 && video.currentTime !== lastTime) {
       lastTime = video.currentTime;
-      const result = landmarker.detectForVideo(video, performance.now());
-      onFrame(result.landmarks?.[0] ?? null);
+      const t0 = performance.now();
+      const result = current.detectForVideo(video, t0);
+      const took = performance.now() - t0;
+      if (!switching && current === landmarker && ++timed > 5) {
+        total += took; // skip the first frames, which warm up
+        if (timed === 35 && total / 30 > slowMs) {
+          switching = true;
+          loadPoseModel('lite').then((lite) => { current = lite; }).catch(() => {});
+        }
+      }
+      onFrame(result.landmarks ?? []);
     }
     requestAnimationFrame(loop);
   };
