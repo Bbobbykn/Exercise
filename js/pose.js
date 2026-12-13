@@ -29,11 +29,37 @@ export function loadPoseModel() {
   return landmarkerPromise;
 }
 
-export async function startCamera(video, facingMode = 'user') {
+// Phones and tablets (iPads report themselves as a Mac with a touch screen).
+export function isMobileDevice(nav = globalThis.navigator) {
+  const ua = nav?.userAgent ?? '';
+  return /Android|iPhone|iPad|iPod|Mobi/i.test(ua) || (/Macintosh/.test(ua) && (nav?.maxTouchPoints ?? 0) > 1);
+}
+
+// Picture size to ask for. Phone cameras give their whole view at 4:3.
+// Computer webcams are 16:9, and asking them for 4:3 cuts off the sides,
+// so computers ask for 16:9 to see the full width of the room.
+export function cameraSize(mobile) {
+  return mobile ? { width: { ideal: 640 }, height: { ideal: 480 } } : { width: { ideal: 1280 }, height: { ideal: 720 } };
+}
+
+// The ultra-wide back lens (the "0.5" camera), where the browser lists it
+// separately, for example "Back Ultra Wide Camera" on iPhone.
+export function findWideLens(devices) {
+  const wide = /ultra[\s-]?wide|ultrawide|อัลตร[าา้]\s?ไวด์|0[.,]5\s?x/i;
+  return devices?.find?.((d) => d.kind === 'videoinput' && wide.test(d.label ?? '') && !/front|user|หน้า/i.test(d.label ?? ''))?.deviceId ?? null;
+}
+
+export async function wideLensId() {
+  try { return findWideLens(await navigator.mediaDevices.enumerateDevices()); } catch { return null; }
+}
+
+// deviceId: start a particular camera (the ultra-wide lens) instead of
+// choosing by front/back.
+export async function startCamera(video, facingMode = 'user', { deviceId } = {}) {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('This browser cannot use the camera. Open the app over https in Chrome or Safari.');
   }
-  const plain = { facingMode, width: { ideal: 640 }, height: { ideal: 480 } };
+  const plain = { ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode }), ...cameraSize(isMobileDevice()) };
   // Only Android phones are asked for the camera's own zoom. On computers
   // (for example Chrome on a Mac) asking for zoom can stop the webcam from
   // starting ("Timeout starting video source"), and iPhones don't offer it.

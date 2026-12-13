@@ -47,6 +47,25 @@ export function nextStop(stops, z, dir) {
   return [...stops].reverse().find((s) => s < z - 0.005) ?? stops[0];
 }
 
+// The ultra-wide back lens sees about twice as wide as the main camera.
+export const WIDE_LENS = 0.5;
+
+// Which lens a zoom level needs: the ultra-wide one (if the phone has it)
+// only for zooming out past the whole picture of the main camera.
+// hwMain: the main camera's own zoom range (or null). Returns the lens and
+// the zoom level to use on that lens.
+export function pickLens(z, scales, hwMain, hasWide) {
+  const mainMin = zoomRange(scales, hwMain).min;
+  if (hasWide && z < mainMin - 0.005) return { lens: 'wide', z: z / WIDE_LENS };
+  return { lens: 'main', z };
+}
+
+// Zoom range including the ultra-wide lens when there is one.
+export function fullRange(scales, hwMain, hasWide) {
+  const r = zoomRange(scales, hwMain);
+  return hasWide ? { min: WIDE_LENS * (scales.contain / scales.cover), max: r.max } : r;
+}
+
 // Splits a zoom level into the camera's own zoom and the on-screen scale.
 // The camera zoom is used as far as it goes; the screen does the rest.
 export function splitZoom(z, hw, scales) {
@@ -69,6 +88,8 @@ export function viewBox(screenW, screenH, videoW, videoH, scale) {
 }
 
 export function zoomLabel(z) {
+  // Below 1x two decimals, so every zoom-out step shows a different number.
+  if (z < 0.995) return `${Math.round(z * 100) / 100}×`;
   return `${z >= 10 ? Math.round(z) : (Math.round(z * 10) / 10).toFixed(1)}×`;
 }
 
