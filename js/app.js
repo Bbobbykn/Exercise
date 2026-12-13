@@ -1,24 +1,24 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261213track';
-import { mountCalendar } from './calendar.js?v=20261213track';
-import { parseVideo, videoEmbed } from './video.js?v=20261213track';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213track';
-import { store, cleanAge } from './store.js?v=20261213track';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213track';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261213parts';
+import { mountCalendar } from './calendar.js?v=20261213parts';
+import { parseVideo, videoEmbed } from './video.js?v=20261213parts';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213parts';
+import { store, cleanAge } from './store.js?v=20261213parts';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213parts';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261213track';
-import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261213track';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213track';
-import { Voice } from './voice.js?v=20261213track';
-import { phrase } from './phrases.js?v=20261213track';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213track';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213track';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213track';
-import { PersonTracker } from './track.js?v=20261213track';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213track';
-import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213track';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213track';
+} from './auth.js?v=20261213parts';
+import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261213parts';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213parts';
+import { Voice } from './voice.js?v=20261213parts';
+import { phrase } from './phrases.js?v=20261213parts';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213parts';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213parts';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213parts';
+import { PersonTracker, partIds, framingHint } from './track.js?v=20261213parts';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213parts';
+import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213parts';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213parts';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -2345,7 +2345,9 @@ function exerciseScreen(uidv, item) {
   // Body lean is smoothed too, so one jumpy frame can't spoil a good rep.
   const leanSmoother = new Smoother(0.3);
   const poseTrack = makeTrack(); // heel raises: the heels-down level
-  const person = new PersonTracker({ upperOnly: !(ex.need ?? ['knee']).includes('knee') && !ex.points.includes('knee') });
+  // Only the body parts this exercise uses have to be on screen.
+  const needIds = partIds(ex.need ?? ['shoulder', 'hip', 'knee', 'ankle']);
+  const person = new PersonTracker({ need: needIds });
   let set = 1, totalReps = 0, totalPartials = 0, resting = false, finished = false;
   let lostSince = null, restTimer = null;
   let formIssue = null; // 'lean' | 'deep' during the current rep
@@ -2448,8 +2450,10 @@ function exerciseScreen(uidv, item) {
         leanSmoother.reset();
       }
       // Shown on screen only: Bobby asked for no spoken "step back" cue.
+      // When part of the body is in view, say which way to move the phone.
       if (Date.now() - lostSince > 2000 && !resting && !finished) {
-        feedback('notVisible', { tone: 'warn', speak: false });
+        const hint = framingHint(landmarks ?? person.seen, needIds);
+        feedback(hint ?? 'notVisible', { tone: 'warn', speak: false });
       }
       return;
     }

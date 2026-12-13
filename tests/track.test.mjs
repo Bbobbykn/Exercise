@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { implausible, PersonTracker } from '../js/track.js';
+import { implausible, PersonTracker, partIds, framingHint, inFrame } from '../js/track.js';
+import { EXERCISES, measure, makeTrack } from '../js/exercises.js';
 import { LM } from '../js/exercises.js';
 
 const fx = JSON.parse(readFileSync(new URL('./fixtures/poses.json', import.meta.url)));
@@ -45,11 +46,41 @@ test('blurry shapes, tiny figures and impossible bodies are not people', () => {
   assert.equal(implausible(odd, 640, 480), 'shape');
 });
 
-test('arm raises only need shoulders and hips to be clear', () => {
+test('only the body parts an exercise uses have to be clear', () => {
   const lm = body();
-  for (const i of [25, 26, 27, 28]) lm[i].visibility = 0.05;
+  for (const i of [25, 26, 27, 28]) lm[i].visibility = 0.05; // legs hidden
   assert.equal(implausible(lm, 640, 480), 'unclear');
-  assert.equal(implausible(lm, 640, 480, { upperOnly: true }), '');
+  assert.equal(implausible(lm, 640, 480, { need: partIds(['shoulder', 'hip', 'elbow']) }), '');
+  const legs = body();
+  for (const i of [11, 12, 13, 14]) legs[i].visibility = 0.05; // upper body off the top
+  assert.equal(implausible(legs, 640, 480, { need: partIds(['hip', 'ankle']) }), '');
+});
+
+test('heel raise works on a close-up from the chest down (real frame)', () => {
+  const need = partIds(EXERCISES.heelRaise.need);
+  assert.equal(implausible(fx.chestDownHeelRaise, fx.chestW, fx.chestH, { need }), '');
+  const track = makeTrack();
+  track.now = 0;
+  assert.ok(measure(EXERCISES.heelRaise, fx.chestDownHeelRaise, fx.chestW, fx.chestH, 0.65, track));
+});
+
+test('joints guessed off the edge of the picture do not count as seen', () => {
+  // Legs-only close-up: the model only finds something at very low
+  // confidence, and puts the hips far above the picture.
+  const lm = inFrame(fx.legsOnlyLowConfidence);
+  assert.ok([23, 24].every((i) => lm[i].visibility === 0));
+  assert.equal(new PersonTracker().pick([fx.legsOnlyLowConfidence], fx.legsW, fx.legsH, 0), null);
+});
+
+test('says which way to move the phone when part of the body is cut off', () => {
+  const need = partIds(['hip', 'knee', 'ankle']);
+  const feet = body();
+  for (const i of [27, 28]) feet[i] = { ...feet[i], y: 1.1 };
+  assert.equal(framingHint(inFrame(feet), need), 'frameFeet');
+  const top = body();
+  for (const i of [23, 24]) top[i] = { ...top[i], y: -0.1 };
+  assert.equal(framingHint(inFrame(top), need), 'frameTop');
+  assert.equal(framingHint(body(), need), null);
 });
 
 test('with a helper in view it follows the person in the middle, not the helper', () => {

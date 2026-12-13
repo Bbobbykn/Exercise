@@ -361,7 +361,7 @@ export const TH = {
   'Prop the phone up about 2-3 metres away, facing you.': 'ตั้งมือถือห่างประมาณ 2-3 เมตร หันหน้าเข้าหาคุณ',
   'Prop the phone up about 2-3 metres away, in front of you or to the side.': 'ตั้งมือถือห่างประมาณ 2-3 เมตร จะให้กล้องอยู่ด้านหน้าหรือด้านข้างก็ได้',
   'Prop the phone up about 2 metres away, in front of you or to the side.': 'ตั้งมือถือห่างประมาณ 2 เมตร จะให้กล้องอยู่ด้านหน้าหรือด้านข้างก็ได้',
-  'Make sure your whole body and your feet are on screen. Keep your knees straight.': 'ให้เห็นทั้งตัวและเท้าในจอ เข่าเหยียดตรงไว้',
+  'Make sure at least your hips, legs and feet are on screen. Keep your knees straight.': 'ให้กล้องเห็นอย่างน้อยตั้งแต่สะโพก ขา จนถึงเท้า เข่าเหยียดตรงไว้',
   'Prop the phone up low, about 2 metres away, sideways on to you.': 'ตั้งมือถือไว้ระดับต่ำ ห่างประมาณ 2 เมตร ให้กล้องเห็นตัวคุณจากด้านข้าง',
   'Make sure your whole body, head to feet, is on screen.': 'ตั้งมือถือให้เห็นทั้งตัวตั้งแต่ศีรษะถึงเท้าในจอ',
   'Make sure your whole body and the chair are on screen.': 'ตั้งมือถือให้เห็นทั้งตัวและเก้าอี้ในจอ',

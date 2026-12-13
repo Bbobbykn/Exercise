@@ -118,6 +118,8 @@ const EN = {
   tooDeep: 'That is deep enough. Do not go lower.',
   lean: 'Keep your chest up.',
   notVisible: 'Step back so I can see your whole body.',
+  frameFeet: 'Tilt the phone down or step back so I can see your legs and feet. You can also tap − to zoom out.',
+  frameTop: 'Tilt the phone up or step back so I can see your hips and body. You can also tap − to zoom out.',
   repCount: ({ n }) => `${n}`,
   repOneMore: ({ n }) => `${n}. One more!`,
   repShown: ({ n }) => `Rep ${n}. Well done!`,
@@ -243,6 +245,8 @@ const TH = {
   tooDeep: 'แค่นี้พอแล้ว ไม่ต้องลงต่ำกว่านี้ครับ',
   lean: 'ยืดอกขึ้นครับ',
   notVisible: 'ถอยออกไปอีกนิด ให้กล้องเห็นทั้งตัว',
+  frameFeet: 'ก้มมือถือลงอีกนิด หรือถอยออกไป ให้กล้องเห็นขาและเท้า หรือกด − เพื่อซูมออก',
+  frameTop: 'เงยมือถือขึ้นอีกนิด หรือถอยออกไป ให้กล้องเห็นสะโพกและลำตัว หรือกด − เพื่อซูมออก',
   repCount: ({ n }) => `${n}`,
   repOneMore: ({ n }) => `${n} อีกครั้งเดียวครับ`,
   repShown: ({ n }) => `ครั้งที่ ${n} ดีมากครับ`,
@@ -277,7 +281,7 @@ export function phrase(lang, key, vars = {}) {
 
 // Every line the coach can speak in a language, for recording clips.
 // Set starts are spoken as two clips ("Set 2." + the start cue), so they
-// are not listed whole. notVisible ("step back") is shown on screen only. Numbers cover the plan limits (50 reps, 10 sets).
+// are not listed whole. notVisible ("step back") and the framing hints are shown on screen only. Numbers cover the plan limits (50 reps, 10 sets).
 export const MAX_REPS = 50, MAX_SETS = 10;
 export function spokenLines(lang) {
   const out = new Set();
@@ -289,7 +293,7 @@ export function spokenLines(lang) {
     }
   };
   const table = PHRASES[normLang(lang)];
-  walk(table, ['subSample', 'setStart', 'notVisible']);
+  walk(table, ['subSample', 'setStart', 'notVisible', 'frameFeet', 'frameTop']);
   for (let n = 1; n <= MAX_REPS; n++) ['repCount', 'repOneMore'].forEach((k) => out.add(phrase(lang, k, { n })));
   for (let n = 1; n <= MAX_SETS; n++) ['setDone', 'setLabel'].forEach((k) => out.add(phrase(lang, k, { n })));
   return [...out];
