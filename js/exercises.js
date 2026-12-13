@@ -60,8 +60,12 @@ export const EXERCISES = {
     id: 'sitToStand',
     video: 'https://youtu.be/xeKgx4BYkDo', // NUH NHS Trust, Spine School: Sit Stands
     name: 'Sit to stand',
-    // Hip angle: shoulder - hip - knee. ~90-110° seated, ~170° standing.
+    // Hip angle read from how upright the thigh is (see thighLift): ~90°
+    // seated, ~180° standing. Works with the phone in front or to the side
+    // (the video is filmed from the front).
     points: ['shoulder', 'hip', 'knee'],
+    metric: 'thighLift',
+    kneeCap: true,
     jointLabel: 'Hip angle',
     targetLabel: 'Hip',
     targetWord: 'Stand to',
@@ -78,7 +82,7 @@ export const EXERCISES = {
     checkTrunk: false,
     setup: [
       'Use a sturdy chair without wheels, pushed against a wall.',
-      'Prop the phone up about 2-3 metres away, sideways on to you.',
+      'Prop the phone up about 2-3 metres away, in front of you or to the side.',
       'Make sure your whole body and the chair are on screen.',
     ],
     cues: {
@@ -113,7 +117,7 @@ export const EXERCISES = {
     moveRange: [80, 165],
     startAngle: 110, // seated, foot on the floor
     moveAngle: 120,
-    defaultTarget: 160, // practitioner can set 115-178° (lower for a stiff knee)
+    defaultTarget: 150, // practitioner can set 115-178° (lower for a stiff knee)
     targetRange: [115, 178],
     countAt: 'return', // counts once the foot is back down
     checkTrunk: false,
@@ -156,7 +160,7 @@ export const EXERCISES = {
     maxLean: 25,
     setup: [
       'Stand tall holding the back of a sturdy chair or a counter.',
-      'Prop the phone up about 2-3 metres away, half turned towards you.',
+      'Prop the phone up about 2-3 metres away, sideways on to you.',
       'Make sure your whole body, head to feet, is on screen.',
     ],
     cues: {
@@ -174,10 +178,12 @@ export const EXERCISES = {
     id: 'hipAbduction',
     video: 'https://youtu.be/m6lQ1A_CV90', // Rotherham NHS FT: Standing hip abduction
     name: 'Side leg raise',
-    // How far the thigh moves out to the side, measured against the pelvis
-    // (knee - hip - other hip, minus 90°): ~0° standing, ~25° lifted.
-    points: ['knee', 'hip', 'otherHip'],
-    offset: -90,
+    // How far apart the legs are (angle between the two hip-to-ankle lines,
+    // see legSpread): ~0-8° standing, ~20° with one leg out. The long leg
+    // lines are steadier than the short hip-to-hip line used before.
+    points: ['hip', 'knee', 'ankle'],
+    metric: 'legSpread',
+    midLean: true, // facing the phone: lean from the middle of the body
     side: 'either',
     jointLabel: 'Leg-out angle',
     targetLabel: 'Leg out',
@@ -187,13 +193,14 @@ export const EXERCISES = {
     startLabel: 'Legs together at or below',
     startRange: [0, 20],
     moveRange: [3, 40],
-    startAngle: 12,
-    moveAngle: 15,
-    defaultTarget: 25, // practitioner can set 15-45°
-    targetRange: [15, 45],
+    startAngle: 12, // feet a normal width apart still counts as together
+    moveAngle: 14,
+    defaultTarget: 20, // practitioner can set 10-45°
+    targetRange: [10, 45],
     countAt: 'return',
     checkTrunk: true,
     maxLean: 20, // leaning sideways to lift the leg is the usual cheat
+    slack: 3,
     setup: [
       'Stand tall holding the back of a sturdy chair or a counter.',
       'Prop the phone up about 2-3 metres away, facing you.',
@@ -214,29 +221,32 @@ export const EXERCISES = {
     id: 'heelRaise',
     video: 'https://youtu.be/9AMv4gMGxUk', // Rotherham NHS FT: Heel raise from floor
     name: 'Heel raises',
-    // Foot angle: knee - ankle - toe, minus 90°. ~15° flat, bigger on tiptoe.
-    points: ['knee', 'ankle', 'toe'],
-    need: ['shoulder', 'hip', 'knee', 'ankle', 'toe'],
-    offset: -90,
+    // How far the whole body rises, turned into an ankle angle (see
+    // bodyRise): 0° heels down, ~10° for a 3 cm heel lift, ~16° for 5 cm.
+    // The toe points are too small and jumpy on a phone camera to use.
+    points: ['hip', 'knee', 'ankle'],
+    need: ['shoulder', 'hip', 'ankle'],
+    metric: 'bodyRise',
     jointLabel: 'Heel-lift angle',
     targetLabel: 'Heel lift',
     targetWord: 'Heels up to',
     about: 'Strengthens the calves for pushing off when walking and for better balance.',
     direction: 1,
     startLabel: 'Heels down at or below',
-    startRange: [0, 35],
-    moveRange: [3, 50],
-    startAngle: 25,
-    moveAngle: 28,
-    defaultTarget: 35, // practitioner can set 28-55°
-    targetRange: [28, 55],
+    startRange: [0, 10],
+    moveRange: [2, 25],
+    startAngle: 4,
+    moveAngle: 6,
+    defaultTarget: 10, // practitioner can set 6-25° (10° is about a 3 cm heel lift)
+    targetRange: [6, 25],
+    oldTargetsAbove: 25, // targets saved before Dec 2026 used a 28-55° foot angle
     countAt: 'return',
     checkTrunk: true,
     maxLean: 25,
     setup: [
       'Stand tall holding the back of a sturdy chair or a counter.',
-      'Prop the phone up low, about 2 metres away, sideways on to you.',
-      'Make sure your whole body and your feet are on screen.',
+      'Prop the phone up about 2 metres away, in front of you or to the side.',
+      'Make sure your whole body and your feet are on screen. Keep your knees straight.',
     ],
     cues: {
       ready: 'Good. Now slowly rise up onto your toes.',
@@ -253,8 +263,12 @@ export const EXERCISES = {
     id: 'marching',
     video: 'https://youtu.be/xom-st-GwW4', // MU Health: Standing March
     name: 'Marching on the spot',
-    // Hip angle: shoulder - hip - knee. ~175° standing, smaller as the knee lifts.
+    // Hip angle read from how high the knee rises (see thighLift): ~180°
+    // standing, 90° with the thigh level. Works from the front too, as in
+    // the video, where the plain hip angle hardly changes on camera.
     points: ['shoulder', 'hip', 'knee'],
+    metric: 'thighLift',
+    need: ['shoulder', 'hip', 'knee'], // feet may drop out of view as a knee lifts
     side: 'either', // each knee lift is one rep
     jointLabel: 'Hip angle',
     targetLabel: 'Hip',
@@ -273,7 +287,7 @@ export const EXERCISES = {
     maxLean: 25,
     setup: [
       'Stand tall next to a sturdy chair or counter, one hand on it.',
-      'Prop the phone up about 2-3 metres away, half turned towards you.',
+      'Prop the phone up about 2-3 metres away, in front of you or to the side.',
       'Make sure your whole body, head to feet, is on screen.',
     ],
     cues: {
@@ -360,6 +374,8 @@ export function itemTarget(exercise, item = {}) {
   const raw = item?.target;
   const v = Math.round(Number(raw));
   if (raw == null || raw === '' || !Number.isFinite(v)) return exercise.defaultTarget;
+  // A target on an old measuring scale: use the usual one instead.
+  if (exercise.oldTargetsAbove != null && v > exercise.oldTargetsAbove) return exercise.defaultTarget;
   const [lo, hi] = exercise.targetRange;
   return Math.min(hi, Math.max(lo, v));
 }
@@ -434,13 +450,136 @@ export function pickSide(landmarks, names = CORE) {
   return vis('left') >= vis('right') ? 'left' : 'right';
 }
 
-// The exercise's angle on one side, or null if any needed point is unclear.
-function sideAngle(exercise, landmarks, side, width, height, minVisibility) {
+const seen = (p, min) => !!p && (p.visibility ?? 1) >= min;
+const pt = (lm, side, name) => lm[lmIndex(side, name)];
+const dist = (a, b, w, h) => Math.hypot((a.x - b.x) * w, (a.y - b.y) * h);
+const clamp1 = (v) => Math.min(1, Math.max(-1, v));
+const deg = (r) => (r * 180) / Math.PI;
+const SIDES = ['left', 'right'];
+
+// Hip angle from how high the knee is: 180° with the thigh hanging straight
+// down, 90° with it level. Uses only the knee's height below the hip, set
+// against the full thigh length, so it reads the same whether the phone is
+// in front or to the side (a plain 3-point hip angle barely changes on
+// camera when the knee comes straight towards it). The thigh can look
+// short from the front, so the shin (about as long) stands in for it.
+export function thighLift(lm, side, w = 1, h = 1, min = 0.5) {
+  const hip = pt(lm, side, 'hip'), knee = pt(lm, side, 'knee');
+  if (!seen(hip, min) || !seen(knee, min)) return null;
+  let len = 0;
+  for (const s of SIDES) {
+    const H = pt(lm, s, 'hip'), K = pt(lm, s, 'knee'), A = pt(lm, s, 'ankle');
+    if (seen(H, min) && seen(K, min)) len = Math.max(len, dist(H, K, w, h));
+    if (seen(K, min) && seen(A, min)) len = Math.max(len, 0.9 * dist(K, A, w, h));
+  }
+  if (!len) return null;
+  // The two thighs often look a few percent different in length on camera,
+  // so a knee within 7% of the full length below the hip reads as straight.
+  return 180 - deg(Math.acos(clamp1(((knee.y - hip.y) * h) / (0.93 * len))));
+}
+
+// Angle between the two legs (hip-to-ankle lines), for side leg raises
+// facing the phone. side is the leg that is further out from straight down.
+export function legSpread(lm, w = 1, h = 1, min = 0.5) {
+  const leg = {};
+  for (const s of SIDES) {
+    const H = pt(lm, s, 'hip'), A = pt(lm, s, 'ankle');
+    if (!seen(H, min) || !seen(A, min)) return null;
+    leg[s] = { x: (A.x - H.x) * w, y: (A.y - H.y) * h };
+  }
+  const { left: l, right: r } = leg;
+  const mag = Math.hypot(l.x, l.y) * Math.hypot(r.x, r.y);
+  if (!mag) return null;
+  const value = deg(Math.acos(clamp1((l.x * r.x + l.y * r.y) / mag)));
+  const out = (v) => Math.abs(Math.atan2(v.x, v.y));
+  return { value, side: out(l) >= out(r) ? 'left' : 'right' };
+}
+
+// Heel raise: how far the whole body rises above where it stands with
+// heels down, turned into an ankle angle in degrees. Shoulders and hips are
+// big, steady points, unlike the toes. The heels-down level is learned as
+// the person stands (track keeps it between frames): it drops at once when
+// the body is lower, and creeps up only slowly, so a held raise is not
+// mistaken for standing. Body rise is about 3/4 of the heel lift, and the
+// ankle-to-ball-of-foot length is about 0.16 of the hip-to-ankle length.
+export function bodyRise(lm, w = 1, h = 1, min = 0.5, track = null, update = false) {
+  if (!track) return null;
+  let y = 0, n = 0, len = 0;
+  for (const s of SIDES) {
+    for (const name of ['shoulder', 'hip']) {
+      const p = pt(lm, s, name);
+      if (seen(p, min)) { y += p.y * h; n++; }
+    }
+    const H = pt(lm, s, 'hip'), A = pt(lm, s, 'ankle');
+    if (seen(H, min) && seen(A, min)) len = Math.max(len, dist(H, A, w, h));
+  }
+  if (!n || !len) return null;
+  const height = -y / n, lever = 0.16 * len;
+  if (update) {
+    const now = track.now ?? Date.now();
+    const dt = track.t == null ? 0 : Math.min(500, Math.max(0, now - track.t));
+    track.t = now;
+    if (track.rest == null || height < track.rest) {
+      track.rest = track.rest == null ? height : track.rest + (height - track.rest) * 0.35;
+    } else {
+      // Near the rest level, settle quickly (the camera or person moved a
+      // little); well above it (on tiptoe), creep very slowly.
+      const tau = height - track.rest < lever * 0.05 ? 2500 : 30000;
+      track.rest += (height - track.rest) * Math.min(1, dt / tau);
+    }
+  }
+  if (track.rest == null) return null;
+  return deg(Math.asin(clamp1((height - track.rest) / lever)));
+}
+
+// thighLift, and for sit to stand (kneeCap) never more than the knee
+// angle: half way up, the thigh can look upright from the front while the
+// knees are still clearly bent.
+function thighValue(exercise, lm, side, w, h, min) {
+  const v = thighLift(lm, side, w, h, min);
+  if (v == null) return NaN;
+  if (!exercise.kneeCap) return v;
+  const [hip, knee, ankle] = ['hip', 'knee', 'ankle'].map((n) => pt(lm, side, n));
+  if (!seen(ankle, min)) return v;
+  const k = jointAngle(hip, knee, ankle, w, h);
+  return Number.isNaN(k) ? v : Math.min(v, k);
+}
+
+// Values shared by both sides of the body (one reading per frame).
+function sharedValue(exercise, landmarks, width, height, min, track, update) {
+  if (exercise.metric === 'legSpread') return legSpread(landmarks, width, height, min);
+  if (exercise.metric === 'bodyRise') {
+    const v = bodyRise(landmarks, width, height, min, track, update);
+    return v == null ? null : { value: v };
+  }
+  return undefined;
+}
+
+// The exercise's value on one side, or null if any needed point is unclear.
+function sideAngle(exercise, landmarks, side, width, height, minVisibility, shared) {
   const need = [...new Set([...(exercise.need ?? CORE), ...exercise.points])];
   if (need.some((n) => { const p = landmarks[lmIndex(side, n)]; return !p || (p.visibility ?? 1) < minVisibility; })) return null;
   const pts = exercise.points.map((n) => landmarks[lmIndex(side, n)]);
-  const angle = jointAngle(pts[0], pts[1], pts[2], width, height) + (exercise.offset ?? 0);
+  let angle;
+  if (shared !== undefined) angle = shared?.value ?? NaN;
+  else if (exercise.metric === 'thighLift') angle = thighValue(exercise, landmarks, side, width, height, Math.min(minVisibility, 0.5));
+  else angle = jointAngle(pts[0], pts[1], pts[2], width, height) + (exercise.offset ?? 0);
   return Number.isNaN(angle) ? null : { angle, pts };
+}
+
+// Body lean from upright: from the side's own shoulder and hip, or for
+// exercises done facing the phone (midLean) from the middle of the body,
+// which wobbles less.
+function bodyLean(exercise, landmarks, side, width, height) {
+  if (exercise.midLean) {
+    const p = ['shoulder', 'hip'].flatMap((n) => SIDES.map((s) => pt(landmarks, s, n)));
+    if (p.every((q) => seen(q, 0.5))) {
+      const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+      return trunkLean(mid(p[0], p[1]), mid(p[2], p[3]), width, height);
+    }
+  }
+  const sh = landmarks[LM[side].shoulder], hip = landmarks[LM[side].hip];
+  return (sh?.visibility ?? 1) >= 0.5 ? trunkLean(sh, hip, width, height) : 0;
 }
 
 // Reads the exercise's joint angle from one frame of landmarks.
@@ -449,23 +588,30 @@ function sideAngle(exercise, landmarks, side, width, height, minVisibility) {
 // best must all be clearly visible, so reps are never counted from a
 // half-seen or guessed body. Exercises done with one leg at a time
 // (side: 'either') measure both legs and follow the one that is moving.
-export function measure(exercise, landmarks, width, height, minVisibility = 0.65) {
+// track: an object kept for the whole session (heel raises learn the
+// heels-down level in it); pass {} or makeTrack().
+export function measure(exercise, landmarks, width, height, minVisibility = 0.65, track = null) {
   if (!landmarks) return null;
   const either = exercise.side === 'either';
-  const sides = either ? ['left', 'right'] : [pickSide(landmarks, exercise.need ?? CORE)];
+  const min = either ? 0.5 : minVisibility;
+  const shared = sharedValue(exercise, landmarks, width, height, 0.5, track, true);
+  if (shared === null) return null;
+  let sides = either ? SIDES : [pickSide(landmarks, exercise.need ?? CORE)];
+  if (shared?.side) sides = [shared.side];
   let best = null;
   for (const side of sides) {
-    const r = sideAngle(exercise, landmarks, side, width, height, either ? 0.5 : minVisibility);
+    const r = sideAngle(exercise, landmarks, side, width, height, min, shared);
     if (!r) continue;
     const further = exercise.direction < 0 ? r.angle < best?.angle : r.angle > best?.angle;
     if (!best || further) best = { side, ...r };
   }
   if (!best) return null;
   const { side, angle, pts } = best;
-  const sh = landmarks[LM[side].shoulder], hip = landmarks[LM[side].hip];
-  const lean = (sh?.visibility ?? 1) >= 0.5 ? trunkLean(sh, hip, width, height) : 0;
+  const lean = bodyLean(exercise, landmarks, side, width, height);
   return { side, angle, lean, joint: pts[1], index: lmIndex(side, exercise.points[1]), points: pts };
 }
+
+export const makeTrack = () => ({});
 
 // Exponential smoothing to calm jittery pose estimates.
 export class Smoother {
@@ -492,8 +638,10 @@ export class Smoother {
 // Anything else is a partial rep with a reason:
 // 'shallow' | 'nohold' | 'form' | 'fast'.
 export class RepCounter {
-  constructor({ direction, startAngle, moveAngle, goalAngle, countAt, holdMs = 0, minRepMs = 0 }) {
-    Object.assign(this, { direction, startAngle, moveAngle, goalAngle, countAt, holdMs, minRepMs });
+  // slack: once the target is reached, small wobbles of up to this many
+  // degrees back from it do not restart the hold.
+  constructor({ direction, startAngle, moveAngle, goalAngle, countAt, holdMs = 0, minRepMs = 0, slack = 0 }) {
+    Object.assign(this, { direction, startAngle, moveAngle, goalAngle, countAt, holdMs, minRepMs, slack });
     this.state = 'waiting';
     this.reps = 0;
     this.partials = 0;
@@ -514,6 +662,7 @@ export class RepCounter {
       countAt: exercise.countAt,
       holdMs: r.holdMs,
       minRepMs: r.minRepMs,
+      slack: exercise.slack ?? 2,
     });
   }
 
@@ -528,6 +677,7 @@ export class RepCounter {
     const atStart = d < 0 ? a >= this.startAngle : a <= this.startAngle;
     const left = d < 0 ? a < this.moveAngle : a > this.moveAngle;
     const atGoal = d < 0 ? a <= this.goalAngle : a >= this.goalAngle;
+    const nearGoal = d < 0 ? a <= this.goalAngle + this.slack : a >= this.goalAngle - this.slack;
     const events = [];
 
     if (this.state === 'waiting') {
@@ -550,7 +700,7 @@ export class RepCounter {
       if (!formOk) this.badForm = true;
     }
     if (this.state === 'moving') {
-      if (atGoal) {
+      if (atGoal || (this.goalSince != null && nearGoal)) {
         if (this.goalSince == null) {
           this.goalSince = now;
           this.touchedGoal = true;
@@ -598,17 +748,21 @@ export class RepCounter {
 // Exercises with checkTrunk also check the body is not leaning too far.
 export const MAX_TRUNK_LEAN = 50;
 
-export function formChecks(exercise, landmarks, width, height, target, rules = countingRules(exercise, { target }), minVisibility = 0.5) {
+export function formChecks(exercise, landmarks, width, height, target, rules = countingRules(exercise, { target }), minVisibility = 0.5, track = null) {
   if (!landmarks) return [];
   const goal = rules.target;
   const d = exercise.direction;
   const checks = [];
+  const shared = sharedValue(exercise, landmarks, width, height, minVisibility, track, false);
+  if (shared === null) return [];
   for (const side of ['left', 'right']) {
     const idx = LM[side];
     const ids = exercise.points.map((p) => lmIndex(side, p));
     const pts = ids.map((i) => landmarks[i]);
     if (pts.some((p) => !p || (p.visibility ?? 1) < minVisibility)) continue;
-    const a = jointAngle(pts[0], pts[1], pts[2], width, height) + (exercise.offset ?? 0);
+    const a = shared !== undefined ? shared.value
+      : exercise.metric === 'thighLift' ? thighValue(exercise, landmarks, side, width, height, minVisibility)
+      : jointAngle(pts[0], pts[1], pts[2], width, height) + (exercise.offset ?? 0);
     if (Number.isNaN(a)) continue;
     const atStart = d < 0 ? a >= rules.startAngle : a <= rules.startAngle;
     const atGoal = d < 0 ? a <= goal : a >= goal;
@@ -616,9 +770,9 @@ export function formChecks(exercise, landmarks, width, height, target, rules = c
     checks.push({ ids, good: (atStart || atGoal) && !tooFar });
 
     if (exercise.checkTrunk) {
-      const sh = landmarks[idx.shoulder], hip = landmarks[idx.hip];
+      const sh = landmarks[idx.shoulder];
       if ((sh.visibility ?? 1) >= minVisibility) {
-        checks.push({ ids: [idx.shoulder, idx.hip], good: trunkLean(sh, hip, width, height) <= (rules.maxLean ?? MAX_TRUNK_LEAN) });
+        checks.push({ ids: [idx.shoulder, idx.hip], good: bodyLean(exercise, landmarks, side, width, height) <= (rules.maxLean ?? MAX_TRUNK_LEAN) });
       }
     }
   }
