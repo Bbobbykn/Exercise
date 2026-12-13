@@ -1,23 +1,24 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261213wide';
-import { mountCalendar } from './calendar.js?v=20261213wide';
-import { parseVideo, videoEmbed } from './video.js?v=20261213wide';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213wide';
-import { store, cleanAge } from './store.js?v=20261213wide';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213wide';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget } from './exercises.js?v=20261213demo';
+import { mountCalendar } from './calendar.js?v=20261213demo';
+import { parseVideo, videoEmbed } from './video.js?v=20261213demo';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261213demo';
+import { store, cleanAge } from './store.js?v=20261213demo';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261213demo';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261213wide';
-import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261213wide';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213wide';
-import { Voice } from './voice.js?v=20261213wide';
-import { phrase } from './phrases.js?v=20261213wide';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213wide';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213wide';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213wide';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213wide';
-import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213wide';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213wide';
+} from './auth.js?v=20261213demo';
+import { onRemoteChange, syncStatus, flushSync, setDemoPassword } from './sync.js?v=20261213demo';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261213demo';
+import { Voice } from './voice.js?v=20261213demo';
+import { phrase } from './phrases.js?v=20261213demo';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261213demo';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261213demo';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261213demo';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261213demo';
+import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261213demo';
+import { DEMO_GROUPS } from './demo.js?v=20261213demo';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261213demo';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -743,6 +744,65 @@ function consentScreen(role, id, next) {
   });
 }
 
+// Profile > Demo patients (js/demo.js). The row shows after opening the app
+// once with ?demo in the address (?demo=off hides it again), or while this
+// practitioner has demo patients, so they can always remove them.
+const DEMO_KEY = 'movewell.demoTools';
+try {
+  const q = new URLSearchParams(location.search).get('demo');
+  if (q != null) q === 'off' ? localStorage.removeItem(DEMO_KEY) : localStorage.setItem(DEMO_KEY, '1');
+} catch { /* private mode */ }
+function demoTools(pid) {
+  let on = false;
+  try { on = localStorage.getItem(DEMO_KEY) === '1'; } catch { /* private mode */ }
+  return on || store.demoPatientsOf(pid).length > 0;
+}
+
+function demoScreen(pid, back) {
+  redraw = () => demoScreen(pid, back);
+  const mine = store.demoPatientsOf(pid);
+  const p = store.practitioner(pid);
+  const has = (g) => mine.some((u) => u.demoGroup === g);
+  const group = (g) => `
+    <section class="card">
+      <h3>${t('Group {n}', { n: g })}</h3>
+      <p class="hint">${DEMO_GROUPS[g].map((x) => esc(x.name)).join(', ')}</p>
+      <button class="btn ${has(g) ? 'ghost' : 'dark'} big wide" data-add="${g}" ${has(g) ? 'disabled' : ''}>
+        ${has(g) ? t('Added') : t('Add these 5 patients')}</button>
+    </section>`;
+  show(`
+    ${backHeader(t('Demo patients'))}
+    <p class="hint">${t('Made-up older adults with a plan and about two months of workouts: some do almost every session, some about half, some hardly any. Use one group per practitioner account. They are marked as demo and can be removed at any time.')}</p>
+    ${authOnline && p?.online ? `<label>${t('Sign-in password for these patients')}
+      <input id="demoPw" type="text" minlength="${MIN_PASSWORD}" autocomplete="off" placeholder="${t('At least {n} characters', { n: MIN_PASSWORD })}"></label>
+      <p class="hint">${t('Each one signs in with their first name and @gmail.com, for example {email}, on any phone.', { email: 'somchai@gmail.com' })}</p>
+      <small class="video-err" id="demoErr"></small>` : ''}
+    ${group(1)}
+    ${group(2)}
+    ${mine.length ? `<button class="btn ghost danger big wide" id="demoOff">${t('Remove demo patients ({n})', { n: mine.length })}</button>` : ''}
+  `, () => {
+    $('#back').onclick = back;
+    for (const b of document.querySelectorAll('[data-add]')) {
+      b.onclick = () => {
+        const pw = $('#demoPw')?.value.trim();
+        if ($('#demoPw') && pw.length < MIN_PASSWORD) {
+          $('#demoErr').textContent = t('The password needs at least {n} characters.', { n: MIN_PASSWORD });
+          return;
+        }
+        b.disabled = true;
+        const made = store.addDemoPatients(pid, Number(b.dataset.add));
+        if (pw && made) setDemoPassword(made.map((u) => u.id), pw);
+        demoScreen(pid, back);
+      };
+    }
+    if ($('#demoOff')) $('#demoOff').onclick = () => {
+      if (!confirm(t('Remove {n} demo patients and all their workouts?', { n: mine.length }))) return;
+      store.removeDemoPatients(pid);
+      demoScreen(pid, back);
+    };
+  });
+}
+
 // Profile > Privacy: the notice, when they agreed, and how to ask about,
 // delete or stop sharing their information.
 function privacyScreen(role, id, back) {
@@ -1434,6 +1494,7 @@ function proProfile(p, go, editing = false) {
       ${langRow()}
       ${textRow()}
       ${listRow('shield', t('Privacy'), t('Privacy notice and your consent'), 'id="privacy"')}
+      ${demoTools(p.id) ? listRow('users', t('Demo patients'), t('Made-up patients with two months of workouts, for showing the app'), 'id="demo"') : ''}
       ${syncRow(p.online)}
       ${p.online && store.movablePractitioners().length ? listRow('upload', t('Move patients online'), t('Patients saved under a name and PIN on this phone'), 'id="move"') : ''}
       ${listRow('logout', t('Sign out'), t('Return to the start screen'), 'id="out"')}
@@ -1448,6 +1509,7 @@ function proProfile(p, go, editing = false) {
     $('#privacy').onclick = () => privacyScreen('pro', p.id, () => { navDir = 'back'; go('profile'); });
     $('#out').onclick = roleScreen;
     if ($('#move')) $('#move').onclick = () => proMoveScreen(p.id, true);
+    if ($('#demo')) $('#demo').onclick = () => demoScreen(p.id, () => { navDir = 'back'; go('profile'); });
     $('#proPhoto').onchange = async (e) => {
       const file = e.target.files?.[0];
       e.target.value = '';

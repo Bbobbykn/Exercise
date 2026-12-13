@@ -7,14 +7,14 @@
 // a patient syncs their own record (owner == their authUid). Accounts kept
 // on this phone only, like the demo ones, are never sent online.
 
-import { online, firebase } from './cloud.js?v=20261213wide';
-import { store } from './store.js?v=20261213wide';
-import { newPatientId } from './accounts.js?v=20261213wide';
-import { createIdLogin } from './idlogin.js?v=20261213wide';
+import { online, firebase } from './cloud.js?v=20261213demo';
+import { store } from './store.js?v=20261213demo';
+import { newPatientId } from './accounts.js?v=20261213demo';
+import { createIdLogin, createDemoLogin } from './idlogin.js?v=20261213demo';
 import {
   patientDoc, practitionerDoc, sessionDoc, fingerprint, fingerprints, changedFields,
   applyPatientDoc, applyPractitionerDoc, applySessionDoc,
-} from './cloudmap.js?v=20261213wide';
+} from './cloudmap.js?v=20261213demo';
 
 let me = null; // { role: 'pro' | 'user', uid }
 let state = null; // what the server has, saved per account
@@ -189,6 +189,7 @@ function watchPractitioner(f, uid) {
 function giveIdLogin(id) {
   const u = store.user(id);
   if (!u?.pinLogin || u.passHash || u.authUid || !u.code || !u.username) return;
+  if (u.demo) return giveDemoLogin(u);
   state.idLogins ??= {};
   if (state.idLogins[id]) return;
   state.idLogins[id] = true;
@@ -202,6 +203,31 @@ function giveIdLogin(id) {
   }).catch((e) => {
     logError(e);
     if (state?.idLogins) delete state.idLogins[id];
+  });
+}
+
+// Demo patients (js/demo.js) get an online account with the password the
+// practitioner typed when adding them. The password is kept in memory only;
+// without it (e.g. the app was closed first) they keep the name + ID login
+// on this phone.
+const demoPasswords = new Map();
+export function setDemoPassword(ids, password) {
+  for (const id of ids) demoPasswords.set(id, password);
+}
+function giveDemoLogin(u) {
+  const password = demoPasswords.get(u.id);
+  if (!password) return;
+  demoPasswords.delete(u.id);
+  track(createDemoLogin(u, password)).then(({ uid, email }) => {
+    const x = store.user(u.id);
+    if (x && !x.authUid) {
+      Object.assign(x, { authUid: uid, username: email, email, pinLogin: false });
+      store.saveQuiet();
+      notify();
+    }
+  }).catch((e) => {
+    logError(e);
+    demoPasswords.set(u.id, password);
   });
 }
 
