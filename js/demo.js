@@ -8,8 +8,8 @@
 // group and the day, so the same day gives the same history (and tests are
 // repeatable).
 
-import { ALL_DAYS, ymd, addDays, isScheduled } from './schedule.js?v=20261213demo';
-import { EXERCISES } from './exercises.js?v=20261213demo';
+import { ALL_DAYS, ymd, addDays, isScheduled } from './schedule.js?v=20261213hist';
+import { EXERCISES } from './exercises.js?v=20261213hist';
 
 export const DEMO_DAYS = 61; // about two months back from today
 const MWF = [1, 3, 5];
@@ -111,6 +111,73 @@ function angleFor(ex, target, form, rnd) {
   return round1(best);
 }
 
+// About two months of made-up workouts for patient `u` following `who`'s
+// pattern (adherence, form, pain). By default only days in each plan item's
+// dates count; `anyDate` ignores them (for real patients whose plan started
+// recently). Days in `skip` (YYYY-MM-DD) are left alone.
+function workouts(u, who, { rnd, start, now, newId, anyDate = false, skip = new Set() }) {
+  const on = (item, day) => (anyDate ? (item.days?.length ? item.days : ALL_DAYS).includes(day.getDay()) : isScheduled(item, day));
+  // A usual time of day for each person, morning or late afternoon.
+  const hour = rnd() < 0.7 ? 7 + Math.floor(rnd() * 3) : 16 + Math.floor(rnd() * 2);
+  let missedRun = 0;
+  const out = [];
+  for (let i = 0; i < DEMO_DAYS; i++) {
+    const day = addDays(start, i);
+    const f = i / (DEMO_DAYS - 1);
+    const isToday = i === DEMO_DAYS - 1;
+    // Today's workout only if it is already past their usual time.
+    if (isToday && now.getHours() < hour + 1) continue;
+    // Bad weeks happen: a missed day makes the next one a bit less likely.
+    const chance = clamp(lerp(who.adherence[0], who.adherence[1], f) - missedRun * 0.04, 0.02, 0.99);
+    const unwellToday = who.unwellDaysAgo != null && i === DEMO_DAYS - 1 - who.unwellDaysAgo;
+    let did = false;
+    let minute = Math.floor(rnd() * 40);
+    for (const [k, item] of u.program.entries()) {
+      if (!on(item, day) || skip.has(ymd(day))) continue;
+      if (!unwellToday && rnd() > chance) continue;
+      if (unwellToday && k > 0) break;
+      did = true;
+      const ex = EXERCISES[item.exerciseId];
+      const form = clamp(lerp(who.form[0], who.form[1], f) + (rnd() - 0.5) * 0.15, 0, 1);
+      const best = angleFor(ex, item.target, form, rnd);
+      const avg = round1(best + (ex.direction < 0 ? 1 : -1) * (4 + rnd() * 6));
+      const full = item.sets * item.reps;
+      // Mostly finished; sometimes stopped early.
+      const finished = !unwellToday && rnd() < lerp(0.85, 0.98, form);
+      const setsCompleted = unwellToday ? 0 : finished ? item.sets : Math.max(0, item.sets - 1 - Math.floor(rnd() * item.sets));
+      const reps = unwellToday ? Math.floor(rnd() * 3) + 1 : finished ? full : setsCompleted * item.reps + Math.floor(rnd() * item.reps);
+      const partials = Math.round((1 - form) * rnd() * 4);
+      const date = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute, Math.floor(rnd() * 60));
+      minute += 4 + Math.floor(rnd() * 5);
+      const s = {
+        id: newId(), date: date.toISOString(), demo: true, userId: u.id, exerciseId: ex.id, programItemId: item.id,
+        targetSets: item.sets, targetReps: item.reps, target: item.target,
+        setsCompleted, reps, partials, bestAngle: best, avgAngle: avg,
+        durationSec: Math.round(reps * (4 + rnd() * 2) + (setsCompleted > 1 ? 45 * (setsCompleted - 1) : 0) + 20),
+        completed: finished,
+      };
+      if (unwellToday) Object.assign(s, { unwell: true, unwellReasons: ['dizzy', 'tired'] });
+      else if (rnd() < 0.8) {
+        // After-workout check most of the time.
+        let pain = lerp(who.pain[0], who.pain[1], f) + (rnd() - 0.5) * 2;
+        if (who.painRising && i >= DEMO_DAYS - 7) pain = 3 + (i - (DEMO_DAYS - 7)) * 0.7;
+        s.pain = clamp(Math.round(pain), 0, 10);
+        const e = form + (rnd() - 0.5) * 0.4 - s.pain * 0.03;
+        s.effort = e > 0.75 ? 'easy' : e > 0.4 ? 'ok' : e > 0.15 ? 'hard' : 'tooHard';
+      }
+      out.push(s);
+    }
+    missedRun = did ? 0 : missedRun + 1;
+  }
+
+  // Rising pain: make sure the last three checks go up and end high.
+  if (who.painRising) {
+    const checked = out.filter((s) => s.pain != null).sort((a, b) => b.date.localeCompare(a.date));
+    [7, 5, 4].forEach((p, j) => { if (checked[j]) checked[j].pain = p; });
+  }
+  return out;
+}
+
 // Builds one demo group for practitioner `practitionerId`, with history up
 // to `now`. newId() and newCode(takenCodes) make ids and 4-digit patient IDs.
 // Returns { users, sessions, appointments } in the store's shapes.
@@ -135,63 +202,7 @@ export function demoGroup(group, { practitionerId, now = new Date(), newId, newC
     };
     users.push(u);
 
-    // A usual time of day for each person, morning or late afternoon.
-    const hour = rnd() < 0.7 ? 7 + Math.floor(rnd() * 3) : 16 + Math.floor(rnd() * 2);
-    let missedRun = 0;
-    for (let i = 0; i < DEMO_DAYS; i++) {
-      const day = addDays(start, i);
-      const f = i / (DEMO_DAYS - 1);
-      const isToday = i === DEMO_DAYS - 1;
-      // Today's workout only if it is already past their usual time.
-      if (isToday && now.getHours() < hour + 1) continue;
-      // Bad weeks happen: a missed day makes the next one a bit less likely.
-      const chance = clamp(lerp(who.adherence[0], who.adherence[1], f) - missedRun * 0.04, 0.02, 0.99);
-      const unwellToday = who.unwellDaysAgo != null && i === DEMO_DAYS - 1 - who.unwellDaysAgo;
-      let did = false;
-      let minute = Math.floor(rnd() * 40);
-      for (const [k, item] of u.program.entries()) {
-        if (!isScheduled(item, day)) continue;
-        if (!unwellToday && rnd() > chance) continue;
-        if (unwellToday && k > 0) break;
-        did = true;
-        const ex = EXERCISES[item.exerciseId];
-        const form = clamp(lerp(who.form[0], who.form[1], f) + (rnd() - 0.5) * 0.15, 0, 1);
-        const best = angleFor(ex, item.target, form, rnd);
-        const avg = round1(best + (ex.direction < 0 ? 1 : -1) * (4 + rnd() * 6));
-        const full = item.sets * item.reps;
-        // Mostly finished; sometimes stopped early.
-        const finished = !unwellToday && rnd() < lerp(0.85, 0.98, form);
-        const setsCompleted = unwellToday ? 0 : finished ? item.sets : Math.max(0, item.sets - 1 - Math.floor(rnd() * item.sets));
-        const reps = unwellToday ? Math.floor(rnd() * 3) + 1 : finished ? full : setsCompleted * item.reps + Math.floor(rnd() * item.reps);
-        const partials = Math.round((1 - form) * rnd() * 4);
-        const date = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute, Math.floor(rnd() * 60));
-        minute += 4 + Math.floor(rnd() * 5);
-        const s = {
-          id: newId(), date: date.toISOString(), demo: true, userId: u.id, exerciseId: ex.id, programItemId: item.id,
-          targetSets: item.sets, targetReps: item.reps, target: item.target,
-          setsCompleted, reps, partials, bestAngle: best, avgAngle: avg,
-          durationSec: Math.round(reps * (4 + rnd() * 2) + (setsCompleted > 1 ? 45 * (setsCompleted - 1) : 0) + 20),
-          completed: finished,
-        };
-        if (unwellToday) Object.assign(s, { unwell: true, unwellReasons: ['dizzy', 'tired'] });
-        else if (rnd() < 0.8) {
-          // After-workout check most of the time.
-          let pain = lerp(who.pain[0], who.pain[1], f) + (rnd() - 0.5) * 2;
-          if (who.painRising && i >= DEMO_DAYS - 7) pain = 3 + (i - (DEMO_DAYS - 7)) * 0.7;
-          s.pain = clamp(Math.round(pain), 0, 10);
-          const e = form + (rnd() - 0.5) * 0.4 - s.pain * 0.03;
-          s.effort = e > 0.75 ? 'easy' : e > 0.4 ? 'ok' : e > 0.15 ? 'hard' : 'tooHard';
-        }
-        sessions.push(s);
-      }
-      missedRun = did ? 0 : missedRun + 1;
-    }
-
-    // Rising pain: make sure the last three checks go up and end high.
-    if (who.painRising) {
-      const checked = sessions.filter((s) => s.userId === u.id && s.pain != null).sort((a, b) => b.date.localeCompare(a.date));
-      [7, 5, 4].forEach((p, j) => { if (checked[j]) checked[j].pain = p; });
-    }
+    sessions.push(...workouts(u, who, { rnd, start, now, newId }));
 
     // A check-up for most people in the next few weeks, at the clinic.
     if (pi !== 3) {
@@ -217,4 +228,39 @@ export function demoAdherence(user, sessions, now = new Date()) {
     for (const it of user.program) if (isScheduled(it, d)) { planned++; if (done.has(`${ymd(d)}|${it.id}`)) kept++; }
   }
   return planned ? Math.round((kept / planned) * 100) : null;
+}
+
+// Made-up history for a practitioner's real patients, so the app looks lived
+// in (Bobby asked for Kein, Kan, Bobby, Nuch and Pope). Patients are taken in
+// name order and given these patterns in turn: two keen, two about half, one
+// who has drifted off. Their own workouts are kept: days that already have one
+// are left alone. Plans that start later than two months ago are moved back
+// so the made-up days count; a patient with no plan gets squats and
+// sit-to-stand. Returns { plans: { userId: program }, sessions }.
+export const HISTORY_MIX = [
+  { adherence: [0.9, 0.96], form: [0.45, 0.92], pain: [3, 1] },
+  { adherence: [0.6, 0.55], form: [0.35, 0.6], pain: [2, 2] },
+  { adherence: [0.85, 0.92], form: [0.3, 0.85], pain: [4, 2] },
+  { adherence: [0.5, 0.2], form: [0.4, 0.45], pain: [3, 3] },
+  { adherence: [0.65, 0.75], form: [0.3, 0.7], pain: [2, 1] },
+];
+
+export function demoHistory(users, { now = new Date(), newId, sessions = [] }) {
+  const start = addDays(now, -(DEMO_DAYS - 1));
+  const from = ymd(start);
+  const plans = {}, made = [];
+  [...users].sort((a, b) => String(a.name).localeCompare(String(b.name))).forEach((u, i) => {
+    const program = u.program?.length
+      ? u.program.map((it) => ({ ...it, startDate: !it.startDate || it.startDate > from ? from : it.startDate }))
+      : [['squat', 2, 8], ['sitToStand', 2, 8]].map(([exerciseId, sets, reps]) => ({
+        id: newId(), exerciseId, sets, reps, target: EXERCISES[exerciseId].defaultTarget, level: 'standard',
+        days: [...ALL_DAYS], startDate: from, endDate: '', custom: null,
+      }));
+    plans[u.id] = program;
+    const skip = new Set(sessions.filter((s) => s.userId === u.id).map((s) => ymd(new Date(s.date))));
+    const rnd = seeded(hash(`${u.id}|${ymd(now)}`));
+    made.push(...workouts({ ...u, program }, HISTORY_MIX[i % HISTORY_MIX.length], { rnd, start, now, newId, anyDate: true, skip }));
+  });
+  made.sort((a, b) => a.date.localeCompare(b.date));
+  return { plans, sessions: made };
 }

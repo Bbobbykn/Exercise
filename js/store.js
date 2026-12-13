@@ -5,10 +5,10 @@
 
 const KEY = 'exerciseApp.v1';
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261213demo';
-import { t } from './i18n.js?v=20261213demo';
-import { demoGroup } from './demo.js?v=20261213demo';
-import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261213demo';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261213hist';
+import { t } from './i18n.js?v=20261213hist';
+import { demoGroup, demoHistory } from './demo.js?v=20261213hist';
+import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261213hist';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -439,6 +439,21 @@ export const store = {
     giveIdLogins(db.users);
     save();
     return made.users;
+  },
+  // Made-up workouts (demo: true) for this practitioner's real patients that
+  // have none yet. Returns how many patients got a history.
+  realWithoutHistory(practitionerId) {
+    const have = new Set(db.sessions.filter((s) => s.demo).map((s) => s.userId));
+    return this.usersOf(practitionerId).filter((u) => !u.demo && !have.has(u.id));
+  },
+  addDemoHistory(practitionerId) {
+    const users = this.realWithoutHistory(practitionerId);
+    if (!users.length) return 0;
+    const { plans, sessions } = demoHistory(users, { newId: () => uid() + uid(), sessions: db.sessions });
+    for (const u of users) u.program = plans[u.id];
+    db.sessions.push(...sessions);
+    save();
+    return users.length;
   },
   // Removes this practitioner's demo patients with their workouts and check-ups.
   removeDemoPatients(practitionerId) {

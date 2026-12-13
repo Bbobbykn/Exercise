@@ -34,7 +34,7 @@ async function phone(name, path = '') {
   return page;
 }
 const store = (page, fn, arg) => page.evaluate(async ([src, a]) => {
-  const { store } = await import('./js/store.js?v=20261213demo');
+  const { store } = await import('./js/store.js?v=20261213hist');
   return new Function('store', 'a', `return (${src})(store, a)`)(store, a);
 }, [fn.toString(), arg]);
 async function until(what, fn, ms = 30000) {
@@ -110,6 +110,19 @@ const onC = await until('second practitioner phone gets all demo workouts', () =
   return k === n && k;
 }, sent), 60000);
 step(`same practitioner on a new phone sees 5 demo patients and ${onC} workouts`);
+
+// Made-up history for a real patient of this practitioner.
+await store(A, (s) => s.addUser(s.current.id, { name: 'Pope', age: 62 }));
+await A.click('#back');
+await A.click('#demo');
+await A.click('#demoHist');
+const hist = await store(A, (s) => s.raw().sessions.filter((x) => x.demo && s.user(x.userId)?.name === 'Pope').length);
+assert.ok(hist > 20, `only ${hist} workouts for Pope`);
+await until('other phone gets the real patient history', () => store(C, (s, n) => {
+  const u = s.raw().users.find((x) => x.name === 'Pope');
+  return u && u.program.length === 2 && s.raw().sessions.filter((x) => x.userId === u.id).length === n;
+}, hist), 60000);
+step(`real patient Pope gets ${hist} made-up workouts and a plan, on both phones`);
 
 // Remove: the practitioner's list no longer has them.
 await A.click('#demoOff');
