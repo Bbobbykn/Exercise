@@ -23,9 +23,9 @@ test('English cues match the exercise definitions', () => {
 });
 
 test('phrases fill in rep and set numbers', () => {
-  assert.equal(phrase('th', 'repShown', { n: 4 }), '4 ดีมาก');
+  assert.equal(phrase('th', 'repShown', { n: 4 }), 'ครั้งที่ 4 ดีมากครับ');
   assert.equal(phrase('en', 'setDone', { n: 2 }), 'Set 2 complete. Take a rest.');
-  assert.equal(phrase('th', 'sitToStand.back'), 'นั่งลงอีก');
+  assert.equal(phrase('th', 'sitToStand.back'), 'นั่งลงอีกนิดครับ');
 });
 
 test('Thai is the default and unknown languages fall back to it', () => {
@@ -33,6 +33,11 @@ test('Thai is the default and unknown languages fall back to it', () => {
   assert.equal(normLang('fr'), 'th');
   assert.equal(LANGS.th.speech, 'th-TH');
   assert.equal(phrase('th', 'nope.missing'), null);
+});
+
+test('the "step back" cue is on screen only, never spoken', async () => {
+  const { spokenLines } = await import('../js/phrases.js');
+  for (const lang of ['th', 'en']) assert.ok(!spokenLines(lang).includes(phrase(lang, 'notVisible')), lang);
 });
 
 test('every spoken line has a recorded clip (run tools/make-voice.mjs if not)', async () => {
