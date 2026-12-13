@@ -1,7 +1,7 @@
 // Camera access and in-browser pose detection with MediaPipe Pose Landmarker.
 // Video never leaves the phone: the model runs locally in the browser.
 
-import { MAX_PEOPLE } from './track.js?v=20261213track';
+import { MAX_PEOPLE } from './track.js?v=20261213focus';
 
 const MP_VERSION = '0.10.14';
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
@@ -55,7 +55,7 @@ export function cameraSize(mobile) {
 // The ultra-wide back lens (the "0.5" camera), where the browser lists it
 // separately, for example "Back Ultra Wide Camera" on iPhone.
 export function findWideLens(devices) {
-  const wide = /ultra[\s-]?wide|ultrawide|อัลตร[าา้]\s?ไวด์|0[.,]5\s?x/i;
+  const wide = /ultra[\s-]?wide|ultrawide|อัลตร้?า\s?ไวด์|0[.,]5\s?x/i;
   return devices?.find?.((d) => d.kind === 'videoinput' && wide.test(d.label ?? '') && !/front|user|หน้า/i.test(d.label ?? ''))?.deviceId ?? null;
 }
 

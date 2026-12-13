@@ -107,6 +107,8 @@ test('finds the ultra-wide back lens by name', () => {
   const cams = (...labels) => labels.map((label, i) => ({ kind: 'videoinput', label, deviceId: `d${i}` }));
   assert.equal(findWideLens(cams('Front Camera', 'Back Camera', 'Back Ultra Wide Camera', 'Back Dual Wide Camera')), 'd2');
   assert.equal(findWideLens(cams('Front Camera', 'Back Camera', 'Back Dual Wide Camera')), null);
+  assert.equal(findWideLens(cams('กล้องด้านหน้า', 'กล้องด้านหลัง', 'กล้องอัลตร้าไวด์ด้านหลัง')), 'd2'); // Thai iPhone
+  assert.equal(findWideLens(cams('กล้องด้านหลัง', 'กล้องอัลตราไวด์ด้านหลัง')), 'd1');
   assert.equal(findWideLens(cams('camera2 0, facing back', 'camera2 1, facing front')), null);
   assert.equal(findWideLens(cams('FaceTime HD Camera')), null);
   assert.equal(findWideLens([]), null);
@@ -116,13 +118,28 @@ test('finds the ultra-wide back lens by name', () => {
 test('the ultra-wide lens is only used past the main camera whole picture', () => {
   const main = zoomRange(S, null);
   assert.equal(pickLens(1, S, null, true).lens, 'main');
-  assert.equal(pickLens(main.min, S, null, true).lens, 'main');
+  assert.equal(pickLens(0.64, S, null, true).lens, 'main');
   const w = pickLens(main.min * 0.8, S, null, true);
   assert.equal(w.lens, 'wide');
   assert.ok(Math.abs(w.z - main.min * 0.8 / WIDE_LENS) < 1e-9);
   assert.equal(pickLens(main.min * 0.8, S, null, false).lens, 'main');
-  const r = fullRange(S, null, true);
-  assert.ok(Math.abs(r.min - WIDE_LENS * main.min) < 1e-9, 'zooms out twice as far');
   assert.deepEqual(fullRange(S, null, false), main);
-  assert.ok(zoomStops(r).length > zoomStops(main).length);
+});
+
+test('iPhone back camera with ultra-wide: zoom out ends at 0.5x on the ultra-wide lens', () => {
+  // Real iPhone in portrait: 480x640 picture on a 390x844 screen.
+  const P = fitScales(390, 844, 480, 640);
+  const r = fullRange(P, null, true);
+  assert.equal(r.min, 0.5);
+  const stops = zoomStops(r);
+  assert.equal(stops[0], 0.5);
+  assert.ok(stops.includes(1) && stops.includes(0.8));
+  const w = pickLens(0.5, P, null, true);
+  assert.equal(w.lens, 'wide');
+  assert.equal(w.z, 1, 'ultra-wide picture fills the screen');
+  assert.equal(zoomLabel(0.5), '0.5×');
+  assert.equal(pickLens(0.8, P, null, true).lens, 'main');
+  assert.equal(pickLens(1, P, null, true).lens, 'main');
+  // Never below 0.5 with the ultra-wide lens.
+  assert.equal(nextStop(stops, 0.5, -1), 0.5);
 });

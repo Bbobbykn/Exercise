@@ -1,4 +1,4 @@
-// Browser check: on a phone with an ultra-wide back lens, zooming out switches to it and back, with one camera on at a time.
+// Browser check: on a phone with an ultra-wide back lens, zooming out switches to it (ending at 0.5x) and back, with one camera on at a time.
 // Needs a local server on :8765 (python3 -m http.server 8765), /tmp/zt/fig.y4m and /tmp/zt/lm.json. Run: node tests/camera-wide.browser.cjs
 const { chromium } = require('playwright');
 const fs = require('fs');
