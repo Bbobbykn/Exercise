@@ -391,8 +391,8 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
 /* cover, not fill: if the box is ever a moment behind the picture size, the picture is trimmed, never stretched (video and skeleton trim the same way). */
 .stage .cam video, .stage .cam canvas { object-fit: cover; }
 .zoom {
-  /* Above the coaching text and bottom bar (z-index 3) so - / + can always be pressed; kept high, clear of the text. */
-  position: absolute; right: 12px; top: 40%; transform: translateY(-50%); z-index: 6;
+  /* Above the coaching text and bottom bar (z-index 3) so - / + can always be pressed; placed just under the top bar so it never meets the coaching text at the bottom. */
+  position: absolute; right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 118px); z-index: 6;
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); color: #fff;
   border: 1.5px solid rgba(255, 255, 255, 0.45); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
