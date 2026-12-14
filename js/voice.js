@@ -5,9 +5,9 @@
 // fails, it falls back to the phone's own speech; if the phone has no Thai
 // voice either, Thai sound falls back to English speech.
 
-import { LANGS, phrase } from './phrases.js?v=20261214min05d';
-import { loadSettings, saveSetting } from './settings.js?v=20261214min05d';
-import { audioContext } from './fx.js?v=20261214min05d';
+import { LANGS, phrase } from './phrases.js?v=20261214min05e';
+import { loadSettings, saveSetting } from './settings.js?v=20261214min05e';
+import { audioContext } from './fx.js?v=20261214min05e';
 
 const AUDIO_BASE = new URL('../audio/', import.meta.url);
 
@@ -28,6 +28,8 @@ export class Voice {
     this.queue = [];
     this.gen = 0; // bumped whenever speech is stopped
     this.busy = false; // a line is loading or playing
+    this.correcting = false; // the line playing is a form correction
+    this.lineStarted = 0;
     this.loadManifest();
     if (this.synth) {
       this.voices = this.synth.getVoices();
@@ -60,7 +62,7 @@ export class Voice {
   async loadManifest() {
     if (typeof fetch === 'undefined') return;
     try {
-      const res = await fetch(new URL('manifest.json?v=20261214min05d', AUDIO_BASE));
+      const res = await fetch(new URL('manifest.json?v=20261214min05e', AUDIO_BASE));
       if (res.ok) this.manifest = await res.json();
     } catch { /* offline: phone speech only */ }
   }
@@ -136,13 +138,26 @@ export class Voice {
   }
 
   // text: a line, or a list of lines spoken one after another.
-  // urgent: interrupt whatever is being said (used for rep counts).
+  // urgent: interrupt whatever is being said (used for rep counts), except
+  //   a form correction: that finishes its sentence and this plays next.
+  // correction: a form correction ("bend your knees a bit more"); nothing
+  //   cuts it off part way.
   // repeatGap: don't repeat the same phrase within this many ms.
-  say(text, { urgent = false, repeatGap = 6000, gap = 2500 } = {}, lang = this.speakLang()) {
+  say(text, { urgent = false, correction = false, repeatGap = 6000, gap = 2500 } = {}, lang = this.speakLang()) {
     const lines = (Array.isArray(text) ? text : [text]).filter(Boolean);
     if (!lang || !lines.length) return false;
     const key = lines.join(' ');
     const now = Date.now();
+    const items = lines.map((line) => ({ line, lang, correction }));
+    // A correction can't be cut off: an urgent line waits for it to end
+    // (replacing anything else that was waiting). Give up waiting if the
+    // phone never reports the end of the line.
+    if (urgent && this.busy && this.correcting && now - this.lineStarted < 10000) {
+      this.lastSaid.set(key, now);
+      this.lastAny = now;
+      this.queue = items;
+      return true;
+    }
     if (!urgent) {
       if (now - (this.lastSaid.get(key) ?? 0) < repeatGap) return false;
       if (now - this.lastAny < gap || this.speaking) return false;
@@ -151,7 +166,7 @@ export class Voice {
     }
     this.lastSaid.set(key, now);
     this.lastAny = now;
-    this.queue = lines.map((line) => ({ line, lang }));
+    this.queue = items;
     this.next();
     return true;
   }
@@ -161,6 +176,8 @@ export class Voice {
   async next() {
     const item = this.queue.shift();
     this.busy = !!item;
+    this.correcting = !!item?.correction;
+    this.lineStarted = Date.now();
     if (!item) return;
     const gen = this.gen;
     const file = this.clipFor(item.lang, item.line);
@@ -189,13 +206,15 @@ export class Voice {
     u.lang = LANGS[lang].speech;
     const v = this.voiceFor(lang);
     if (v) u.voice = v;
-    u.onend = () => this.next();
+    const gen = this.gen;
+    u.onend = u.onerror = () => { if (gen === this.gen) this.next(); };
     this.synth.speak(u);
   }
 
   stop() {
     this.gen++;
     this.busy = false;
+    this.correcting = false;
     this.queue = [];
     const src = this.source;
     this.source = null;
