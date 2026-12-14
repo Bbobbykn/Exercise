@@ -7,14 +7,14 @@
 // a patient syncs their own record (owner == their authUid). Accounts kept
 // on this phone only, like the demo ones, are never sent online.
 
-import { online, firebase } from './cloud.js?v=20261214min05b';
-import { store } from './store.js?v=20261214min05b';
-import { newPatientId } from './accounts.js?v=20261214min05b';
-import { createIdLogin } from './idlogin.js?v=20261214min05b';
+import { online, firebase } from './cloud.js?v=20261214min05c';
+import { store } from './store.js?v=20261214min05c';
+import { newPatientId } from './accounts.js?v=20261214min05c';
+import { createIdLogin } from './idlogin.js?v=20261214min05c';
 import {
   patientDoc, practitionerDoc, sessionDoc, fingerprint, fingerprints, changedFields,
   applyPatientDoc, applyPractitionerDoc, applySessionDoc,
-} from './cloudmap.js?v=20261214min05b';
+} from './cloudmap.js?v=20261214min05c';
 
 let me = null; // { role: 'pro' | 'user', uid }
 let state = null; // what the server has, saved per account
