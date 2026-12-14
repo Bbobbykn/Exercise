@@ -3,8 +3,8 @@
 // one-leg exercises), and about three months of made-up workouts up to
 // yesterday. Today is planned but not done yet. Pure, seeded by the day.
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261214voice';
-import { EXERCISES } from './exercises.js?v=20261214voice';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261214min05e';
+import { EXERCISES } from './exercises.js?v=20261214min05e';
 
 export const DEMO_OA_NAME = 'Demo-OA patient';
 export const DEMO_OA_EMAIL = 'demo@gmail.com';

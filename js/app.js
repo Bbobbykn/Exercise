@@ -1,24 +1,24 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261214voice';
-import { mountCalendar } from './calendar.js?v=20261214voice';
-import { parseVideo, videoEmbed } from './video.js?v=20261214voice';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261214voice';
-import { store, cleanAge } from './store.js?v=20261214voice';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261214voice';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261214min05e';
+import { mountCalendar } from './calendar.js?v=20261214min05e';
+import { parseVideo, videoEmbed } from './video.js?v=20261214min05e';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261214min05e';
+import { store, cleanAge } from './store.js?v=20261214min05e';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261214min05e';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261214voice';
-import { onRemoteChange, syncStatus, flushSync, setDemoPassword } from './sync.js?v=20261214voice';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261214voice';
-import { Voice } from './voice.js?v=20261214voice';
-import { phrase } from './phrases.js?v=20261214voice';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261214voice';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261214voice';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261214voice';
-import { PersonTracker, partIds, framingHint } from './track.js?v=20261214voice';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261214voice';
-import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261214voice';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261214voice';
+} from './auth.js?v=20261214min05e';
+import { onRemoteChange, syncStatus, flushSync, setDemoPassword } from './sync.js?v=20261214min05e';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261214min05e';
+import { Voice } from './voice.js?v=20261214min05e';
+import { phrase } from './phrases.js?v=20261214min05e';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261214min05e';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261214min05e';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261214min05e';
+import { PersonTracker, partIds, framingHint } from './track.js?v=20261214min05e';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261214min05e';
+import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261214min05e';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261214min05e';
 
 const app = document.getElementById('app');
 const voice = new Voice();
