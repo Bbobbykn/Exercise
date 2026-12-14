@@ -1,24 +1,24 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261214oa';
-import { mountCalendar } from './calendar.js?v=20261214oa';
-import { parseVideo, videoEmbed } from './video.js?v=20261214oa';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261214oa';
-import { store, cleanAge } from './store.js?v=20261214oa';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261214oa';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261214vc';
+import { mountCalendar } from './calendar.js?v=20261214vc';
+import { parseVideo, videoEmbed } from './video.js?v=20261214vc';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261214vc';
+import { store, cleanAge } from './store.js?v=20261214vc';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261214vc';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261214oa';
-import { onRemoteChange, syncStatus, flushSync, setDemoPassword } from './sync.js?v=20261214oa';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261214oa';
-import { Voice } from './voice.js?v=20261214oa';
-import { phrase } from './phrases.js?v=20261214oa';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261214oa';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261214oa';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261214oa';
-import { PersonTracker, partIds, framingHint } from './track.js?v=20261214oa';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261214oa';
-import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261214oa';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261214oa';
+} from './auth.js?v=20261214vc';
+import { onRemoteChange, syncStatus, flushSync, setDemoPassword } from './sync.js?v=20261214vc';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261214vc';
+import { Voice } from './voice.js?v=20261214vc';
+import { phrase } from './phrases.js?v=20261214vc';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261214vc';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261214vc';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261214vc';
+import { PersonTracker, partIds, framingHint } from './track.js?v=20261214vc';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261214vc';
+import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261214vc';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261214vc';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -2402,7 +2402,10 @@ function exerciseScreen(uidv, item) {
   const cueKey = (k) => `${ex.id}.${k}`;
   const say = (key, vars, opts) => voice.sayKey(key, vars, opts);
   let lastCap = null;
-  const feedback = (key, { vars, speak = true, urgent = false, tone = '' } = {}) => {
+  // Form corrections ("bend your knees a bit more") are spoken at most once
+  // per rep; after that they only change the subtitle until the rep ends.
+  let correctedThisRep = false;
+  const feedback = (key, { vars, speak = true, urgent = false, correction = false, tone = '' } = {}) => {
     const el = $('#feedback');
     if (!el || !voice.has(key)) return;
     lastCap = { key, vars, tone };
@@ -2416,7 +2419,8 @@ function exerciseScreen(uidv, item) {
     }
     el.classList.toggle('good', tone === 'good');
     el.classList.toggle('warn', tone === 'warn');
-    if (speak) say(key, vars, { urgent });
+    if (correction && correctedThisRep) speak = false;
+    if (speak && say(key, vars, { urgent, correction }) && correction) correctedThisRep = true;
   };
   const refreshCoach = () => {
     $('#mute').innerHTML = icon(voice.enabled ? 'volume' : 'mute', 26);
@@ -2433,9 +2437,11 @@ function exerciseScreen(uidv, item) {
       totalPartials++;
       const formCue = formIssue === 'deep' ? 'deepRep' : cueKey('form');
       const cue = { shallow: cueKey('partial'), nohold: cueKey('nohold'), form: formCue, fast: 'fast' }[e.reason];
-      feedback(cue ?? cueKey('partial'), { tone: 'warn', urgent: true });
+      feedback(cue ?? cueKey('partial'), { tone: 'warn', urgent: true, correction: true });
+      correctedThisRep = false;
     } else if (e.type === 'rep') {
       totalReps++;
+      correctedThisRep = false;
       extremes.push(e.extreme);
       showReps(true);
       haptic(40);
@@ -2496,12 +2502,12 @@ function exerciseScreen(uidv, item) {
       afterRepAt = 0;
       if (counter.state === 'goal') feedback(cueKey('afterRep'), { tone: 'good' });
     }
-    if (tooDeep) feedback('tooDeep', { tone: 'warn' });
+    if (tooDeep) feedback('tooDeep', { tone: 'warn', correction: true });
     if (counter.state === 'waiting') feedback(cueKey('waiting'), { tone: 'warn' });
-    else if (ex.checkTrunk && counter.state !== 'start' && leaning) feedback(voice.has(cueKey('lean')) ? cueKey('lean') : 'lean', { tone: 'warn' });
+    else if (ex.checkTrunk && counter.state !== 'start' && leaning) feedback(voice.has(cueKey('lean')) ? cueKey('lean') : 'lean', { tone: 'warn', correction: true });
     // Step coaching: stuck part way down/up, or not yet back to the start.
-    else if (counter.state === 'moving' && counter.goalSince == null && now - stateSince > STUCK_MS) feedback(cueKey('more'), { tone: 'warn' });
-    else if (counter.state === 'goal' && now - stateSince > STUCK_MS + 1500) feedback(cueKey('back'), { tone: 'warn' });
+    else if (counter.state === 'moving' && counter.goalSince == null && now - stateSince > STUCK_MS) feedback(cueKey('more'), { tone: 'warn', correction: true });
+    else if (counter.state === 'goal' && now - stateSince > STUCK_MS + 1500) feedback(cueKey('back'), { tone: 'warn', correction: true });
   };
 
   const completeSet = () => {
@@ -2539,6 +2545,7 @@ function exerciseScreen(uidv, item) {
     $('.session').classList.remove('resting');
     set++;
     counter = RepCounter.forExercise(ex, target, item.level, item.custom);
+    correctedThisRep = false;
     showReps();
     $('#setLabel').textContent = `${set}/${item.sets}`;
     resting = false;

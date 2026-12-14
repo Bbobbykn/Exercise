@@ -1,6 +1,6 @@
 // Turns an instruction-video link into something the page can play.
 // Supports YouTube, Vimeo and direct video files (.mp4, .webm, .mov).
-import { t } from './i18n.js?v=20261214oa';
+import { t } from './i18n.js?v=20261214vc';
 
 export function parseVideo(url) {
   const raw = String(url ?? '').trim();
