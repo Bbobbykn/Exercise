@@ -388,9 +388,11 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
 .stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* Video + skeleton share one box; zoom sizes the box (js/zoom.js), so both stay lined up. */
 .stage .cam { position: absolute; inset: 0; }
-.stage .cam video, .stage .cam canvas { object-fit: fill; }
+/* cover, not fill: if the box is ever a moment behind the picture size, the picture is trimmed, never stretched (video and skeleton trim the same way). */
+.stage .cam video, .stage .cam canvas { object-fit: cover; }
 .zoom {
-  position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 3;
+  /* Above the coaching text and bottom bar (z-index 3) so - / + can always be pressed; kept high, clear of the text. */
+  position: absolute; right: 12px; top: 40%; transform: translateY(-50%); z-index: 6;
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); color: #fff;
   border: 1.5px solid rgba(255, 255, 255, 0.45); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);

@@ -1,24 +1,24 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261214min05';
-import { mountCalendar } from './calendar.js?v=20261214min05';
-import { parseVideo, videoEmbed } from './video.js?v=20261214min05';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261214min05';
-import { store, cleanAge } from './store.js?v=20261214min05';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261214min05';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261214min05b';
+import { mountCalendar } from './calendar.js?v=20261214min05b';
+import { parseVideo, videoEmbed } from './video.js?v=20261214min05b';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261214min05b';
+import { store, cleanAge } from './store.js?v=20261214min05b';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261214min05b';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261214min05';
-import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261214min05';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261214min05';
-import { Voice } from './voice.js?v=20261214min05';
-import { phrase } from './phrases.js?v=20261214min05';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261214min05';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261214min05';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261214min05';
-import { PersonTracker, partIds, framingHint } from './track.js?v=20261214min05';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261214min05';
-import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261214min05';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261214min05';
+} from './auth.js?v=20261214min05b';
+import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261214min05b';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261214min05b';
+import { Voice } from './voice.js?v=20261214min05b';
+import { phrase } from './phrases.js?v=20261214min05b';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261214min05b';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261214min05b';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261214min05b';
+import { PersonTracker, partIds, framingHint } from './track.js?v=20261214min05b';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261214min05b';
+import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261214min05b';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261214min05b';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -2301,6 +2301,7 @@ function exerciseScreen(uidv, item) {
   // Back camera only: phones with an ultra-wide lens switch to it when zooming
   // out past the main camera's whole picture (wideId null = none found).
   let hwZoom = null, hwMain = null, zoom = 1, camZoomNow = null;
+  let boxDims = ''; // picture size the zoom box was last laid out for
   let lens = 'main', wideId;
   const hasWide = () => facing === 'environment' && !!wideId;
   const scalesNow = () => fitScales(stage.clientWidth, stage.clientHeight, video.videoWidth, video.videoHeight);
@@ -2328,6 +2329,7 @@ function exerciseScreen(uidv, item) {
       track.applyConstraints({ advanced: [{ zoom: parts.cam }] }).catch(() => {});
     }
     if (video.videoWidth) {
+      boxDims = `${video.videoWidth}x${video.videoHeight}`;
       const box = viewBox(stage.clientWidth, stage.clientHeight, video.videoWidth, video.videoHeight, parts.scale);
       Object.assign(cam.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
     }
@@ -2339,6 +2341,10 @@ function exerciseScreen(uidv, item) {
   };
   const onResize = () => applyZoom(zoom);
   window.addEventListener('resize', onResize);
+  // iPhones can report a sideways picture size first and the real (upright)
+  // size a moment later; redo the layout whenever the picture size changes so
+  // the picture never looks stretched.
+  video.addEventListener('resize', onResize);
   const rules = countingRules(ex, item);
   let counter = RepCounter.forExercise(ex, target, item.level, item.custom);
   const smoother = new Smoother();
@@ -2433,7 +2439,8 @@ function exerciseScreen(uidv, item) {
     // Follow the person exercising; anything that is not a believable body
     // (furniture, a shadow, someone walking past) is treated as not seen.
     const landmarks = person.pick(poses, w, h);
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; applyZoom(zoom); }
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    if (w && boxDims !== `${w}x${h}`) applyZoom(zoom);
     const mirrored = facing === 'user';
     const checks = formChecks(ex, landmarks, w, h, target, rules, 0.5, poseTrack);
     drawPose(canvas, landmarks, { checks, mirrored });
