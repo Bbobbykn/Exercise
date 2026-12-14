@@ -123,7 +123,7 @@ test('the ultra-wide lens is only used past the main camera whole picture', () =
   assert.equal(w.lens, 'wide');
   assert.ok(Math.abs(w.z - main.min * 0.8 / WIDE_LENS) < 1e-9);
   assert.equal(pickLens(main.min * 0.8, S, null, false).lens, 'main');
-  assert.deepEqual(fullRange(S, null, false), main);
+  assert.equal(fullRange(S, null, false).min, main.min);
 });
 
 test('iPhone back camera with ultra-wide: zoom out ends at 0.5x on the ultra-wide lens', () => {
@@ -142,4 +142,19 @@ test('iPhone back camera with ultra-wide: zoom out ends at 0.5x on the ultra-wid
   assert.equal(pickLens(1, P, null, true).lens, 'main');
   // Never below 0.5 with the ultra-wide lens.
   assert.equal(nextStop(stops, 0.5, -1), 0.5);
+});
+
+test('- always reaches 0.5x, also where the camera has no wider lens (Mac, iPhone as webcam)', () => {
+  // MacBook: 16:9 webcam on a 16:10 screen, whole picture at 0.9x.
+  const M = fitScales(1440, 900, 1280, 720);
+  const r = fullRange(M, null, false);
+  assert.equal(r.min, 0.5);
+  assert.ok(Math.abs(r.fit - 0.9) < 1e-9);
+  const stops = zoomStops(r);
+  assert.equal(stops[0], 0.5);
+  assert.ok(stops.includes(0.9), 'whole picture is a stop');
+  assert.equal(nextStop(stops, 1, -1), 0.9);
+  const p = splitZoom(0.5, null, M);
+  const box = viewBox(1440, 900, 1280, 720, p.scale);
+  assert.ok(Math.abs(box.width - 1440 * 0.5 / 0.9) < 1e-6, 'picture smaller than the screen');
 });

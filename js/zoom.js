@@ -13,6 +13,9 @@
 
 export const KEY = 'movewell.zoom';
 export const MAX_ZOOM = 3;
+// The - button always reaches 0.5x (Bobby's choice, 2026-12-14). Below the
+// camera's whole picture this only makes the picture smaller on screen.
+export const MIN_ZOOM = 0.5;
 const STEP = 1.25;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -37,7 +40,11 @@ export function zoomRange(scales, hw) {
 // exactly at the range ends so "show everything" is always one of the stops.
 export function zoomStops(range) {
   const stops = new Set([1, range.min, range.max]);
-  for (let z = 1 / STEP; z > range.min * 1.08; z /= STEP) stops.add(round2(z));
+  const fit = range.fit > range.min && range.fit < 1 ? range.fit : null; // whole camera picture
+  if (fit) stops.add(fit);
+  for (let z = 1 / STEP; z > range.min * 1.08; z /= STEP) {
+    if (!fit || Math.abs(z / fit - 1) > 0.06) stops.add(round2(z));
+  }
   for (let z = STEP; z < range.max / 1.08; z *= STEP) stops.add(round2(z));
   return [...stops].filter((z) => z >= range.min && z <= range.max).sort((a, b) => a - b);
 }
@@ -64,7 +71,7 @@ export function pickLens(z, scales, hwMain, hasWide) {
 // Zoom range including the ultra-wide lens when there is one (down to 0.5x).
 export function fullRange(scales, hwMain, hasWide) {
   const r = zoomRange(scales, hwMain);
-  return hasWide ? { min: WIDE_LENS, max: r.max } : r;
+  return hasWide ? { min: WIDE_LENS, max: r.max } : { min: Math.min(r.min, MIN_ZOOM), max: r.max, fit: r.min };
 }
 
 // Splits a zoom level into the camera's own zoom and the on-screen scale.
@@ -78,7 +85,7 @@ export function splitZoom(z, hw, scales) {
     cam = Math.round(cam * 1000) / 1000;
   }
   const digitalMin = scales.contain / scales.cover;
-  const digital = clamp(z / cam, digitalMin, MAX_ZOOM);
+  const digital = clamp(z / cam, Math.min(digitalMin, MIN_ZOOM), MAX_ZOOM);
   return { cam, digital, scale: scales.cover * digital };
 }
 
