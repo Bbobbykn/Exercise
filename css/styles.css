@@ -20,21 +20,26 @@
   --danger: #dc2626;
   --r-lg: 28px;
   --r-md: 20px;
+  --side: 22px; /* space at the left and right of every page */
   --font: 'Outfit', 'Noto Sans Thai', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+/* Phones: the page only scrolls up and down. No pinch or double-tap zoom of the page
+   (the app has its own text-size setting), and nothing can push it sideways.
+   pan-x stays allowed so sideways strips like the patient faces still swipe;
+   the photo frame and camera zoom handle their own gestures. */
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; overflow-x: hidden; overflow-x: clip; }
 body {
   margin: 0; background: var(--bg); color: var(--ink); font: 400 1.1875rem/1.4 var(--font);
-  overscroll-behavior-y: none; touch-action: manipulation;
+  overscroll-behavior: none; touch-action: pan-x pan-y; overflow-x: hidden; overflow-x: clip;
 }
 button, .btn, .card, .list-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .container {
-  max-width: 560px;
+  max-width: calc(528px + 2 * var(--side));
   margin: 0 auto;
   /* Before sign-in, the extra 52px at the top leaves room for the language button. */
-  padding: calc(max(16px, env(safe-area-inset-top)) + 52px) 16px calc(120px + env(safe-area-inset-bottom));
+  padding: calc(max(16px, env(safe-area-inset-top)) + 52px) max(var(--side), env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(var(--side), env(safe-area-inset-left));
 }
 body.signed-in .container { padding-top: max(16px, env(safe-area-inset-top)); }
 h1, h2, h3 { font-weight: 500; letter-spacing: -0.01em; }
@@ -242,7 +247,7 @@ img.figure, img.card-figure { object-fit: contain; object-position: 50% 100%; }
 textarea { margin-bottom: 10px; }
 
 /* Exercise detail */
-.detail { margin: calc(-1 * max(16px, env(safe-area-inset-top))) -16px 0; }
+.detail { margin: calc(-1 * max(16px, env(safe-area-inset-top))) calc(-1 * var(--side)) 0; }
 .detail-hero { position: relative; height: 46vh; min-height: 300px; display: flex; align-items: center; justify-content: center; }
 .detail-hero .round { position: absolute; top: max(16px, env(safe-area-inset-top)); left: 16px; }
 .hero-figure { width: 46%; max-height: 72%; color: #fff; }
@@ -340,7 +345,7 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
 /* Tab bar */
 .tabbar {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom));
-  width: min(528px, calc(100% - 32px)); display: flex; justify-content: space-around; align-items: center;
+  width: min(528px, calc(100% - 2 * var(--side))); display: flex; justify-content: space-around; align-items: center;
   background: var(--ink); border-radius: 999px; padding: 8px; z-index: 5; box-shadow: 0 10px 30px rgba(17, 17, 20, 0.25);
 }
 .tabbar { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); justify-items: center; }
@@ -441,6 +446,7 @@ img.avatar { object-fit: cover; padding: 0; background: var(--line); }
 .btn.on-dark { color: #fff; border-color: rgba(255, 255, 255, 0.4); background: transparent; }
 
 @media (max-width: 360px) {
+  :root { --side: 18px; }
   .hero h1, .hero h2 { font-size: 1.9rem; }
   .card.tall { min-height: 270px; }
   .tabbar button, .tab-pill { width: 56px; height: 56px; }
@@ -912,7 +918,7 @@ html[lang="th"] { --font: 'Outfit', 'Prompt MW', 'Noto Sans Thai', system-ui, -a
 .lang {
   position: absolute; z-index: 40;
   top: max(12px, env(safe-area-inset-top));
-  right: max(16px, calc((100% - 560px) / 2 + 16px));
+  right: max(var(--side), calc((100% - 528px) / 2));
 }
 body.in-session .lang, body.signed-in .lang { display: none; }
 @media print { .lang { display: none; } }

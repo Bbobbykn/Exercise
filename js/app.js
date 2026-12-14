@@ -1,24 +1,24 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261214oa';
-import { mountCalendar } from './calendar.js?v=20261214oa';
-import { parseVideo, videoEmbed } from './video.js?v=20261214oa';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261214oa';
-import { store, cleanAge } from './store.js?v=20261214oa';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261214oa';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261214nozoom';
+import { mountCalendar } from './calendar.js?v=20261214nozoom';
+import { parseVideo, videoEmbed } from './video.js?v=20261214nozoom';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261214nozoom';
+import { store, cleanAge } from './store.js?v=20261214nozoom';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261214nozoom';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261214oa';
-import { onRemoteChange, syncStatus, flushSync, setDemoPassword } from './sync.js?v=20261214oa';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261214oa';
-import { Voice } from './voice.js?v=20261214oa';
-import { phrase } from './phrases.js?v=20261214oa';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261214oa';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261214oa';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261214oa';
-import { PersonTracker, partIds, framingHint } from './track.js?v=20261214oa';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261214oa';
-import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261214oa';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261214oa';
+} from './auth.js?v=20261214nozoom';
+import { onRemoteChange, syncStatus, flushSync, setDemoPassword } from './sync.js?v=20261214nozoom';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261214nozoom';
+import { Voice } from './voice.js?v=20261214nozoom';
+import { phrase } from './phrases.js?v=20261214nozoom';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261214nozoom';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261214nozoom';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261214nozoom';
+import { PersonTracker, partIds, framingHint } from './track.js?v=20261214nozoom';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261214nozoom';
+import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261214nozoom';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261214nozoom';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -30,6 +30,14 @@ const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = (sel) => app.querySelector(sel);
 const $$ = (sel) => [...app.querySelectorAll(sel)];
+
+// Phones: no zooming the page. iPhone Safari ignores user-scalable=no in the
+// viewport tag, so stop its pinch gesture here too. The photo frame (pointer
+// events) and the camera +/- buttons are not affected.
+for (const g of ['gesturestart', 'gesturechange']) document.addEventListener(g, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => {
+  if (e.touches.length > 1 && !e.target.closest?.('.crop-frame')) e.preventDefault();
+}, { passive: false });
 
 // Screen changes slide in like a native app: forward slides from the right,
 // "Back" from the left, tab switches fade. Fixed bars are left still.
