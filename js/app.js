@@ -1,24 +1,24 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261214min05c';
-import { mountCalendar } from './calendar.js?v=20261214min05c';
-import { parseVideo, videoEmbed } from './video.js?v=20261214min05c';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261214min05c';
-import { store, cleanAge } from './store.js?v=20261214min05c';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261214min05c';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261214min05d';
+import { mountCalendar } from './calendar.js?v=20261214min05d';
+import { parseVideo, videoEmbed } from './video.js?v=20261214min05d';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261214min05d';
+import { store, cleanAge } from './store.js?v=20261214min05d';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261214min05d';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261214min05c';
-import { onRemoteChange, syncStatus, flushSync } from './sync.js?v=20261214min05c';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261214min05c';
-import { Voice } from './voice.js?v=20261214min05c';
-import { phrase } from './phrases.js?v=20261214min05c';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261214min05c';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261214min05c';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261214min05c';
-import { PersonTracker, partIds, framingHint } from './track.js?v=20261214min05c';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261214min05c';
-import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261214min05c';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261214min05c';
+} from './auth.js?v=20261214min05d';
+import { onRemoteChange, syncStatus, flushSync, setDemoPassword } from './sync.js?v=20261214min05d';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261214min05d';
+import { Voice } from './voice.js?v=20261214min05d';
+import { phrase } from './phrases.js?v=20261214min05d';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261214min05d';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261214min05d';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261214min05d';
+import { PersonTracker, partIds, framingHint } from './track.js?v=20261214min05d';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261214min05d';
+import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261214min05d';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261214min05d';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -1435,6 +1435,7 @@ function proProfile(p, go, editing = false) {
       ${langRow()}
       ${textRow()}
       ${listRow('shield', t('Privacy'), t('Privacy notice and your consent'), 'id="privacy"')}
+      ${store.hasDemoOA(p.id) ? '' : listRow('users', t('Add Demo-OA patient'), t('A made-up patient with every exercise and 3 months of workouts, for presentations'), 'id="demoOA"')}
       ${syncRow(p.online)}
       ${p.online && store.movablePractitioners().length ? listRow('upload', t('Move patients online'), t('Patients saved under a name and PIN on this phone'), 'id="move"') : ''}
       ${listRow('logout', t('Sign out'), t('Return to the start screen'), 'id="out"')}
@@ -1449,6 +1450,21 @@ function proProfile(p, go, editing = false) {
     $('#privacy').onclick = () => privacyScreen('pro', p.id, () => { navDir = 'back'; go('profile'); });
     $('#out').onclick = roleScreen;
     if ($('#move')) $('#move').onclick = () => proMoveScreen(p.id, true);
+    if ($('#demoOA')) $('#demoOA').onclick = () => openSheet(`
+      <h2>${t('Add Demo-OA patient')}</h2>
+      <p>${t('Signs in with demo@gmail.com and the password you type here.')}</p>
+      <label>${t('Password')}<input id="oaPw" type="text" autocomplete="off" minlength="6"></label>
+      <small class="video-err" id="oaErr"></small>
+      <div class="stack"><button class="btn dark big wide" id="oaGo">${t('Add patient')}</button>
+      <button class="btn ghost big wide" data-close>${t('Cancel')}</button></div>`, (el) => {
+      el.querySelector('#oaGo').onclick = () => {
+        const pw = el.querySelector('#oaPw').value.trim();
+        if (pw.length < 6) { el.querySelector('#oaErr').textContent = t('The password needs at least {n} characters.', { n: 6 }); return; }
+        const u = store.addDemoOA(p.id);
+        if (u && p.online) setDemoPassword(u.id, pw);
+        go('home');
+      };
+    });
     $('#proPhoto').onchange = async (e) => {
       const file = e.target.files?.[0];
       e.target.value = '';

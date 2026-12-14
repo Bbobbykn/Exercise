@@ -51,6 +51,9 @@ export const half = (msg) => {
 export const tn = (n, one, many, vars = {}) => t(n === 1 ? one : many, { n, ...vars });
 
 export const TH = {
+  'Add Demo-OA patient': 'เพิ่มผู้ป่วย Demo-OA',
+  'A made-up patient with every exercise and 3 months of workouts, for presentations': 'ผู้ป่วยสมมติที่มีทุกท่าและประวัติ 3 เดือน สำหรับนำเสนอ',
+  'Signs in with demo@gmail.com and the password you type here.': 'เข้าใช้ด้วย demo@gmail.com และรหัสผ่านที่พิมพ์ที่นี่',
   // Language button
   'Change language': 'เปลี่ยนภาษา',
   'Changes the words on every screen. The coach’s sound and subtitles are set separately.': 'เปลี่ยนภาษาของทุกหน้าจอ เสียงและคำบรรยายของโค้ชตั้งค่าแยกต่างหาก',

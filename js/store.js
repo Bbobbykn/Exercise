@@ -5,9 +5,10 @@
 
 const KEY = 'exerciseApp.v1';
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261214min05c';
-import { t } from './i18n.js?v=20261214min05c';
-import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261214min05c';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261214min05d';
+import { t } from './i18n.js?v=20261214min05d';
+import { demoOA, DEMO_OA_NAME } from './demo-oa.js?v=20261214min05d';
+import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261214min05d';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -413,6 +414,21 @@ export const store = {
   },
   saveQuiet() {
     write();
+  },
+
+  // Presentation patient (js/demo-oa.js). Returns the patient, or null if
+  // this practitioner already has one.
+  hasDemoOA(practitionerId) {
+    return this.usersOf(practitionerId).some((u) => u.name === DEMO_OA_NAME);
+  },
+  addDemoOA(practitionerId) {
+    if (this.hasDemoOA(practitionerId)) return null;
+    const { user, sessions } = demoOA({ practitionerId, newId: () => uid() + uid(), code: newPatientId(db.users.map((u) => u.code)) });
+    db.users.push(user);
+    db.sessions.push(...sessions);
+    giveIdLogins(db.users);
+    save();
+    return user;
   },
 
   resetDemo() {

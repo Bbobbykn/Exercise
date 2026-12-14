@@ -7,14 +7,14 @@
 // a patient syncs their own record (owner == their authUid). Accounts kept
 // on this phone only, like the demo ones, are never sent online.
 
-import { online, firebase } from './cloud.js?v=20261214min05c';
-import { store } from './store.js?v=20261214min05c';
-import { newPatientId } from './accounts.js?v=20261214min05c';
-import { createIdLogin } from './idlogin.js?v=20261214min05c';
+import { online, firebase } from './cloud.js?v=20261214min05d';
+import { store } from './store.js?v=20261214min05d';
+import { newPatientId } from './accounts.js?v=20261214min05d';
+import { createIdLogin, createDemoLogin } from './idlogin.js?v=20261214min05d';
 import {
   patientDoc, practitionerDoc, sessionDoc, fingerprint, fingerprints, changedFields,
   applyPatientDoc, applyPractitionerDoc, applySessionDoc,
-} from './cloudmap.js?v=20261214min05c';
+} from './cloudmap.js?v=20261214min05d';
 
 let me = null; // { role: 'pro' | 'user', uid }
 let state = null; // what the server has, saved per account
@@ -189,6 +189,7 @@ function watchPractitioner(f, uid) {
 function giveIdLogin(id) {
   const u = store.user(id);
   if (!u?.pinLogin || u.passHash || u.authUid || !u.code || !u.username) return;
+  if (demoPasswords.has(id)) return giveDemoLogin(u);
   state.idLogins ??= {};
   if (state.idLogins[id]) return;
   state.idLogins[id] = true;
@@ -202,6 +203,28 @@ function giveIdLogin(id) {
   }).catch((e) => {
     logError(e);
     if (state?.idLogins) delete state.idLogins[id];
+  });
+}
+
+// The Demo-OA patient (js/demo-oa.js) gets an online account with the
+// password the practitioner typed. Kept in memory only.
+const demoPasswords = new Map();
+export function setDemoPassword(id, password) {
+  demoPasswords.set(id, password);
+}
+function giveDemoLogin(u) {
+  const password = demoPasswords.get(u.id);
+  demoPasswords.delete(u.id);
+  track(createDemoLogin(u, password)).then(({ uid, email }) => {
+    const x = store.user(u.id);
+    if (x && !x.authUid) {
+      Object.assign(x, { authUid: uid, username: email, email, pinLogin: false });
+      store.saveQuiet();
+      notify();
+    }
+  }).catch((e) => {
+    logError(e);
+    demoPasswords.set(u.id, password);
   });
 }
 
@@ -235,6 +258,14 @@ export function acceptRecord(id, data) {
 // ---------- sending changes ----------
 
 store.onSave(() => schedulePush());
+
+let retries = 0;
+let retryTimer = null;
+function retrySoon() {
+  if (retryTimer || retries >= 5) return;
+  retries++;
+  retryTimer = setTimeout(() => { retryTimer = null; schedulePush(0); }, 3000 * retries);
+}
 
 function schedulePush(ms = 400) {
   if (!me) return;
@@ -291,6 +322,9 @@ async function push() {
           logError(e);
           if (isNew) state?.sessions.delete(s.id);
           if (state) { if (before === undefined) delete state.sfp[s.id]; else state.sfp[s.id] = before; }
+          // Usually a workout sent before its new patient record reached the
+          // server: try again shortly instead of waiting for the next change.
+          retrySoon();
         });
     }
     saveState();
