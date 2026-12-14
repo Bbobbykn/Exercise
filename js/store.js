@@ -5,10 +5,10 @@
 
 const KEY = 'exerciseApp.v1';
 
-import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261214oa';
-import { t } from './i18n.js?v=20261214oa';
-import { demoOA, DEMO_OA_NAME } from './demo-oa.js?v=20261214oa';
-import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261214oa';
+import { ALL_DAYS, ymd, addDays } from './schedule.js?v=20261214nozoom';
+import { t } from './i18n.js?v=20261214nozoom';
+import { demoOA, DEMO_OA_NAME } from './demo-oa.js?v=20261214nozoom';
+import { MSG, cleanUsername, cleanEmail, newPatientId, newSalt, hashPassword, legacyUsername } from './accounts.js?v=20261214nozoom';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 

@@ -34,7 +34,7 @@ async function phone(name, path = '') {
   return page;
 }
 const store = (page, fn, arg) => page.evaluate(async ([src, a]) => {
-  const { store } = await import('./js/store.js?v=20261214oa');
+  const { store } = await import('./js/store.js?v=20261214nozoom');
   return new Function('store', 'a', `return (${src})(store, a)`)(store, a);
 }, [fn.toString(), arg]);
 async function until(what, fn, ms = 30000) {
@@ -77,7 +77,7 @@ await A.click('[data-tab=profile]');
 assert.equal(await A.$('#demoOA'), null);
 step('the Profile row goes away once added');
 
-console.log('  A sync:', await A.evaluate(async () => (await import('./js/sync.js?v=20261214oa')).syncStatus()));
+console.log('  A sync:', await A.evaluate(async () => (await import('./js/sync.js?v=20261214nozoom')).syncStatus()));
 const B = await phone('B');
 await B.click('[data-role=user]');
 await B.fill('#un', 'demo@gmail.com');
