@@ -1,24 +1,24 @@
-import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261214voice';
-import { mountCalendar } from './calendar.js?v=20261214voice';
-import { parseVideo, videoEmbed } from './video.js?v=20261214voice';
-import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261214voice';
-import { store, cleanAge } from './store.js?v=20261214voice';
-import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261214voice';
+import { EXERCISES, exerciseName, measure, formChecks, STRICTNESS, customFields, countingRules, Smoother, RepCounter, itemTarget, isPersonalTarget, makeTrack } from './exercises.js?v=20261214nohosp';
+import { mountCalendar } from './calendar.js?v=20261214nohosp';
+import { parseVideo, videoEmbed } from './video.js?v=20261214nohosp';
+import { ALL_DAYS, ymd, addDays, isScheduled, itemsOn, scheduleText } from './schedule.js?v=20261214nohosp';
+import { store, cleanAge } from './store.js?v=20261214nohosp';
+import { checkSignup, MIN_PASSWORD, isPatientId } from './accounts.js?v=20261214nohosp';
 import {
   online as authOnline, signUp, signIn, sendReset, signOut, maskEmail, moveAccountOnline,
   proSignUp, proSignIn, proSendReset, linkOnlinePatient, resumeSync, changeSignInEmail,
-} from './auth.js?v=20261214voice';
-import { onRemoteChange, syncStatus, flushSync, setDemoPassword } from './sync.js?v=20261214voice';
-import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261214voice';
-import { Voice } from './voice.js?v=20261214voice';
-import { phrase } from './phrases.js?v=20261214voice';
-import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261214voice';
-import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261214voice';
-import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261214voice';
-import { PersonTracker, partIds, framingHint } from './track.js?v=20261214voice';
-import { t, tn, lang, setLang, locale } from './i18n.js?v=20261214voice';
-import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261214voice';
-import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261214voice';
+} from './auth.js?v=20261214nohosp';
+import { onRemoteChange, syncStatus, flushSync, setDemoPassword } from './sync.js?v=20261214nohosp';
+import { PRIVACY_VERSION, PRIVACY_DATE, COMPANY, hasConsent, consentRecord, withdrawnRecord, requestMailto, summary as privacySummary, notice as privacyNotice } from './privacy.js?v=20261214nohosp';
+import { Voice } from './voice.js?v=20261214nohosp';
+import { phrase } from './phrases.js?v=20261214nohosp';
+import { OPTIONS, OPTION_LABELS } from './settings.js?v=20261214nohosp';
+import { haptic, chime, unlockAudio, confetti } from './fx.js?v=20261214nohosp';
+import { loadPoseModel, startCamera, stopCamera, runDetection, drawPose, wideLensId } from './pose.js?v=20261214nohosp';
+import { PersonTracker, partIds, framingHint } from './track.js?v=20261214nohosp';
+import { t, tn, lang, setLang, locale } from './i18n.js?v=20261214nohosp';
+import { fitScales, zoomRange, fullRange, pickLens, zoomStops, nextStop, splitZoom, viewBox, zoomLabel, loadZoom, saveZoom, cameraZoomCaps } from './zoom.js?v=20261214nohosp';
+import { PAIN_HIGH, painWord, EFFORT, effortLabel, UNWELL_REASONS, reasonText, EMERGENCY_NUMBER, careFlags, streaks, reportData, cleanTime, DEFAULT_REMINDER, nextReminder, reminderIcs, TEXT_SIZES, cleanTextSize } from './care.js?v=20261214nohosp';
 
 const app = document.getElementById('app');
 const voice = new Voice();
@@ -680,7 +680,6 @@ const companyCard = () => {
       <div class="kkb-head"><img class="kkb-logo" src="logo/kkb-mark.webp" alt="KKB Corporation logo">
         <div><small class="kkb-eyebrow">${t('MoveWell is made by')}</small><strong>${COMPANY.name}</strong>
           <small>${t('Co-founders {names}', { names: esc(COMPANY.founders) })}</small></div></div>
-      ${row('pin', 'blue', COMPANY.map, COMPANY.place, COMPANY.city, true)}
       ${row('phone', 'green', `tel:${COMPANY.tel}`, COMPANY.telShow, t('Tap to call'))}
       ${row('mail', 'cyan', `mailto:${COMPANY.mail}`, COMPANY.mail, t('Tap to email'))}
     </section>`;
@@ -690,7 +689,7 @@ const companyCard = () => {
 // screens, for visitors curious about who makes MoveWell.
 const contactFooter = () =>
   `<footer class="site-contact">
-    <p>${t('MoveWell is made by')} <b>${COMPANY.name}</b> · ${COMPANY.place}</p>
+    <p>${t('MoveWell is made by')} <b>${COMPANY.name}</b></p>
     <p><a href="tel:${COMPANY.tel}">${COMPANY.telShow}</a> · <a href="mailto:${COMPANY.mail}">${COMPANY.mail}</a></p>
   </footer>`;
 

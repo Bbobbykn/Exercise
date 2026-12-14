@@ -14,7 +14,7 @@
 // the hospital's data protection officer can review it in one place. Change
 // PRIVACY_VERSION whenever the meaning changes, so everyone is asked again.
 
-import { lang } from './i18n.js?v=20261214voice';
+import { lang } from './i18n.js?v=20261214nohosp';
 
 export const PRIVACY_VERSION = 1;
 export const PRIVACY_DATE = '2026-12-12';
@@ -23,8 +23,6 @@ export const PRIVACY_DATE = '2026-12-12';
 // practitioner Profile and under the start and sign-in screens.
 export const COMPANY = {
   name: 'KKB Corporation', founders: 'Kein, Kan & Bobby',
-  place: 'KCMH · Chula Hospital', city: 'King Chulalongkorn Memorial Hospital, Bangkok',
-  map: 'https://www.google.com/maps/search/?api=1&query=King+Chulalongkorn+Memorial+Hospital+Bangkok',
   tel: '0631641638', telShow: '063 164 1638', mail: 'KKBcorp@gmail.com',
 };
 
@@ -58,7 +56,7 @@ const NOTICE = {
   en: [
     ['Who we are', [
       `${COMPANY.name} runs MoveWell and is responsible for your personal information (the "data controller" under Thailand's Personal Data Protection Act B.E. 2562, "PDPA").`,
-      `${COMPANY.place}, ${COMPANY.city}. Phone ${COMPANY.telShow}. Email ${COMPANY.mail}.`,
+      `Phone ${COMPANY.telShow}. Email ${COMPANY.mail}.`,
     ]],
     ['What we collect', [
       'Account details: your name, age, username, sign-in email and patient ID. Your password is kept scrambled; we cannot read it.',
@@ -98,7 +96,7 @@ const NOTICE = {
   th: [
     ['เราคือใคร', [
       `${COMPANY.name} เป็นผู้ให้บริการ MoveWell และเป็น "ผู้ควบคุมข้อมูลส่วนบุคคล" ของคุณตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (PDPA)`,
-      `โรงพยาบาลจุฬาลงกรณ์ สภากาชาดไทย กรุงเทพฯ โทร ${COMPANY.telShow} อีเมล ${COMPANY.mail}`,
+      `โทร ${COMPANY.telShow} อีเมล ${COMPANY.mail}`,
     ]],
     ['ข้อมูลที่เราเก็บ', [
       'ข้อมูลบัญชี: ชื่อ อายุ ชื่อผู้ใช้ อีเมลสำหรับเข้าสู่ระบบ และรหัสผู้ป่วย รหัสผ่านของคุณถูกเข้ารหัสไว้ เราอ่านไม่ได้',
